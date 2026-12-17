@@ -86,7 +86,7 @@ test('recommendations give up to three different, affordable songs with a reason
   for (const catalog of ARTIST_CATALOGS) {
     for (const role of ARTIST_ROLES) {
       const recs = recommendForRole(role.id, catalog.songs, ARTIST_BUDGET, 6);
-      assert.ok(recs.length >= 2, `${catalog.id} ${role.id} got ${recs.length}`);
+      assert.equal(recs.length, 3, `${catalog.id} ${role.id} got ${recs.length}`);
       assert.equal(new Set(recs.map((rec) => rec.song.id)).size, recs.length);
       for (const rec of recs) {
         assert.ok(rec.price <= ARTIST_BUDGET - 6);
@@ -159,4 +159,40 @@ test('money left over goes into promotion instead of vanishing', () => {
   const result = simulateArtistAlbum(picks, picks[1].song.id, context);
   const promo = result.reasons.find((reason) => reason.label.includes('promotion'));
   if (spent < ARTIST_BUDGET) assert.equal(promo?.units, (ARTIST_BUDGET - spent) * PROMO_UNITS_PER_DOLLAR);
+});
+
+test('a full match plays from first pick to results in snake order', async () => {
+  const { startMatch, playerPick, suggestions, chooseLeadSingle, finishMatch, budgetLeft, weekKeyFor } = await import('../src/lib/artistMode/session.ts');
+  assert.equal(weekKeyFor(new Date(2027, 0, 4)), '2027-W01');
+  let match = startMatch(kanye, 'normal', new Date(2027, 0, 13), 'seed-1');
+  const firstRoundRival: number[] = [];
+  while (match.player.length < 7) {
+    const recs = suggestions(match);
+    assert.equal(recs.length, 3);
+    const before = match.rival.length;
+    match = playerPick(match, recs[0].song.id);
+    firstRoundRival.push(match.rival.length - before);
+    assert.ok(budgetLeft(match.player) >= 0);
+  }
+  // You, then CPU CPU, you you, CPU CPU... the last round ends with the CPU.
+  assert.deepEqual(firstRoundRival, [2, 0, 2, 0, 2, 0, 1]);
+  assert.equal(match.rival.length, 7);
+  const ids = new Set([...match.player, ...match.rival].map((pick) => pick.song.id));
+  assert.equal(ids.size, 14);
+  assert.ok(match.leadSingleId);
+  const other = match.player.find((pick) => pick.song.id !== match.leadSingleId)!;
+  match = chooseLeadSingle(match, other.song.id);
+  assert.equal(match.leadSingleId, other.song.id);
+  const result = finishMatch(match)!;
+  assert.ok(result.player.units > 0 && result.rival.units > 0);
+  assert.equal(result.margin, result.player.units - result.rival.units);
+});
+
+test('a pick you cannot afford or that is gone is ignored', async () => {
+  const { startMatch, playerPick } = await import('../src/lib/artistMode/session.ts');
+  let match = startMatch(kanye, 'easy', new Date(2027, 0, 13), 'seed-2');
+  match = { ...match, player: [{ role: 'intro', song: { ...kanye.songs[0], fame: 99 } }, { role: 'intro', song: { ...kanye.songs[1], fame: 99 } }, { role: 'intro', song: { ...kanye.songs[2], fame: 99 } }, { role: 'intro', song: { ...kanye.songs[3], fame: 99 } }] };
+  const expensive = match.available.find((song) => songPrice(song) === 5)!;
+  assert.equal(playerPick(match, expensive.id), match);
+  assert.equal(playerPick(match, 'not-a-song'), match);
 });

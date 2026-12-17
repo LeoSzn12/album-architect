@@ -2,7 +2,8 @@
  * Finds a 30-second preview clip for a song.
  * The server build asks /api/songs/preview. The static web build
  * (NEXT_PUBLIC_STATIC_SITE=1) has no server, so it asks the public
- * iTunes Search API straight from the browser, through JSONP.
+ * iTunes Search API straight from the browser, through JSONP, and falls
+ * back to Deezer's public search (also JSONP) when Apple has no clip.
  */
 export interface PreviewLookup {
   previewUrl: string | null;
@@ -32,6 +33,45 @@ function artistMatches(candidate?: string, target?: string): boolean {
 
 let jsonpCounter = 0;
 
+/** Loads a JSONP url and resolves with whatever the callback receives, or null after 5 s. */
+function jsonp<T>(buildUrl: (callback: string) => string): Promise<T | null> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined') { resolve(null); return; }
+    const name = `__firstWeekJsonp${Date.now()}_${jsonpCounter++}`;
+    const script = document.createElement('script');
+    const w = window as unknown as Record<string, unknown>;
+    const finish = (data: T | null) => {
+      clearTimeout(timer);
+      delete w[name];
+      script.remove();
+      resolve(data);
+    };
+    const timer = setTimeout(() => finish(null), 5000);
+    w[name] = (data: T) => finish(data ?? null);
+    script.onerror = () => finish(null);
+    script.src = buildUrl(name);
+    document.head.appendChild(script);
+  });
+}
+
+interface DeezerTrack {
+  preview?: string;
+  artist?: { name?: string };
+  album?: { cover_xl?: string };
+}
+
+/** Deezer's public search, used only when Apple has no preview. Its clips are 30 seconds too. */
+export async function deezerPreview(title: string, artist: string): Promise<PreviewLookup> {
+  const query = `artist:"${artist}" track:"${title}"`.slice(0, 120);
+  const data = await jsonp<{ data?: DeezerTrack[] }>(
+    (callback) => `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&output=jsonp&callback=${callback}`,
+  );
+  const match = (Array.isArray(data?.data) ? data.data : []).find(
+    (track) => typeof track.preview === 'string' && track.preview.startsWith('https://') && artistMatches(track.artist?.name, artist),
+  );
+  return match?.preview ? { previewUrl: match.preview, artworkUrl: match.album?.cover_xl ?? null } : EMPTY;
+}
+
 function itunesJsonp(term: string): Promise<ItunesResult[]> {
   return new Promise((resolve) => {
     if (typeof document === 'undefined') { resolve([]); return; }
@@ -57,7 +97,7 @@ export async function lookupPreview(title: string, artist: string): Promise<Prev
     if (STATIC_SITE) {
       const results = await itunesJsonp(`${title} ${artist}`.slice(0, 100));
       const match = results.find((r) => r.previewUrl && artistMatches(r.artistName, artist));
-      if (!match?.previewUrl) return EMPTY;
+      if (!match?.previewUrl) return deezerPreview(title, artist);
       return {
         previewUrl: match.previewUrl,
         artworkUrl: match.artworkUrl100 ? match.artworkUrl100.replace('100x100', '600x600') : null,

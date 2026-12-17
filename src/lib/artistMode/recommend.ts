@@ -56,5 +56,9 @@ export function recommendForRole(
       .sort((a, b) => roleFit(b, role) - roleFit(a, role) || a.id.localeCompare(b.id))[0],
     role === 'deep' && candidates.some(isDeepCut) ? 'Cheap fan favorite' : 'Value pick',
   );
-  return picks;
+  // Always offer three when there are three songs left to offer.
+  const rest = [...candidates, ...fallback.filter((song) => !candidates.includes(song))];
+  add([...rest].filter((song) => !picks.some((pick) => pick.song.id === song.id)).sort((a, b) => b.acclaim - a.acclaim || a.id.localeCompare(b.id))[0], 'Fan favorite');
+  add([...rest].filter((song) => !picks.some((pick) => pick.song.id === song.id)).sort((a, b) => songPrice(a) - songPrice(b) || roleFit(b, role) - roleFit(a, role) || a.id.localeCompare(b.id))[0], 'Cheapest left');
+  return picks.slice(0, 3);
 }

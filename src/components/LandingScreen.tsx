@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc } from 'lucide-react';
@@ -86,6 +87,17 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
           <ChevronRight className="w-5 h-5 opacity-60" aria-hidden="true" />
         </button>
         <p className="-mt-2 text-xs font-medium text-zinc-500">Free · No account · Tap any cover to hear the song</p>
+
+        <Link
+          href="/artist/"
+          className="flex w-full max-w-sm min-h-12 items-center justify-between gap-3 rounded-2xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-left transition hover:border-rose-300 active:scale-98"
+        >
+          <span>
+            <span className="block text-xs font-black uppercase tracking-wide text-rose-300">New: Artist mode</span>
+            <span className="block text-sm font-bold text-white">Draft one artist&apos;s songs into their best album</span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />
+        </Link>
 
         <fieldset className="w-full">
           <legend className="mb-2.5 w-full text-center text-sm font-bold text-zinc-300">Choose a category</legend>
