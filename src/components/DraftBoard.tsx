@@ -46,6 +46,8 @@ import { RIVALS } from '@/lib/firstWeek/rivals';
 import type { Song } from '@/types/draft';
 import { isSoloSeed } from '@/lib/soloSeed';
 import { coverSrc } from '@/lib/coverArt';
+import { describePickFit } from '@/lib/pickReveal';
+import { countPlay } from '@/lib/playCounter';
 import { ROUND_SCROLL_HEADER_OFFSET, shouldScrollToRound } from '@/lib/roundScroll';
 
 interface DraftBoardProps {
@@ -60,6 +62,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
   const [compareSelection, setCompareSelection] = useState<Song[]>([]);
   const [isCompareOpen, setIsCompareOpen] = useState(false);
   const [hoveredCandidate, setHoveredCandidate] = useState<Song | null>(null);
+  const [pickReveal, setPickReveal] = useState<{ songId: string; text: string } | null>(null);
 
   // Surprise Wildcard Spin state
   const [wildcardModalOpen, setWildcardModalOpen] = useState(false);
@@ -197,6 +200,18 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
     }
   };
 
+  // Dynamic A&R Flow Intelligence enrichment for candidates in this round
+  const enrichedOptions = useMemo(() => {
+    if (!currentSlot || currentOptions.length === 0) return currentOptions;
+    const draftedSoloArtists = draftedTracks.map((t) => t.song.artist.trim());
+    return enrichCandidatesWithFlowIntelligence(
+      currentOptions,
+      currentSlot,
+      draftedTracks,
+      draftedSoloArtists
+    );
+  }, [currentOptions, currentSlot, draftedTracks]);
+
   const handleDraftSong = (song: Song) => {
     const isHighSynergy = (song.flowInsight?.synergyScore ?? 0) >= 80;
     const isMonopolyClash = (monopolyReport.artistCounts[song.artist]?.solo ?? 0) >= 1;
@@ -208,6 +223,11 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
     }
 
     setHoveredCandidate(null);
+    // A game counts as started at its first pick (not when settings change).
+    if (currentRoundIndex === 0 && draftedTracks.length === 0) countPlay('game-started');
+    // Fit stays hidden while choosing; say how the pick ranked once it's made.
+    const reveal = describePickFit(song.id, enrichedOptions.map((option) => ({ id: option.id, title: option.title, fit: option.flowInsight?.synergyScore })));
+    setPickReveal(reveal ? { songId: song.id, text: reveal.text } : null);
     draftSong(song);
   };
 
@@ -228,17 +248,6 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
     });
   };
 
-  // Dynamic A&R Flow Intelligence enrichment for candidates in this round
-  const enrichedOptions = useMemo(() => {
-    if (!currentSlot || currentOptions.length === 0) return currentOptions;
-    const draftedSoloArtists = draftedTracks.map((t) => t.song.artist.trim());
-    return enrichCandidatesWithFlowIntelligence(
-      currentOptions,
-      currentSlot,
-      draftedTracks,
-      draftedSoloArtists
-    );
-  }, [currentOptions, currentSlot, draftedTracks]);
 
   // Surprise Wildcard / Shuffle feature handler
   const handleSurpriseShuffle = () => {
@@ -315,8 +324,13 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
         {lastPick && (
           <p key={lastPick.song.id} role="status" className="flex items-center gap-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-sm text-emerald-100 animate-fade-in">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-400" aria-hidden="true" />
-            <span className="min-w-0 truncate">
-              Added <span className="font-black text-white">{lastPick.song.title}</span> as your {lastPick.slot.name.toLowerCase()}
+            <span className="min-w-0 flex flex-col">
+              <span className="truncate">
+                Added <span className="font-black text-white">{lastPick.song.title}</span> as your {lastPick.slot.name.toLowerCase()}
+              </span>
+              {pickReveal?.songId === lastPick.song.id && (
+                <span className="text-xs text-emerald-200/80">{pickReveal.text}</span>
+              )}
             </span>
           </p>
         )}

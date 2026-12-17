@@ -34,10 +34,14 @@ export function cleanChallengerName(value: string | null | undefined): string | 
   return cleaned;
 }
 
-/** The message that goes with a "beat my week one" link. */
-export function friendChallengeMessage(input: { name?: string | null; unitsLabel: string; url: string }): string {
+/**
+ * The message that goes with a "beat my week one" link. With an emoji row it
+ * reads like a daily-game result in a group chat, without giving the songs away.
+ */
+export function friendChallengeMessage(input: { name?: string | null; unitsLabel: string; url: string; squares?: string | null }): string {
   const name = cleanChallengerName(input.name);
-  return `${name ?? 'I'} sold ${input.unitsLabel} in First Week. Beat it with the same songs: ${input.url}`;
+  const squares = input.squares?.trim();
+  return `${name ?? 'I'} sold ${input.unitsLabel} in First Week${squares ? ` ${squares}` : ''}. Beat it with the same songs: ${input.url}`;
 }
 
 export function parseUnitsToBeat(value: string | null | undefined): number | undefined {

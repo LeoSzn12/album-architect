@@ -39,7 +39,7 @@ import { detectSynergies, computeCrowdHype } from '@/lib/synergyEngine';
 import { dealRival, isRivalFirstRound, isRivalId, rivalPick, RIVALS, type RivalId } from '@/lib/firstWeek/rivals';
 import { dealRuleCards, isRuleCardId, pickMysteryRound, type RuleCardId } from '@/lib/firstWeek/ruleCards';
 import { relabelSlotsForCategory } from '@/lib/firstWeek/categories';
-import { isSoloSeed, makeSoloSeed } from '@/lib/soloSeed';
+import { nextDraftSeed } from '@/lib/soloSeed';
 
 let sessionRequestCounter = 0;
 let sessionWriteQueue = Promise.resolve();
@@ -324,10 +324,9 @@ export const useDraftStore = create<DraftStoreState>()(
         const newMode = mode ?? get().gameMode;
         const newEra  = era  ?? get().selectedEra;
         const newDiff = diff ?? get().difficulty;
-        const previousSeed = get().draftSeed;
-        const requestedSeed = seed !== undefined ? seed : (isSoloSeed(previousSeed) ? null : previousSeed);
-        const isSolo = requestedSeed === null;
-        const newSeed = requestedSeed ?? makeSoloSeed();
+        // A new draft replays a song pool only when a seed is passed in;
+        // otherwise it's a fresh solo pool (see nextDraftSeed).
+        const { seed: newSeed, isSolo } = nextDraftSeed(seed);
         const newTheme = theme ?? (newSeed && newSeed.startsWith('DAILY-') ? getDailyTheme().theme : get().challengeTheme);
         const slots   = relabelSlotsForCategory(
           newMode === 'draft' ? DRAFT_SLOTS : newMode === 'ep' ? EP_SLOTS : newMode === 'budget' ? BUDGET_SLOTS : ALBUM_SLOTS,

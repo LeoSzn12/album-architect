@@ -21,20 +21,21 @@ import {
   Crown,
   Flame,
   Award,
-  Copy,
-  Check,
-  Share2,
+  Home,
 } from 'lucide-react';
 import { playHoverSound, playDraftCompleteFanfare } from '@/lib/audioEngine';
 import { scoreToVerdict } from '@/lib/scoringEngine';
 import { deriveCuratorPersona } from '@/lib/curatorPersona';
-import { buildWordleShareData, formatWordleShareText } from '@/lib/wordleShare';
-import { ReleaseWeekPanel, useFirstWeekRelease, useWeekOneChallengeLink } from './ReleaseWeekPanel';
-import { formatUnits } from '@/lib/firstWeek/ladder';
+import { ReleaseWeekPanel } from './ReleaseWeekPanel';
+import { isSoloSeed } from '@/lib/soloSeed';
 
 interface AICriticPanelProps {
   onOpenExport: () => void;
   onOpenFriendsModal?: () => void;
+  /** Back to the home screen (categories, today's drop). */
+  onGoHome?: () => void;
+  /** Confetti and fanfare only for an album finished in this visit, not one reopened later. */
+  celebrate?: boolean;
 }
 
 /** Map score 1–10 to a Tailwind color class */
@@ -68,45 +69,21 @@ const ResultsSection: React.FC<{ title: string; hint?: string; children: React.R
   );
 };
 
-export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOpenFriendsModal }) => {
-  const { evaluationResult, isEvaluating, audioEnabled, startNewDraft, draftedTracks, openRealSongPlayer, evaluateDraft, opponentEvaluationResult, gameMode, draftSeed } = useDraftStore(useShallow((s) => ({ evaluationResult: s.evaluationResult, isEvaluating: s.isEvaluating, audioEnabled: s.audioEnabled, startNewDraft: s.startNewDraft, draftedTracks: s.draftedTracks, openRealSongPlayer: s.openRealSongPlayer, evaluateDraft: s.evaluateDraft, opponentEvaluationResult: s.opponentEvaluationResult, gameMode: s.gameMode, draftSeed: s.draftSeed })));
+export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOpenFriendsModal, onGoHome, celebrate = true }) => {
+  const { evaluationResult, isEvaluating, audioEnabled, startNewDraft, draftedTracks, openRealSongPlayer, evaluateDraft, opponentEvaluationResult, gameMode, draftSeed, selectedEra, difficulty, challengeTheme } = useDraftStore(useShallow((s) => ({ evaluationResult: s.evaluationResult, isEvaluating: s.isEvaluating, audioEnabled: s.audioEnabled, startNewDraft: s.startNewDraft, draftedTracks: s.draftedTracks, openRealSongPlayer: s.openRealSongPlayer, evaluateDraft: s.evaluateDraft, opponentEvaluationResult: s.opponentEvaluationResult, gameMode: s.gameMode, draftSeed: s.draftSeed, selectedEra: s.selectedEra, difficulty: s.difficulty, challengeTheme: s.challengeTheme })));
 
   const [showCriticBoard, setShowCriticBoard] = useState(false);
   const [showBestPossible, setShowBestPossible] = useState(false);
   const [showTimeoutFallback, setShowTimeoutFallback] = useState(false);
-  const [copiedWordle, setCopiedWordle] = useState(false);
   const hasCelebratedRef = useRef(false);
 
   const curatorPersona = React.useMemo(() => {
     return deriveCuratorPersona(draftedTracks);
   }, [draftedTracks]);
 
-  const wordleData = React.useMemo(() => {
-    if (!evaluationResult) return null;
-    return buildWordleShareData(evaluationResult, draftedTracks, gameMode, draftSeed, curatorPersona);
-  }, [evaluationResult, draftedTracks, gameMode, draftSeed, curatorPersona]);
-
-  const { release: weekOne } = useFirstWeekRelease();
-  const weekOneLink = useWeekOneChallengeLink(weekOne?.finalUnits);
-
-  const handleCopyWordle = () => {
-    if (!wordleData) return;
-    playHoverSound(audioEnabled);
-    const link = weekOneLink();
-    const text = formatWordleShareText({
-      ...wordleData,
-      ...(weekOne && link ? { weekOneLabel: formatUnits(weekOne.finalUnits), shareUrl: link } : {}),
-    });
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedWordle(true);
-      setTimeout(() => setCopiedWordle(false), 2500);
-    }
-  };
-
   // Confetti & fanfare: execute strictly ONCE per unique evaluation result
   useEffect(() => {
-    if (evaluationResult && !hasCelebratedRef.current) {
+    if (evaluationResult && celebrate && !hasCelebratedRef.current) {
       hasCelebratedRef.current = true;
       playDraftCompleteFanfare(audioEnabled);
       confetti({
@@ -116,7 +93,7 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
         colors: ['#ffffff', '#fa233b', '#71717a', '#fbbf24'],
       });
     }
-  }, [evaluationResult, audioEnabled]);
+  }, [evaluationResult, audioEnabled, celebrate]);
 
   useEffect(() => {
     if (!evaluationResult) {
@@ -172,7 +149,6 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
     overallScore,
     rawScore,
     monopolyPenalty,
-    gradeBadge,
     subScores,
     reviews,
     monopolyReport,
@@ -191,6 +167,8 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
 
 
   const verdict = scoreToVerdict(overallScore);
+  // A friend's challenge or a 1v1 code can be replayed on the same songs.
+  const canRematch = Boolean(draftSeed && !isSoloSeed(draftSeed) && !draftSeed.startsWith('DAILY-'));
   const scoreCategoryItems = [
     { label: 'Slot Fit', weight: '35%', score: subScores.slotFit, icon: Target, color: 'text-zinc-200' },
     { label: 'Album Flow', weight: '25%', score: subScores.albumFlow, icon: Zap, color: 'text-rose-400' },
@@ -213,14 +191,17 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
     <div className="w-full flex flex-col gap-4 my-6 animate-fade-in">
       <ReleaseWeekPanel
         summary={{ score: overallScore, grade: verdict, personaTitle: curatorPersona.title, personaTagline: curatorPersona.tagline }}
+        onChallenge={onOpenFriendsModal ? () => { playHoverSound(audioEnabled); onOpenFriendsModal(); } : undefined}
       />
 
       {/* Next moves */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+      <div className={`grid grid-cols-1 gap-2.5 ${canRematch ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
         <button
           onClick={() => {
             playHoverSound(audioEnabled);
+            // New songs every time; a friend's pool only replays through Rematch.
             startNewDraft();
+            if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
           }}
           className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-extrabold text-sm transition border border-white/[0.08] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
         >
@@ -228,16 +209,30 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
           <span>Play again</span>
         </button>
 
-        {onOpenFriendsModal && (
+        {canRematch && draftSeed && (
           <button
             onClick={() => {
               playHoverSound(audioEnabled);
-              onOpenFriendsModal();
+              startNewDraft(gameMode, selectedEra, difficulty, draftSeed, challengeTheme);
+              if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
             }}
             className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-extrabold text-sm transition border border-white/[0.08] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
           >
             <Swords className="w-4 h-4 text-rose-500" />
-            <span>Challenge a friend</span>
+            <span>Rematch on these songs</span>
+          </button>
+        )}
+
+        {onGoHome && (
+          <button
+            onClick={() => {
+              playHoverSound(audioEnabled);
+              onGoHome();
+            }}
+            className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-extrabold text-sm transition border border-white/[0.08] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+          >
+            <Home className="w-4 h-4" />
+            <span>Home</span>
           </button>
         )}
 
@@ -574,88 +569,6 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
               </div>
             </div>
           )}
-        </div>
-      )}
-
-          </ResultsSection>
-        )}
-
-        {wordleData && (
-          <ResultsSection title="Emoji recap">
-      {/* Emoji recap */}
-      {wordleData && (
-        <div className="p-5 rounded-3xl bg-[#121216]/90 border border-white/[0.08] shadow-xl flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center text-rose-500">
-                <Share2 className="w-4 h-4" />
-              </div>
-              <div>
-                <h4 className="text-sm font-black text-white">Emoji recap</h4>
-                <p className="text-[11px] text-zinc-400">
-                  Copy a one-line emoji recap for X, Discord or a group chat.
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={handleCopyWordle}
-              className={`w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-full font-black text-xs transition flex items-center justify-center gap-2 shadow-lg cursor-pointer active:scale-95 ${
-                copiedWordle
-                  ? 'bg-emerald-600 text-white'
-                  : 'bg-white hover:bg-zinc-200 text-black'
-              }`}
-            >
-              {copiedWordle ? (
-                <>
-                  <Check className="w-4 h-4" />
-                  <span>Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4" />
-                  <span>Copy emoji recap</span>
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Live Visual Grid Preview */}
-          <div className="p-3.5 rounded-2xl bg-black/50 border border-white/[0.06] flex flex-col gap-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-zinc-300">
-                {wordleData.projectName} · {overallScore.toFixed(1)}/10 ({gradeBadge})
-              </span>
-              <span className="font-extrabold text-rose-400 text-[11px] tracking-wide">
-                {wordleData.statusText}
-              </span>
-            </div>
-
-            {/* Emoji row */}
-            <div className="flex items-center gap-1 text-base select-none">
-              {wordleData.slotsBreakdown.map((s, idx) => (
-                <span key={idx} title={`${s.slotName}: ${s.songTitle} (${s.synergyScore}% fit)`}>
-                  {s.emojiSquare}
-                </span>
-              ))}
-            </div>
-
-            {/* Micro Tracklist */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1 text-[11px] text-zinc-400 font-mono">
-              {wordleData.slotsBreakdown.slice(0, 4).map((s, idx) => (
-                <div key={idx} className="truncate flex items-center gap-1.5">
-                  <span>{s.emojiSquare}</span>
-                  <span className="text-zinc-200 truncate">{s.songTitle}</span>
-                  <span className="text-zinc-500 truncate">— {s.artist}</span>
-                </div>
-              ))}
-              {wordleData.slotsBreakdown.length > 4 && (
-                <div className="text-[10px] text-zinc-500 italic flex items-center pl-1">
-                  +{wordleData.slotsBreakdown.length - 4} more tracks
-                </div>
-              )}
-            </div>
-          </div>
         </div>
       )}
 

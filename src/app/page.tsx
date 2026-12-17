@@ -9,12 +9,13 @@ import { DraftBoard } from '@/components/DraftBoard';
 import { LandingScreen } from '@/components/LandingScreen';
 import { DockedMusicPlayer } from '@/components/DockedMusicPlayer';
 import { LeaderboardPanel } from '@/components/LeaderboardPanel';
-import { parseChallengeInvite } from '@/lib/challengeInvite';
-import { saveChallengeTarget, type ChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
+import { parseChallengeInvite, stripChallengeParams } from '@/lib/challengeInvite';
+import { readChallengeTarget, saveChallengeTarget, type ChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
 import { formatUnits } from '@/lib/firstWeek/ladder';
 import type { SetupPreferences } from '@/components/SetupPanel';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
 import type { ChallengeTheme } from '@/types/draft';
+import { countPlay } from '@/lib/playCounter';
 import {
   AICriticPanel,
   DraftHistoryPanel,
@@ -64,28 +65,40 @@ export default function Home() {
   const [isTracklistOpen, setIsTracklistOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isFriendsModalOpen, setIsFriendsModalOpen] = useState(false);
+  // A returning visitor lands on the home screen unless a draft is still in
+  // progress. A finished album waits behind "See your last album" instead of
+  // replaying its results (and confetti) on every visit.
   const [hasStarted, setHasStarted] = useState(
-    () => draftedTracks.length > 0 || currentRoundIndex > 0 || evaluationResult !== null
+    () => (draftedTracks.length > 0 || currentRoundIndex > 0) && !(currentRoundIndex >= slots.length && evaluationResult !== null)
   );
+  // Confetti and fanfare only for an album released during this visit.
+  const [celebrateResults, setCelebrateResults] = useState(false);
   const [activeSurface, setActiveSurface] = useState<'game' | 'how-to-play' | 'setup' | 'library' | 'profile'>('game');
   const [setupPreferences, setSetupPreferences] = useState<SetupPreferences>({ tasteTags: [], sourceScope: 'all' });
 
   const [friendTarget, setFriendTarget] = useState<ChallengeTarget | null>(null);
+  // The friend's number shows only while the draft uses that friend's songs
+  // (it comes back after a reload mid-challenge, and goes with a new draft).
+  useEffect(() => {
+    queueMicrotask(() => setFriendTarget(readChallengeTarget(draftSeed)));
+  }, [draftSeed]);
   const leaderboardRef = useRef<HTMLDivElement>(null);
+  const openedFromChallengeRef = useRef(false);
   const isCompleted = currentRoundIndex >= slots.length;
 
-  // Sync started state when returning mid-draft
+  // Sync started state when returning mid-draft (not for a finished album).
+  const isMidDraft = (draftedTracks.length > 0 || currentRoundIndex > 0) && !(isCompleted && evaluationResult !== null);
   useEffect(() => {
-    if (draftedTracks.length > 0 || currentRoundIndex > 0 || evaluationResult !== null) {
-      queueMicrotask(() => setHasStarted(true));
-    }
-  }, [draftedTracks.length, currentRoundIndex, evaluationResult]);
+    if (isMidDraft) queueMicrotask(() => setHasStarted(true));
+  }, [isMidDraft]);
 
   // Auto-initialize challenge seed from URL search params on mount.
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const invite = parseChallengeInvite(window.location.href);
     if (invite) {
+      openedFromChallengeRef.current = true;
+      countPlay('challenge-opened');
       const saved = useDraftStore.getState();
       const canResume = saved.draftSeed === invite.seed && saved.gameMode === invite.mode
         && saved.difficulty === invite.difficulty && saved.selectedEra === invite.era
@@ -93,16 +106,20 @@ export default function Home() {
       if (!canResume) startNewDraft(invite.mode, invite.era, invite.difficulty, invite.seed, invite.theme);
       const target: ChallengeTarget | null = invite.toBeat ? { seed: invite.seed, units: invite.toBeat, ...(invite.from ? { from: invite.from } : {}) } : null;
       if (target) saveChallengeTarget(target);
+      // The challenge applies to this one game: take it out of the address so a
+      // reload, Play again or a later visit doesn't replay the friend's songs.
+      const cleaned = stripChallengeParams(window.location.href);
+      if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
       queueMicrotask(() => {
         setHasStarted(true);
-        setFriendTarget(target);
+        setFriendTarget(readChallengeTarget(invite.seed) ?? target);
       });
     }
   }, [startNewDraft]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (parseChallengeInvite(window.location.href)) return;
+    if (openedFromChallengeRef.current || parseChallengeInvite(window.location.href)) return;
     void resumePersistedSession();
   }, [resumePersistedSession]);
 
@@ -119,9 +136,39 @@ export default function Home() {
   }, [currentRoundIndex, slots.length]);
   const ResultsPanel = loadedResults?.Panel ?? AICriticPanel;
 
+  // Off unless the site is built with a counter code (see playCounter.ts).
+  useEffect(() => { countPlay('visit'); }, []);
+
   const handleEvaluate = async () => {
+    setCelebrateResults(true);
+    countPlay('game-finished');
     await evaluateDraft();
   };
+
+  const scrollToTop = () => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  const handleGoHome = () => {
+    setHasStarted(false);
+    setCelebrateResults(false);
+    setActiveSurface('game');
+    scrollToTop();
+  };
+
+  const hasFinishedAlbum = isCompleted && evaluationResult !== null;
+  const handleSeeLastAlbum = () => {
+    setCelebrateResults(false);
+    setHasStarted(true);
+    setActiveSurface('game');
+    scrollToTop();
+  };
+
+  // Results open at the top, with the headline in view.
+  const showingResults = hasStarted && activeSurface === 'game' && hasFinishedAlbum;
+  useEffect(() => {
+    if (showingResults) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [showingResults]);
 
   const [leaderboardRequested, setLeaderboardRequested] = useState(0);
 
@@ -140,6 +187,7 @@ export default function Home() {
     // A category start is a fresh solo draft; otherwise keep the current settings.
     if (theme) startNewDraft(undefined, undefined, undefined, null, theme);
     else startNewDraft();
+    setCelebrateResults(false);
     setHasStarted(true);
     setActiveSurface('game');
   };
@@ -178,6 +226,8 @@ export default function Home() {
         onOpenLibrary={() => setActiveSurface('library')}
         onOpenProfile={() => setActiveSurface('profile')}
         onOpenHowToPlay={() => setActiveSurface('how-to-play')}
+        // Mid-draft the logo keeps you on your draft, so a tap can't lose picks.
+        onGoHome={isMidDraft ? undefined : handleGoHome}
       />
 
       {/* Main Container */}
@@ -220,6 +270,7 @@ export default function Home() {
             onOpenFriendsModal={() => setIsFriendsModalOpen(true)}
             onScrollToLeaderboard={handleScrollToLeaderboard}
             onOpenHowToPlay={() => setActiveSurface('how-to-play')}
+            onSeeLastAlbum={hasFinishedAlbum ? handleSeeLastAlbum : undefined}
           />
         ) : (
           /* ── Active Draft or Results ── */
@@ -235,6 +286,8 @@ export default function Home() {
               <ResultsPanel
                 onOpenExport={() => setIsExportOpen(true)}
                 onOpenFriendsModal={() => setIsFriendsModalOpen(true)}
+                onGoHome={handleGoHome}
+                celebrate={celebrateResults}
               />
             ) : (
               <DraftBoard onEvaluateTrigger={handleEvaluate} />

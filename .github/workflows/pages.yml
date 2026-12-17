@@ -33,6 +33,9 @@ jobs:
         env:
           NEXT_BASE_PATH: /album-architect
           NEXT_PUBLIC_SITE_URL: https://leoszn12.github.io/album-architect
+          # Cookie-free play counter (GoatCounter). Off while the repository
+          # variable GOATCOUNTER_CODE is unset; the privacy page follows it.
+          NEXT_PUBLIC_GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
         run: bash scripts/build-static.sh
       - name: Check link previews, tab icon and legal pages
         run: node scripts/check-static-head.mjs out https://leoszn12.github.io/album-architect /album-architect
