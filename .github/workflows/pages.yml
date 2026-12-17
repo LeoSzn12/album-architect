@@ -32,7 +32,10 @@ jobs:
       - name: Build the static game
         env:
           NEXT_BASE_PATH: /album-architect
+          NEXT_PUBLIC_SITE_URL: https://leoszn12.github.io/album-architect
         run: bash scripts/build-static.sh
+      - name: Check link previews, tab icon and legal pages
+        run: node scripts/check-static-head.mjs out https://leoszn12.github.io/album-architect /album-architect
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

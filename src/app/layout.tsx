@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { PREVIEW_IMAGE, previewUrls } from "@/lib/siteMetadata";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,6 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 const configuredSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+// Full addresses for link previews (set NEXT_PUBLIC_SITE_URL to the game's address,
+// base path included) and the tab icon under the base path.
+const preview = previewUrls(configuredSiteUrl, process.env.NEXT_PUBLIC_BASE_PATH);
+const previewImage = { url: preview.imageUrl, width: PREVIEW_IMAGE.width, height: PREVIEW_IMAGE.height, alt: PREVIEW_IMAGE.alt };
 
 export const metadata: Metadata = {
   ...(configuredSiteUrl ? { metadataBase: new URL(configuredSiteUrl) } : {}),
@@ -35,18 +40,20 @@ export const metadata: Metadata = {
   authors: [{ name: "First Week" }],
   openGraph: {
     type: "website",
-    url: "/",
+    url: preview.pageUrl,
     title: "First Week — Draft an album. Drop it. See how it sells.",
     description: "Draft an album, drop it, and see how many you sell in week one. Can your friends outsell you?",
     siteName: "First Week",
+    images: [previewImage],
   },
   twitter: {
     card: "summary_large_image",
     title: "First Week — Draft an album. Drop it. See how it sells.",
     description: "Draft an album, drop it, and see how many you sell in week one. Can your friends outsell you?",
+    images: [previewImage],
   },
   icons: {
-    icon: "/icon.svg",
+    icon: [{ url: preview.iconUrl, type: "image/svg+xml" }],
   },
 };
 

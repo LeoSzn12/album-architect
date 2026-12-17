@@ -52,7 +52,7 @@ export const FirstWeekHud: React.FC = () => {
       {gameMode === 'draft' && rivalPrePick && rival && (
         <div role="status" className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] px-3 py-2 text-xs text-zinc-200 animate-fade-in">
           <span className="font-black text-rose-300">{rival.name} picked first this round</span> and took{' '}
-          <span className="font-bold text-white">{rivalPrePick.title}</span> by {rivalPrePick.artist}. {rival.pickReason(rivalPrePick)}
+          <span className="font-bold text-white">{rivalPrePick.title}</span> by {rivalPrePick.artist}.<span className="hidden sm:inline"> {rival.pickReason(rivalPrePick)}</span>
         </div>
       )}
 

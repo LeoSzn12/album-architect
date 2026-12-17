@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { Header } from '@/components/Header';
@@ -90,7 +91,7 @@ export default function Home() {
         && saved.difficulty === invite.difficulty && saved.selectedEra === invite.era
         && saved.challengeTheme === invite.theme && saved.draftedTracks.length > 0;
       if (!canResume) startNewDraft(invite.mode, invite.era, invite.difficulty, invite.seed, invite.theme);
-      const target = invite.toBeat ? { seed: invite.seed, units: invite.toBeat } : null;
+      const target: ChallengeTarget | null = invite.toBeat ? { seed: invite.seed, units: invite.toBeat, ...(invite.from ? { from: invite.from } : {}) } : null;
       if (target) saveChallengeTarget(target);
       queueMicrotask(() => {
         setHasStarted(true);
@@ -225,7 +226,7 @@ export default function Home() {
           <>
             {!isCompleted && friendTarget && draftSeed === friendTarget.seed && (
               <div role="status" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center text-sm font-bold text-amber-200">
-                A friend sold {formatUnits(friendTarget.units)} in week one with this song pool. Beat it.
+                {friendTarget.from ?? 'A friend'} sold {formatUnits(friendTarget.units)} in week one with this song pool. Beat it.
               </div>
             )}
 
@@ -258,8 +259,10 @@ export default function Home() {
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
           <span>First Week • Draft it. Drop it. Outsell your friends.</span>
         </div>
-        <div className="text-gray-400">
-          Trust your ears. Build something worth replaying.
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-gray-400">
+          <span>Trust your ears. Build something worth replaying.</span>
+          <Link href="/privacy/" className="hover:text-white underline underline-offset-4">Privacy</Link>
+          <Link href="/terms/" className="hover:text-white underline underline-offset-4">Terms</Link>
         </div>
       </footer>
 

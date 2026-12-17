@@ -56,11 +56,11 @@ export function useFirstWeekRelease() {
 
 /** The "beat my week one" link for the current draft, or null when the draft can't be replayed. */
 export function useWeekOneChallengeLink(units: number | null | undefined): () => string | null {
-  const { gameMode, draftSeed, difficulty, selectedEra, challengeTheme } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, draftSeed: s.draftSeed, difficulty: s.difficulty, selectedEra: s.selectedEra, challengeTheme: s.challengeTheme })));
+  const { gameMode, draftSeed, difficulty, selectedEra, challengeTheme, playerAlias } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, draftSeed: s.draftSeed, difficulty: s.difficulty, selectedEra: s.selectedEra, challengeTheme: s.challengeTheme, playerAlias: s.playerAlias })));
   return () => {
     const base = siteBaseUrl();
     if (!draftSeed || !units) return null;
-    return buildChallengeInvite(base, { seed: draftSeed, mode: gameMode, difficulty, era: selectedEra, theme: challengeTheme, ...(units ? { toBeat: units } : {}) });
+    return buildChallengeInvite(base, { seed: draftSeed, mode: gameMode, difficulty, era: selectedEra, theme: challengeTheme, toBeat: units, from: playerAlias });
   };
 }
 
@@ -190,10 +190,10 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary }> = ({ summa
           {friendTarget && (
             <div className={`rounded-2xl border p-4 text-center ${release.finalUnits > friendTarget.units ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/30 bg-amber-500/10'}`}>
               <div className="text-lg font-black text-white">
-                {release.finalUnits > friendTarget.units ? 'You beat your friend\'s week one' : release.finalUnits === friendTarget.units ? 'You matched your friend exactly' : 'Your friend still leads'}
+                {release.finalUnits > friendTarget.units ? `You beat ${friendTarget.from ? `${friendTarget.from}'s` : 'your friend\'s'} week one` : release.finalUnits === friendTarget.units ? `You matched ${friendTarget.from ?? 'your friend'} exactly` : `${friendTarget.from ?? 'Your friend'} still leads`}
               </div>
               <div className="text-sm text-zinc-300">
-                You {formatUnits(release.finalUnits)} · Your friend {formatUnits(friendTarget.units)}
+                You {formatUnits(release.finalUnits)} · {friendTarget.from ?? 'Your friend'} {formatUnits(friendTarget.units)}
               </div>
             </div>
           )}

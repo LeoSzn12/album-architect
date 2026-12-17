@@ -114,6 +114,12 @@ function enforceCinematicIntroRequirements(selected: Song[], pool: Song[], conte
     }
     if (targetIdx === -1) break;
 
+    // Keep one song per artist in the round: skip replacements by an artist already shown.
+    const otherArtists = new Set(result.filter((_, i) => i !== targetIdx).map((r) => r.artist));
+    while (replacementIdx < replacements.length && otherArtists.has(replacements[replacementIdx].artist)) {
+      replacementIdx++;
+    }
+    if (replacementIdx >= replacements.length) break;
     result[targetIdx] = replacements[replacementIdx++];
     countActualOpeners = result.filter((s) => s.isActualAlbumOpener).length;
     countHighRecognized = result.filter((s) => s.recognition >= 65 || s.impact >= 65).length;
@@ -153,6 +159,12 @@ function enforceCinematicOutroRequirements(selected: Song[], pool: Song[], conte
     }
     if (targetIdx === -1) break;
 
+    // Keep one song per artist in the round: skip replacements by an artist already shown.
+    const otherArtists = new Set(result.filter((_, i) => i !== targetIdx).map((r) => r.artist));
+    while (replacementIdx < replacements.length && otherArtists.has(replacements[replacementIdx].artist)) {
+      replacementIdx++;
+    }
+    if (replacementIdx >= replacements.length) break;
     result[targetIdx] = replacements[replacementIdx++];
     countActualOutros = result.filter((s) => s.isActualAlbumOutro).length;
     countHighRecognized = result.filter((s) => s.recognition >= 65 || s.impact >= 65).length;
@@ -164,6 +176,30 @@ function enforceCinematicOutroRequirements(selected: Song[], pool: Song[], conte
 /**
  * Strategic Candidate Selector (5 options per round).
  */
+/**
+ * Replace any song whose artist already appears earlier in the round with the
+ * best-ranked song by an artist not yet shown. If no such song exists the
+ * repeat stays, so a round never comes up short.
+ */
+export function dedupeArtists(pool: Song[], ranked: Song[]): Song[] {
+  const result = [...pool];
+  const seen = new Set<string>();
+  for (let i = 0; i < result.length; i++) {
+    const song = result[i];
+    if (!seen.has(song.artist)) {
+      seen.add(song.artist);
+      continue;
+    }
+    const taken = new Set(result.map((s) => s.artist));
+    const replacement = ranked.find((c) => !taken.has(c.artist) && !result.some((s) => s.id === c.id));
+    if (replacement) {
+      result[i] = replacement;
+      seen.add(replacement.artist);
+    }
+  }
+  return result;
+}
+
 export function generateCandidatePool(context: CandidateContext, count: number = 5): Song[] {
   const { slotId, era, seed, rerollIndex, draftedSongIds, draftedArtists } = context;
 
@@ -293,27 +329,35 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     }
   }
 
+  // 5b. One song per artist in a round
+  const deduped = dedupeArtists(selected, sortedScored.map((c) => c.song));
+
   // 6. Enforce slot-specific rules
-  let finalPool = selected;
+  let finalPool = deduped;
   if (slotId === 'cinematic-intro') {
-    finalPool = enforceCinematicIntroRequirements(selected, candidatePool, context, prng);
+    finalPool = enforceCinematicIntroRequirements(deduped, candidatePool, context, prng);
   } else if (slotId === 'cinematic-outro') {
-    finalPool = enforceCinematicOutroRequirements(selected, candidatePool, context, prng);
+    finalPool = enforceCinematicOutroRequirements(deduped, candidatePool, context, prng);
   }
 
   // 6b. Ensure at least one affordable option when budget mode is active
   if (typeof context.budgetRemaining === 'number') {
     const hasAffordable = finalPool.some((s) => getSongBudgetPrice(s) <= context.budgetRemaining!);
     if (!hasAffordable) {
-      let affordableOption = candidatePool.find(
-        (s) => getSongBudgetPrice(s) <= context.budgetRemaining! && !finalPool.some((f) => f.id === s.id)
-      );
+      const keptArtists = new Set(finalPool.slice(0, -1).map((f) => f.artist));
+      const affordableIn = (list: Song[]) =>
+        list.find(
+          (s) =>
+            getSongBudgetPrice(s) <= context.budgetRemaining! &&
+            !finalPool.some((f) => f.id === s.id) &&
+            !keptArtists.has(s.artist)
+        ) ||
+        list.find((s) => getSongBudgetPrice(s) <= context.budgetRemaining! && !finalPool.some((f) => f.id === s.id));
+      let affordableOption = affordableIn(candidatePool);
 
       // Fallback across the broader catalog if the current slot/theme pool lacks affordable options
       if (!affordableOption) {
-        affordableOption = library.find(
-          (s) => getSongBudgetPrice(s) <= context.budgetRemaining! && !finalPool.some((f) => f.id === s.id)
-        );
+        affordableOption = affordableIn(library);
       }
 
       // If budget is completely exhausted, provide an emergency rookie waiver pick ($0 cost)
