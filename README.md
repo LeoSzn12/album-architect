@@ -1,4 +1,6 @@
-# TrackDraft
+# First Week (built as TrackDraft)
+
+First Week is the game's new name; earlier code and docs call it TrackDraft, and the repo is still named album-architect. Play it at https://leoszn12.github.io/album-architect/.
 
 A fantasy music curation & A&R draft game. Draft a seven-round project, guided EP, or long-form album across positional slots, dodge the **Artist Monopoly Penalty**, balance energy pacing, and get reviewed by an explainable **A&R Critic Panel**.
 
