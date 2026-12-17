@@ -1,0 +1,59 @@
+import type { ArtistRoleId, ArtistSong } from './types.ts';
+
+export interface ArtistRole {
+  id: ArtistRoleId;
+  name: string;
+  /** Energy this role wants, 0-100. */
+  targetEnergy: number;
+}
+
+/** Round order. Every artist uses the same 7 roles so scores compare. */
+export const ARTIST_ROLES: ArtistRole[] = [
+  { id: 'intro', name: 'Intro', targetEnergy: 65 },
+  { id: 'lead', name: 'Lead single', targetEnergy: 80 },
+  { id: 'banger', name: 'Banger', targetEnergy: 88 },
+  { id: 'feature', name: 'Feature', targetEnergy: 72 },
+  { id: 'slow', name: 'Slow / R&B', targetEnergy: 45 },
+  { id: 'deep', name: 'Deep cut', targetEnergy: 62 },
+  { id: 'outro', name: 'Outro', targetEnergy: 55 },
+];
+
+export const ARTIST_BUDGET = 22;
+
+export function roleById(id: ArtistRoleId): ArtistRole {
+  return ARTIST_ROLES.find((role) => role.id === id) ?? ARTIST_ROLES[0];
+}
+
+/** $1 to $5 by fame, like a draft's salary cap: you can afford about 3 big hits. */
+export function songPrice(song: ArtistSong): number {
+  if (song.fame >= 90) return 5;
+  if (song.fame >= 80) return 4;
+  if (song.fame >= 65) return 3;
+  if (song.fame >= 50) return 2;
+  return 1;
+}
+
+export function isDeepCut(song: ArtistSong): boolean {
+  return song.fame <= 60 && song.acclaim >= 85;
+}
+
+/**
+ * How well a song fits a role, 0 to 10. Kept hidden from the player until
+ * after the pick, so the game never hands over the answer.
+ */
+export function roleFit(song: ArtistSong, roleId: ArtistRoleId): number {
+  const role = roleById(roleId);
+  let fit = song.roles.includes(roleId) ? 7 : 3;
+  fit -= Math.min(3, Math.abs(song.energy - role.targetEnergy) * 0.06);
+  if (roleId === 'intro' && song.isAlbumOpener) fit += 1.5;
+  if (roleId === 'outro' && song.isAlbumCloser) fit += 1.5;
+  if (roleId === 'lead' && song.isSingle) fit += 1;
+  if (roleId === 'feature') fit += song.features.length > 0 ? 0.5 : -3;
+  if (roleId === 'deep' && isDeepCut(song)) fit += 1;
+  return Math.max(0, Math.min(10, fit));
+}
+
+/** Most money a pick can cost and still leave $1 for every round after it. */
+export function maxAffordable(budgetLeft: number, roundsLeftAfterThis: number): number {
+  return budgetLeft - roundsLeftAfterThis;
+}
