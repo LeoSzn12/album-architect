@@ -201,6 +201,8 @@ describe('8. Song list', () => {
     const pool = [song('a', 'SZA'), song('b', 'Drake'), song('c', 'SZA')];
     const ranked = [song('a', 'SZA'), song('d', 'Drake'), song('e', 'Frank Ocean'), song('f', 'Future')];
     assert.deepEqual(dedupeArtists(pool, ranked).map((s) => s.id), ['a', 'b', 'e']);
+    // The song the player saw less recently is the one that stays.
+    assert.deepEqual(dedupeArtists(pool, ranked, ['a']).map((s) => s.id), ['c', 'b', 'e']);
     // With nobody new to show, the round keeps its size.
     assert.deepEqual(dedupeArtists(pool, [song('g', 'SZA')]).map((s) => s.id), ['a', 'b', 'c']);
   });

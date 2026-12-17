@@ -77,7 +77,9 @@ export function getRecentExposurePenalty(song: Song, context: CandidateContext):
   }
 
   if (recentlyShownArtists.includes(song.artist)) {
-    return 0.6;
+    // Light touch: a round already shows one song per artist, so a harsher
+    // cut here starved big artists' other songs (some never surfaced).
+    return 0.8;
   }
 
   return 1.0;
@@ -177,24 +179,42 @@ function enforceCinematicOutroRequirements(selected: Song[], pool: Song[], conte
  * Strategic Candidate Selector (5 options per round).
  */
 /**
- * Replace any song whose artist already appears earlier in the round with the
- * best-ranked song by an artist not yet shown. If no such song exists the
- * repeat stays, so a round never comes up short.
+ * Keep one song per artist in a round. When an artist comes up twice, the
+ * song the player has seen less recently stays (a seeded coin flip settles a
+ * tie, so an artist's deeper cuts still get shown), and the other is swapped for the best-ranked song by an
+ * artist not yet in the round. If nobody new is left, the repeat stays so a
+ * round never comes up short.
  */
-export function dedupeArtists(pool: Song[], ranked: Song[]): Song[] {
+export function dedupeArtists(
+  pool: Song[],
+  ranked: Song[],
+  recentlyShownIds: readonly string[] = [],
+  random: () => number = () => 1,
+): Song[] {
   const result = [...pool];
-  const seen = new Set<string>();
+  const recent = new Set(recentlyShownIds);
+  const firstIndex = new Map<string, number>();
   for (let i = 0; i < result.length; i++) {
     const song = result[i];
-    if (!seen.has(song.artist)) {
-      seen.add(song.artist);
+    const earlier = firstIndex.get(song.artist);
+    if (earlier === undefined) {
+      firstIndex.set(song.artist, i);
       continue;
+    }
+    // Keep the fresher of the two; when both are equally fresh, pick one by
+    // the round's seeded random so an artist's other songs still get a turn.
+    const earlierRecent = recent.has(result[earlier].id);
+    const laterRecent = recent.has(song.id);
+    const keepLater = earlierRecent !== laterRecent ? earlierRecent : random() < 0.5;
+    if (keepLater) {
+      result[i] = result[earlier];
+      result[earlier] = song;
     }
     const taken = new Set(result.map((s) => s.artist));
     const replacement = ranked.find((c) => !taken.has(c.artist) && !result.some((s) => s.id === c.id));
     if (replacement) {
       result[i] = replacement;
-      seen.add(replacement.artist);
+      firstIndex.set(replacement.artist, i);
     }
   }
   return result;
@@ -330,7 +350,7 @@ export function generateCandidatePool(context: CandidateContext, count: number =
   }
 
   // 5b. One song per artist in a round
-  const deduped = dedupeArtists(selected, sortedScored.map((c) => c.song));
+  const deduped = dedupeArtists(selected, sortedScored.map((c) => c.song), context.recentlyShownSongIds, prng);
 
   // 6. Enforce slot-specific rules
   let finalPool = deduped;
