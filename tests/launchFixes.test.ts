@@ -170,10 +170,11 @@ describe('8. Song list', () => {
     assert.deepEqual(repeats, []);
   });
 
-  test('artist credits carry no slurs and titles carry no artist prefix', () => {
+  test('credits and titles carry no slurs, and titles carry no artist prefix', () => {
     for (const song of SONG_LIBRARY) {
       const credits = [song.artist, song.rawArtistString, ...song.featuredArtists].join(' | ');
       assert.doesNotMatch(credits, /nigg/i, song.id);
+      assert.doesNotMatch(song.title, /nigg/i, `${song.id} title is shown censored`);
       assert.ok(!song.title.startsWith(`${song.artist} - `), `${song.id} title repeats the artist`);
     }
   });

@@ -570,7 +570,7 @@ export const SONG_LIBRARY: Song[] = [
   // ==========================================
   {
     id: 'song-21',
-    title: 'Niggas in Paris',
+    title: 'Ni**as in Paris',
     artist: 'Jay-Z',
     featuredArtists: ['Kanye West'],
     rawArtistString: 'Jay-Z & Kanye West',
