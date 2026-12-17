@@ -38,7 +38,8 @@ jobs:
       - name: Build after
         env:
           NEXT_BASE_PATH: /album-architect
-        run: npm ci && bash scripts/build-static.sh && mv out out-after
+          NEXT_PUBLIC_SITE_URL: https://leoszn12.github.io/album-architect
+        run: npm ci && bash scripts/build-static.sh && node scripts/check-static-head.mjs out https://leoszn12.github.io/album-architect /album-architect && mv out out-after
       - name: Install browser
         run: npx playwright install --with-deps chromium
       - name: Compare

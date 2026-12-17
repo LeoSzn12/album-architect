@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { useSnippetAudio } from '@/hooks/useSnippetAudio';
@@ -46,6 +46,7 @@ import { RIVALS } from '@/lib/firstWeek/rivals';
 import type { Song } from '@/types/draft';
 import { isSoloSeed } from '@/lib/soloSeed';
 import { coverSrc } from '@/lib/coverArt';
+import { ROUND_SCROLL_HEADER_OFFSET, shouldScrollToRound } from '@/lib/roundScroll';
 
 interface DraftBoardProps {
   onEvaluateTrigger: () => void;
@@ -81,6 +82,21 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
     setIsCompareOpen(false);
     setHoveredCandidate(null);
   }
+
+  // Bring the new round back into view after a pick (phones are left at the
+  // bottom of the last round). Skipped on first load and when already visible.
+  const roundSectionRef = useRef<HTMLElement>(null);
+  const lastScrolledRound = useRef(currentRoundIndex);
+  useEffect(() => {
+    if (lastScrolledRound.current === currentRoundIndex) return;
+    lastScrolledRound.current = currentRoundIndex;
+    const section = roundSectionRef.current;
+    if (!section || typeof window === 'undefined') return;
+    const sectionTop = section.getBoundingClientRect().top;
+    if (!shouldScrollToRound({ sectionTop, viewportHeight: window.innerHeight, headerOffset: ROUND_SCROLL_HEADER_OFFSET })) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: Math.max(0, window.scrollY + sectionTop - ROUND_SCROLL_HEADER_OFFSET), behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [currentRoundIndex]);
 
   // Keyboard Shortcuts:
   // 1-5: Audition Candidate 1 to 5
@@ -281,6 +297,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
     <div className="w-full flex flex-col gap-4 my-4">
       {/* Round header: where you are, what to pick, and the two round tools */}
       <section
+        ref={roundSectionRef}
         aria-labelledby="current-slot-heading"
         className="relative bg-[#111117]/90 border border-white/[0.08] rounded-3xl p-4 sm:p-5 flex flex-col gap-3 shadow-2xl"
       >
@@ -304,6 +321,18 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
           </p>
         )}
 
+        {/* The rival's last pick, shown after you lock yours: one short line */}
+        {gameMode === 'draft' && lastOpponentReveal && (
+          <p className="flex items-center gap-2 px-1 text-xs text-zinc-300 animate-fade-in">
+            <Swords className="w-3.5 h-3.5 text-rose-400 flex-shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate">
+              <span className="font-black text-white">{RIVALS[rivalId]?.name ?? 'Your rival'}</span> took{' '}
+              <span className="font-bold text-white">{lastOpponentReveal.song.title}</span>
+              <span className="text-zinc-500"> by {lastOpponentReveal.song.rawArtistString}</span>
+            </span>
+          </p>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-bold text-zinc-400">
@@ -314,7 +343,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
             <h2 id="current-slot-heading" className="mt-1 text-2xl sm:text-3xl font-black text-white tracking-tight">
               Pick your {currentSlot.name.toLowerCase()}
             </h2>
-            <p className="mt-1 text-sm text-zinc-400 max-w-2xl leading-snug">{currentSlot.description}</p>
+            <p className="mt-1 hidden sm:block text-sm text-zinc-400 max-w-2xl leading-snug">{currentSlot.description}</p>
           </div>
 
           <div className="flex items-center gap-2 flex-shrink-0">
@@ -367,18 +396,6 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger }) => 
           </div>
         )}
       </section>
-
-      {/* The rival's last pick, shown after you lock yours */}
-      {gameMode === 'draft' && lastOpponentReveal && (
-        <div className="rounded-2xl border border-white/[0.08] bg-[#121216]/90 px-4 py-3 flex items-center gap-3 animate-fade-in">
-          <Swords className="w-4 h-4 text-rose-400 flex-shrink-0" aria-hidden="true" />
-          <p className="min-w-0 text-sm text-zinc-300">
-            <span className="font-black text-white">{RIVALS[rivalId]?.name ?? 'Your rival'}</span> took{' '}
-            <span className="font-bold text-white">{lastOpponentReveal.song.title}</span>
-            <span className="text-zinc-500"> by {lastOpponentReveal.song.rawArtistString}</span>
-          </p>
-        </div>
-      )}
 
       <FirstWeekHud />
 

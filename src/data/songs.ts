@@ -410,7 +410,7 @@ export const SONG_LIBRARY: Song[] = [
     typeTag: 'Percussive Opener',
     bpm: 118,
     energy: 85,
-    slots: ['cinematic-intro'],
+    slots: ['cinematic-intro', 'experimental-flex'],
     gradient: 'from-stone-900 to-amber-950',
     audioSynthFreq: 349,
     appleMusicId: '1624162615',
@@ -570,7 +570,7 @@ export const SONG_LIBRARY: Song[] = [
   // ==========================================
   {
     id: 'song-21',
-    title: 'Niggas in Paris',
+    title: 'Ni**as in Paris',
     artist: 'Jay-Z',
     featuredArtists: ['Kanye West'],
     rawArtistString: 'Jay-Z & Kanye West',
@@ -760,7 +760,7 @@ export const SONG_LIBRARY: Song[] = [
     typeTag: 'High-Speed Frenzy',
     bpm: 154,
     energy: 98,
-    slots: ['statement-banger', 'apex-climax'],
+    slots: ['statement-banger', 'apex-climax', 'experimental-flex'],
     gradient: 'from-purple-950 to-red-900',
     audioSynthFreq: 587,
     appleMusicId: '1535276987',
@@ -2209,7 +2209,7 @@ export const SONG_LIBRARY: Song[] = [
     typeTag: 'Minimalist Heartbeat Opener',
     bpm: 120,
     energy: 60,
-    slots: ['cinematic-intro', 'vibe-shift'],
+    slots: ['cinematic-intro', 'vibe-shift', 'experimental-flex'],
     gradient: 'from-slate-950 to-blue-950',
     audioSynthFreq: 220,
     appleMusicId: '1441410297',
@@ -2455,7 +2455,7 @@ export const SONG_LIBRARY: Song[] = [
   },
   {
     id: 'song-83',
-    title: 'J. Cole - m y . l i f e',
+    title: 'm y . l i f e',
     artist: 'J. Cole',
     featuredArtists: ['21 Savage', 'Morray'],
     rawArtistString: 'J. Cole & 21 Savage feat. Morray',
@@ -3045,31 +3045,6 @@ export const SONG_LIBRARY: Song[] = [
     slotAffinity: { 'mid-interlude': 98, 'statement-banger': 85 },
   },
   {
-    id: 'song-106',
-    title: 'Superhero (Heroes & Villains)',
-    artist: 'Metro Boomin',
-    featuredArtists: ['Future', 'Don Toliver'],
-    rawArtistString: 'Metro Boomin feat. Future & Don Toliver',
-    album: 'HEROES & VILLAINS',
-    year: 2022,
-    genre: 'Metro Trap',
-    typeTag: 'On Time Opener',
-    bpm: 130,
-    energy: 87,
-    slots: ['cinematic-intro'],
-    artwork: 'https://cdn-images.dzcdn.net/images/cover/862ab860ff69c30deeb5979db6e46b62/1000x1000-000000-80-0-0.jpg',
-    appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/99/dc/e6/99dce640-67b6-fb27-be5e-3f5e4ac20d34/mzaf_11942780763706170276.plus.aac.p.m4a',
-    gradient: 'from-red-950 to-indigo-950',
-    audioSynthFreq: 349,
-    impact: 90,
-    recognition: 91,
-    acclaim: 90,
-    archetypes: ['iconic-opener', 'cinematic'],
-    slotAffinity: { 'cinematic-intro': 95 },
-    isActualAlbumOpener: true,
-    originalAlbumTrackNumber: 1,
-  },
-  {
     id: 'song-107',
     title: 'Superhero (Heroes & Villains)',
     artist: 'Metro Boomin',
@@ -3081,7 +3056,7 @@ export const SONG_LIBRARY: Song[] = [
     typeTag: 'Synthesizer Anthem',
     bpm: 120,
     energy: 94,
-    slots: ['statement-banger', 'apex-climax'],
+    slots: ['statement-banger', 'apex-climax', 'cinematic-intro', 'melodic-trap'],
     gradient: 'from-purple-950 to-red-950',
     audioSynthFreq: 493,
     appleMusicId: '1657890411',
@@ -3295,7 +3270,7 @@ export const SONG_LIBRARY: Song[] = [
     slotAffinity: { 'club-bounce': 98 },
   },
   {
-    "id": "song-126",
+    "id": "song-179",
     "title": "Wake Up Mr. West",
     "artist": "Kanye West",
     "featuredArtists": [],
@@ -3327,7 +3302,7 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicUrl": "https://music.apple.com/us/album/wake-up-mr-west/1440763821?i=1440763825&uo=4"
   },
   {
-    "id": "song-127",
+    "id": "song-180",
     "title": "Interlude",
     "artist": "Jay-Z",
     "featuredArtists": [],
@@ -3359,7 +3334,7 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicUrl": "https://music.apple.com/us/album/interlude/1440632265?i=1440632382&uo=4"
   },
   {
-    "id": "song-128",
+    "id": "song-181",
     "title": "For Free? (Interlude)",
     "artist": "Kendrick Lamar",
     "featuredArtists": [],
@@ -3568,7 +3543,7 @@ export const SONG_LIBRARY: Song[] = [
     "rawArtistString": "SZA",
     "album": "SOS",
     "year": 2022,
-    "genre": "Boom Bap",
+    "genre": "R&B / Rap",
     "typeTag": "Bars Interlude",
     "bpm": 88,
     "energy": 68,
@@ -3593,43 +3568,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b9/98/f0/b998f0e9-80e1-cbbe-0082-8d9a42441f90/mzaf_2232831799027234032.plus.aac.p.m4a",
     "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/62/93/13/6293132e-20ff-67ab-3d1f-96bb6797a6ba/196589564955.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/smoking-on-my-ex-pack/1658650093?i=1658650503&uo=4"
-  },
-  {
-    "id": "song-135",
-    "title": "B.O.B. (Bombs Over Baghdad)",
-    "artist": "OutKast",
-    "featuredArtists": [],
-    "rawArtistString": "OutKast",
-    "album": "Stankonia",
-    "year": 2000,
-    "genre": "Drum and Bass Rap",
-    "typeTag": "Frenetic Tempo Flex",
-    "bpm": 155,
-    "energy": 98,
-    "slots": [
-      "experimental-flex",
-      "statement-banger",
-      "apex-climax"
-    ],
-    "gradient": "from-red-950 to-purple-950",
-    "audioSynthFreq": 523,
-    "impact": 98,
-    "recognition": 96,
-    "acclaim": 100,
-    "archetypes": [
-      "experimental",
-      "high-energy",
-      "climax"
-    ],
-    "slotAffinity": {
-      "experimental-flex": 99,
-      "statement-banger": 92,
-      "apex-climax": 95
-    },
-    "appleMusicId": "1535276987",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/89/38/ef/8938ef14-335f-8261-eef8-5a0386f1b0ef/mzaf_7798916289448158475.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/b9/ce/42/b9ce424b-222a-c5ee-b821-53afa10d0fd8/886448641643.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/b-o-b-bombs-over-baghdad-instrumental/1535276984?i=1535276987&uo=4"
   },
   {
     "id": "song-136",
@@ -3664,42 +3602,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview125/v4/16/83/a9/1683a9c8-4c70-2782-9239-0f9168d049a8/mzaf_17714309122544729659.plus.aac.p.m4a",
     "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/6a/ef/25/6aef259e-9776-f668-6f9e-b4decfe9c85d/mzi.xhrxhuay.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/grindin/389140434?i=389140438&uo=4"
-  },
-  {
-    "id": "song-137",
-    "title": "Say You Will",
-    "artist": "Kanye West",
-    "featuredArtists": [],
-    "rawArtistString": "Kanye West",
-    "album": "808s & Heartbreak",
-    "year": 2008,
-    "genre": "Electropop / Rap",
-    "typeTag": "Heartbeat Synth Experiment",
-    "bpm": 130,
-    "energy": 65,
-    "slots": [
-      "experimental-flex",
-      "cinematic-intro"
-    ],
-    "gradient": "from-gray-950 to-red-950",
-    "audioSynthFreq": 261,
-    "impact": 92,
-    "recognition": 90,
-    "acclaim": 95,
-    "archetypes": [
-      "experimental",
-      "cinematic",
-      "iconic-opener"
-    ],
-    "slotAffinity": {
-      "experimental-flex": 97,
-      "cinematic-intro": 90
-    },
-    "isActualAlbumOpener": true,
-    "appleMusicId": "1441410297",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/36/40/423640e8-5a1a-e03b-8eef-1ff70b7d2440/mzaf_1903690287711891622.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/4d/75/2d/4d752db1-022d-f65d-40a1-a2390f01427a/13UAEIM26465.rgb.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/say-you-will/1441410287?i=1441410297&uo=4"
   },
   {
     "id": "song-138",
@@ -3842,42 +3744,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/86/8f/fd/868ffd10-ec33-726c-af20-ad3ee84a2fd1/mzaf_11660169861219990156.plus.aac.p.m4a",
     "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/60/b5/6d/60b56d6e-be3e-fd6c-32df-62ed9fa44c6a/1a2284a9-39d0-4db5-a511-457834a732be.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/redbone-mixed/1738095441?i=1738095468&uo=4"
-  },
-  {
-    "id": "song-142",
-    "title": "United In Grief",
-    "artist": "Kendrick Lamar",
-    "featuredArtists": [],
-    "rawArtistString": "Kendrick Lamar",
-    "album": "Mr. Morale & the Big Steppers",
-    "year": 2022,
-    "genre": "Avant-Garde Rap",
-    "typeTag": "Fast Tap Drums & Piano",
-    "bpm": 115,
-    "energy": 86,
-    "slots": [
-      "experimental-flex",
-      "cinematic-intro"
-    ],
-    "gradient": "from-neutral-950 to-stone-900",
-    "audioSynthFreq": 330,
-    "impact": 92,
-    "recognition": 90,
-    "acclaim": 97,
-    "archetypes": [
-      "experimental",
-      "cinematic",
-      "iconic-opener"
-    ],
-    "slotAffinity": {
-      "experimental-flex": 99,
-      "cinematic-intro": 95
-    },
-    "isActualAlbumOpener": true,
-    "appleMusicId": "1674920550",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/31/ee/77/31ee7729-459f-6835-cdfa-c13d9239af83/mzaf_13572643622143487679.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/44/06/f7/4406f7ef-43cf-469e-9797-7f30e1607e01/7aaa46c8-cebf-4d83-9844-44df1ca5d20e.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/united-in-grief-donsurf-remix-mixed/1674920538?i=1674920550&uo=4"
   },
   {
     "id": "song-143",
@@ -4436,81 +4302,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicUrl": "https://music.apple.com/us/album/timeless/1770393193?i=1770393194&uo=4"
   },
   {
-    "id": "song-159",
-    "title": "Superhero (Heroes & Villains)",
-    "artist": "Metro Boomin",
-    "featuredArtists": [
-      "Future",
-      "Chris Brown"
-    ],
-    "rawArtistString": "Metro Boomin, Future & Chris Brown",
-    "album": "HEROES & VILLAINS",
-    "year": 2022,
-    "genre": "Trap",
-    "typeTag": "Horn Fanfare Trap Peak",
-    "bpm": 117,
-    "energy": 94,
-    "slots": [
-      "melodic-trap",
-      "statement-banger",
-      "apex-climax"
-    ],
-    "gradient": "from-red-950 to-stone-950",
-    "audioSynthFreq": 466,
-    "impact": 98,
-    "recognition": 99,
-    "acclaim": 94,
-    "archetypes": [
-      "high-energy",
-      "climax"
-    ],
-    "slotAffinity": {
-      "melodic-trap": 98,
-      "statement-banger": 95,
-      "apex-climax": 95
-    },
-    "appleMusicId": "1657890411",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/99/dc/e6/99dce640-67b6-fb27-be5e-3f5e4ac20d34/mzaf_11942780763706170276.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/c3/ef/1d/c3ef1dfc-e1f5-e885-8be7-f3155581ddf8/22UM1IM40165.rgb.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/superhero-heroes-villains-instrumental/1657889861?i=1657890411&uo=4"
-  },
-  {
-    "id": "song-160",
-    "title": "Stan",
-    "artist": "Eminem",
-    "featuredArtists": [
-      "Dido"
-    ],
-    "rawArtistString": "Eminem feat. Dido",
-    "album": "The Marshall Mathers LP",
-    "year": 2000,
-    "genre": "Hip-Hop",
-    "typeTag": "Letter Narrative Masterpiece",
-    "bpm": 80,
-    "energy": 70,
-    "slots": [
-      "storyteller-cut",
-      "introspective-cut"
-    ],
-    "gradient": "from-slate-950 to-zinc-900",
-    "audioSynthFreq": 330,
-    "impact": 100,
-    "recognition": 100,
-    "acclaim": 100,
-    "archetypes": [
-      "storytelling",
-      "lyrical"
-    ],
-    "slotAffinity": {
-      "storyteller-cut": 100,
-      "introspective-cut": 90
-    },
-    "appleMusicId": "1445727516",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/7a/3e/db/7a3edb30-2460-cced-2bb7-a88b2ac7b0f4/mzaf_8541201813529462749.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/a7/06/99/a70699f9-2f5a-9198-fe70-6236b534738f/06UMGIM16683.rgb.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/stan-live-at-43rd-grammy-awards/1445726870?i=1445727516&uo=4"
-  },
-  {
     "id": "song-161",
     "title": "Wet Dreamz",
     "artist": "J. Cole",
@@ -4614,39 +4405,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicUrl": "https://music.apple.com/us/album/t-h-e-c-l-i-m-b-b-a-c-k/1567422396?i=1567422714&uo=4"
   },
   {
-    "id": "song-164",
-    "title": "Last Call",
-    "artist": "Kanye West",
-    "featuredArtists": [],
-    "rawArtistString": "Kanye West",
-    "album": "The College Dropout",
-    "year": 2004,
-    "genre": "Hip-Hop",
-    "typeTag": "12-Minute Origin Monologue",
-    "bpm": 84,
-    "energy": 74,
-    "slots": [
-      "cinematic-outro"
-    ],
-    "gradient": "from-amber-950 to-stone-900",
-    "audioSynthFreq": 330,
-    "impact": 94,
-    "recognition": 92,
-    "acclaim": 97,
-    "archetypes": [
-      "outro",
-      "storytelling"
-    ],
-    "slotAffinity": {
-      "cinematic-outro": 100
-    },
-    "isActualAlbumCloser": true,
-    "appleMusicId": "1437467907",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/30/ee/7e/30ee7efd-d0fd-2c0b-ad0d-c544bd5c3952/mzaf_4271255846254033948.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music118/v4/15/05/09/15050911-a2f1-9ebc-0d16-6e8faad1cf80/00602567924326.rgb.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/last-call/1437467864?i=1437467907&uo=4"
-  },
-  {
     "id": "song-165",
     "title": "ARE WE STILL FRIENDS?",
     "artist": "Tyler, The Creator",
@@ -4713,39 +4471,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/04/bf/10/04bf10ed-0dae-fe63-94bc-eba16a7b8faa/mzaf_4512545557535985538.plus.aac.p.m4a",
     "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/e3/38/b5/e338b529-da3f-b4b9-b8f9-1fae428e7a23/093624905899.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/come-back-to-earth/1408996052?i=1408996053&uo=4"
-  },
-  {
-    "id": "song-167",
-    "title": "Mirror",
-    "artist": "Kendrick Lamar",
-    "featuredArtists": [],
-    "rawArtistString": "Kendrick Lamar",
-    "album": "Mr. Morale & the Big Steppers",
-    "year": 2022,
-    "genre": "Hip-Hop",
-    "typeTag": "Redemption & Grace Outro",
-    "bpm": 75,
-    "energy": 68,
-    "slots": [
-      "cinematic-outro",
-      "introspective-cut"
-    ],
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b8/e0/db/b8e0dbf1-33fb-4982-d2d4-6376346b1878/mzaf_11962285253366603488.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music122/v4/6b/17/e6/6b17e679-70e0-e00e-93e1-5af4d25ee8c8/22UMGIM52376.rgb.jpg/600x600bb.jpg",
-    "gradient": "from-stone-950 to-amber-950",
-    "audioSynthFreq": 293,
-    "impact": 90,
-    "recognition": 90,
-    "acclaim": 95,
-    "archetypes": [
-      "outro",
-      "introspective"
-    ],
-    "slotAffinity": {
-      "cinematic-outro": 99,
-      "introspective-cut": 92
-    },
-    "isActualAlbumCloser": true
   },
   {
     "id": "song-168",
@@ -4886,37 +4611,6 @@ export const SONG_LIBRARY: Song[] = [
     }
   },
   {
-    "id": "song-172",
-    "title": "The Weekend",
-    "artist": "SZA",
-    "featuredArtists": [],
-    "rawArtistString": "SZA",
-    "album": "Ctrl",
-    "year": 2017,
-    "genre": "R&B",
-    "typeTag": "Hypnotic Midnight Confession",
-    "bpm": 102,
-    "energy": 55,
-    "slots": [
-      "late-night-rnb"
-    ],
-    "gradient": "from-teal-950 to-emerald-950",
-    "audioSynthFreq": 293,
-    "impact": 97,
-    "recognition": 99,
-    "acclaim": 98,
-    "archetypes": [
-      "rnb"
-    ],
-    "slotAffinity": {
-      "late-night-rnb": 100
-    },
-    "appleMusicId": "1324747044",
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/2b/a4/c4/2ba4c41a-c4a7-67d8-83b7-b18feaf079c1/mzaf_16909626329990256040.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/75/73/39/75733929-5ce0-234e-6861-0e3932fa342a/886446852157.jpg/600x600bb.jpg",
-    "appleMusicUrl": "https://music.apple.com/us/album/the-weekend-funk-wav-remix/1324746772?i=1324747044&uo=4"
-  },
-  {
     "id": "song-173",
     "title": "Kill Bill",
     "artist": "SZA",
@@ -5025,39 +4719,6 @@ export const SONG_LIBRARY: Song[] = [
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/6a/7b/37/6a7b37bc-435f-efab-6543-3c3b51226bee/mzaf_9803062496289730536.plus.aac.p.m4a",
     "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/fe/ba/43/feba43be-99e8-ad8c-9fad-1bfdea7a4e98/196589344267.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/cuff-it/1636789969?i=1636790292&uo=4"
-  },
-  {
-    "id": "song-176",
-    "title": "HYAENA",
-    "artist": "Travis Scott",
-    "featuredArtists": [],
-    "rawArtistString": "Travis Scott",
-    "album": "UTOPIA",
-    "year": 2023,
-    "genre": "Boom Bap / Trap",
-    "typeTag": "Tribal Sample Overture",
-    "bpm": 91,
-    "energy": 86,
-    "slots": [
-      "cinematic-intro",
-      "statement-banger"
-    ],
-    "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/39/6e/4b/396e4b2b-3db2-a94f-17d1-822e9213fd2e/mzaf_11921259612201309546.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/7d/4f/94/7d4f9468-56e1-3a2d-7186-c8088170ef58/196871341899.jpg/600x600bb.jpg",
-    "gradient": "from-stone-950 to-amber-950",
-    "audioSynthFreq": 440,
-    "impact": 94,
-    "recognition": 95,
-    "acclaim": 93,
-    "archetypes": [
-      "iconic-opener",
-      "high-energy"
-    ],
-    "slotAffinity": {
-      "cinematic-intro": 98,
-      "statement-banger": 92
-    },
-    "isActualAlbumOpener": true
   },
   {
     "id": "song-177",
@@ -5231,7 +4892,7 @@ export const SONG_LIBRARY: Song[] = [
     id: 'song-90s-5',
     title: 'Gin and Juice',
     artist: 'Snoop Dogg',
-    featuredArtists: ['Dat Nigga Daz'],
+    featuredArtists: ['Daz Dillinger'],
     rawArtistString: 'Snoop Dogg',
     album: 'Doggystyle',
     year: 1993,

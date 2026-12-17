@@ -1,0 +1,50 @@
+import type { Metadata } from 'next';
+import { CONTACT_URL, LEGAL_UPDATED, LegalPage } from '@/components/legal/LegalPage';
+
+export const metadata: Metadata = {
+  title: 'Terms',
+  description: 'The short version of the rules for playing First Week.',
+};
+
+export default function TermsPage() {
+  return (
+    <LegalPage title="Terms" updated={LEGAL_UPDATED}>
+      <p>By playing First Week, you agree to these terms. They&apos;re short on purpose.</p>
+
+      <h2>A game, for fun</h2>
+      <p>
+        First Week is a free game. Sales numbers, chart places, scores and rivals in the game are
+        made up by the game. They aren&apos;t real sales or chart data, and they aren&apos;t a
+        review of any artist or song.
+      </p>
+
+      <h2>Songs, artists and artwork</h2>
+      <p>
+        Song titles, artist names, cover art and previews belong to their owners. First Week
+        isn&apos;t made by, sponsored by or connected to any artist, record label, Apple, Spotify,
+        YouTube or Deezer. Previews and most artwork come from Apple, and the game links to Apple
+        Music so you can hear full tracks there.
+      </p>
+
+      <h2>Playing fair</h2>
+      <ul>
+        <li>Pick a name for challenge links that you&apos;d be fine with anyone seeing.</li>
+        <li>Don&apos;t use the game or its links to harass anyone or to break the law.</li>
+        <li>Don&apos;t try to break, overload or copy the site in ways that harm it or other players.</li>
+      </ul>
+
+      <h2>No guarantees</h2>
+      <p>
+        The game is offered as is. It may change, have bugs or go offline, and saved progress can
+        be lost, for example when browser data is cleared. To the extent the law allows, we
+        aren&apos;t responsible for losses that come from using it.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        If these terms change, we&apos;ll update this page and the date at the top. Questions can go
+        to the <a href={CONTACT_URL} rel="noopener noreferrer">project&apos;s GitHub page</a>.
+      </p>
+    </LegalPage>
+  );
+}
