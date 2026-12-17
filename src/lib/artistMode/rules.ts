@@ -43,7 +43,7 @@ export function isDeepCut(song: ArtistSong): boolean {
  */
 export function roleFit(song: ArtistSong, roleId: ArtistRoleId): number {
   const role = roleById(roleId);
-  let fit = song.roles.includes(roleId) ? 7 : 3;
+  let fit = song.roles.includes(roleId) ? 7 : 2;
   fit -= Math.min(3, Math.abs(song.energy - role.targetEnergy) * 0.06);
   if (roleId === 'intro' && song.isAlbumOpener) fit += 1.5;
   if (roleId === 'outro' && song.isAlbumCloser) fit += 1.5;

@@ -54,7 +54,7 @@ function parseRows(artistId: string, artist: string, rows: string): ArtistSong[]
 }
 
 const KANYE = parseRows('kanye-west', 'Kanye West', `
-Through the Wire | The College Dropout | 2004 | 80 | 85 | 62 | l,d | S
+Through the Wire | The College Dropout | 2004 | 80 | 85 | 62 | l | S
 Jesus Walks | The College Dropout | 2004 | 85 | 92 | 78 | l,b | S
 All Falls Down | The College Dropout | 2004 | 82 | 85 | 58 | l,f,s | S | Syleena Johnson
 Spaceship | The College Dropout | 2004 | 45 | 80 | 52 | s,d,f | | GLC, Consequence
@@ -114,7 +114,7 @@ Over My Dead Body | Take Care | 2011 | 55 | 88 | 50 | i,d | O
 Headlines | Take Care | 2011 | 85 | 82 | 78 | l,b | S
 Crew Love | Take Care | 2011 | 70 | 85 | 52 | s,f,d | | The Weeknd
 Take Care | Take Care | 2011 | 82 | 85 | 68 | l,s,f | S | Rihanna
-Marvins Room | Take Care | 2011 | 80 | 90 | 38 | s,d | S
+Marvins Room | Take Care | 2011 | 80 | 90 | 38 | s | S
 The Motto | Take Care | 2011 | 82 | 70 | 80 | b,f | S | Lil Wayne
 HYFR | Take Care | 2011 | 55 | 70 | 78 | b,f | S | Lil Wayne
 The Ride | Take Care | 2011 | 30 | 82 | 45 | o,d | C
@@ -126,7 +126,7 @@ Hold On, We're Going Home | Nothing Was the Same | 2013 | 88 | 85 | 65 | l,s,f |
 Pound Cake / Paris Morton Music 2 | Nothing Was the Same | 2013 | 50 | 88 | 72 | o,f | C | Jay-Z
 Legend | If You're Reading This It's Too Late | 2015 | 60 | 85 | 65 | i | O
 Energy | If You're Reading This It's Too Late | 2015 | 72 | 80 | 82 | l,b | S
-Know Yourself | If You're Reading This It's Too Late | 2015 | 80 | 85 | 85 | b,d |
+Know Yourself | If You're Reading This It's Too Late | 2015 | 80 | 85 | 85 | b |
 6 God | If You're Reading This It's Too Late | 2015 | 40 | 72 | 88 | b,d |
 Back to Back | Back to Back | 2015 | 80 | 78 | 82 | b,l | S
 Keep the Family Close | Views | 2016 | 45 | 85 | 50 | i,s,d | O
@@ -143,7 +143,7 @@ Nice for What | Scorpion | 2018 | 85 | 80 | 82 | l,b | S
 March 14 | Scorpion | 2018 | 30 | 85 | 50 | o,d | C
 Toosie Slide | Dark Lane Demo Tapes | 2020 | 70 | 50 | 65 | l,b | S
 Champagne Poetry | Certified Lover Boy | 2021 | 55 | 85 | 60 | i,d | O
-Fair Trade | Certified Lover Boy | 2021 | 72 | 75 | 62 | s,f,d | | Travis Scott
+Fair Trade | Certified Lover Boy | 2021 | 72 | 75 | 62 | s,f | | Travis Scott
 Way 2 Sexy | Certified Lover Boy | 2021 | 75 | 55 | 82 | b,f | S | Future, Young Thug
 Jimmy Cooks | Honestly, Nevermind | 2022 | 72 | 75 | 88 | b,f,o | C | 21 Savage
 `);
@@ -152,7 +152,7 @@ const KENDRICK = parseRows('kendrick-lamar', 'Kendrick Lamar', `
 Sherane a.k.a Master Splinter's Daughter | good kid, m.A.A.d city | 2012 | 45 | 90 | 55 | i,d | O
 Backseat Freestyle | good kid, m.A.A.d city | 2012 | 75 | 85 | 88 | b | S
 The Art of Peer Pressure | good kid, m.A.A.d city | 2012 | 45 | 90 | 62 | d |
-Money Trees | good kid, m.A.A.d city | 2012 | 92 | 95 | 58 | l,s,f | | Jay Rock
+Money Trees | good kid, m.A.A.d city | 2012 | 92 | 95 | 58 | s,f | | Jay Rock
 Poetic Justice | good kid, m.A.A.d city | 2012 | 75 | 85 | 52 | l,s,f | S | Drake
 good kid | good kid, m.A.A.d city | 2012 | 40 | 88 | 60 | d |
 m.A.A.d city | good kid, m.A.A.d city | 2012 | 80 | 95 | 88 | b,f | S | MC Eiht

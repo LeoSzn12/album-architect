@@ -33,16 +33,23 @@ export function recommendForRole(
   const cap = maxAffordable(budgetLeft, roundsLeftAfterThis);
   const pool = available.filter((song) => songPrice(song) <= cap && song.roles.includes(role));
   const fallback = available.filter((song) => songPrice(song) <= cap);
-  const candidates = pool.length >= 3 ? pool : fallback;
+  // A deep cut round never suggests a hit, whatever its tags say.
+  const fitsRound = (songs: ArtistSong[]) => (role === 'deep' ? songs.filter((song) => song.fame <= 70) : songs);
+  const candidates = fitsRound(pool).length >= 3 ? fitsRound(pool) : fitsRound(fallback).length > 0 ? fitsRound(fallback) : fallback;
   const picks: ArtistRecommendation[] = [];
   const add = (song: ArtistSong | undefined, label: string) => {
     if (!song || picks.some((pick) => pick.song.id === song.id)) return;
     picks.push({ song, price: songPrice(song), label });
   };
 
+  // The first suggestion keeps you on pace: it costs about your budget per round left.
+  const perRound = Math.ceil(budgetLeft / (roundsLeftAfterThis + 1));
+  const onPace = candidates.filter((song) => Math.abs(songPrice(song) - perRound) <= 1);
   const fact = FACT_PICK[role];
-  add([...candidates].filter(fact.when).sort((a, b) => fact.rank(b) - fact.rank(a) || a.id.localeCompare(b.id))[0], fact.label);
-  add([...candidates].sort((a, b) => b.fame - a.fame || a.id.localeCompare(b.id))[0], 'Big swing');
+  const factPool = (onPace.some(fact.when) ? onPace : candidates).filter(fact.when);
+  add(factPool.sort((a, b) => fact.rank(b) - fact.rank(a) || roleFit(b, role) - roleFit(a, role) || a.id.localeCompare(b.id))[0], fact.label);
+  const famous = [...candidates].sort((a, b) => b.fame - a.fame || a.id.localeCompare(b.id))[0];
+  add(famous, famous && songPrice(famous) >= 3 ? 'Big swing' : 'Best-known one left');
   add(
     [...candidates]
       .filter((song) => songPrice(song) <= 2)

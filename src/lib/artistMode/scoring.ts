@@ -1,6 +1,6 @@
 import { createSeededRandom } from '../seededRandom.ts';
 import { dealMarket, marketEffect, type ArtistMarket } from './market.ts';
-import { isDeepCut, roleFit } from './rules.ts';
+import { ARTIST_BUDGET, isDeepCut, roleFit, songPrice } from './rules.ts';
 import type { ArtistCatalog, ArtistPick, ArtistReason } from './types.ts';
 
 export interface ArtistMatchContext {
@@ -21,6 +21,7 @@ export interface ArtistAlbumResult {
 }
 
 const HIT_WEIGHTS = [1, 0.7, 0.5, 0.3, 0.2, 0.15, 0.1];
+export const PROMO_UNITS_PER_DOLLAR = 7_000;
 
 function flowScore(picks: ArtistPick[]): number {
   const energies = picks.map((pick) => pick.song.energy);
@@ -74,18 +75,20 @@ export function simulateArtistAlbum(
   const { grade, fitAverage, flow } = artistAlbumGrade(picks);
   const reasons: ArtistReason[] = [];
 
-  const quality = Math.round(catalog.demand * (0.6 + 0.8 * (grade / 10)));
+  const quality = Math.round(catalog.demand * (0.3 + 1.3 * (grade / 10)));
   reasons.push({ label: `${catalog.name} fans plus album quality (${grade.toFixed(1)}/10)`, units: quality });
 
   const hitPull = Math.round(
     [...picks]
       .map((pick) => pick.song.fame)
       .sort((a, b) => b - a)
-      .reduce((sum, fame, index) => sum + (HIT_WEIGHTS[index] ?? 0) * Math.max(0, fame - 55) * 1800, 0),
+      .reduce((sum, fame, index) => sum + (HIT_WEIGHTS[index] ?? 0) * Math.max(0, fame - 55) * 1300, 0),
   );
   reasons.push({ label: 'Hits people already know', units: hitPull });
 
-  const leadUnits = Math.round((lead.song.fame - 65) * 2400 + (lead.song.energy >= 70 ? 10_000 : -10_000));
+  // A lead single sells best when it fits the lead-single slot it was drafted for.
+  const leadFit = lead.role === 'lead' ? 1 : 0.6;
+  const leadUnits = Math.round(((lead.song.fame - 65) * 2000 + (lead.song.energy >= 70 ? 10_000 : -10_000)) * leadFit);
   reasons.push({ label: `Lead single "${lead.song.title}"`, units: leadUnits });
 
   const deepCuts = picks.filter((pick) => isDeepCut(pick.song)).length;
@@ -94,7 +97,12 @@ export function simulateArtistAlbum(
   const market = dealMarket(catalog, context.weekKey);
   const effect = marketEffect(market, catalog, picks);
 
-  const base = quality + hitPull + leadUnits;
+  // Money you don't spend on songs goes into promotion, so saving is a real choice.
+  const leftover = Math.max(0, ARTIST_BUDGET - picks.reduce((sum, pick) => sum + songPrice(pick.song), 0));
+  const promoUnits = leftover * PROMO_UNITS_PER_DOLLAR;
+  if (promoUnits > 0) reasons.push({ label: `$${leftover} left over went into promotion`, units: promoUnits });
+
+  const base = quality + hitPull + leadUnits + promoUnits;
   const fanUnits = Math.round(base * fanShare);
   reasons.push({
     label: deepCuts === 0 ? 'Core fans missed the deep cuts' : `Core fans loved ${deepCuts} deep cut${deepCuts === 1 ? '' : 's'}`,
@@ -114,8 +122,7 @@ export function simulateArtistAlbum(
 
 /** The lead single that would sell the most for these picks; used by the CPU and as a hint. */
 export function bestLeadSingle(picks: ArtistPick[]): string {
-  return [...picks].sort(
-    (a, b) =>
-      b.song.fame * 2400 + (b.song.energy >= 70 ? 20_000 : 0) - (a.song.fame * 2400 + (a.song.energy >= 70 ? 20_000 : 0)),
-  )[0]?.song.id ?? '';
+  const value = (pick: ArtistPick) =>
+    ((pick.song.fame - 65) * 2000 + (pick.song.energy >= 70 ? 10_000 : -10_000)) * (pick.role === 'lead' ? 1 : 0.6);
+  return [...picks].sort((a, b) => value(b) - value(a) || a.song.id.localeCompare(b.song.id))[0]?.song.id ?? '';
 }

@@ -5,6 +5,13 @@ import type { ArtistPick, ArtistRoleId, ArtistSong } from './types.ts';
 
 export type ArtistStrategyId = 'hits' | 'recommended' | 'fit' | 'balanced' | 'random' | 'cpu-hitmaker' | 'cpu-crate' | 'cpu-vibe';
 
+/** The three computer rivals, easiest first. Tested against simple player strategies in tests/artistMode.test.ts. */
+export const CPU_LEVELS: { id: ArtistStrategyId; name: string; level: 'easy' | 'normal' | 'hard' }[] = [
+  { id: 'cpu-crate', name: 'Crate Digger', level: 'easy' },
+  { id: 'cpu-hitmaker', name: 'Hitmaker', level: 'normal' },
+  { id: 'cpu-vibe', name: 'Vibe Curator', level: 'hard' },
+];
+
 export interface DraftState {
   role: ArtistRoleId;
   available: ArtistSong[];
@@ -26,17 +33,23 @@ function best(songs: ArtistSong[], score: (song: ArtistSong) => number): ArtistS
 export function chooseSong(strategy: ArtistStrategyId, state: DraftState): ArtistSong | undefined {
   const pool = affordable(state);
   const { role } = state;
+  // CPU rivals each have a style, but all of them pace their budget and
+  // stick to songs that suit the round, the way a decent player would.
+  const target = state.budgetLeft / (state.roundsLeftAfterThis + 1);
+  const pace = (song: ArtistSong) => -Math.abs(songPrice(song) - target) * 3;
   switch (strategy) {
     case 'hits':
-    case 'cpu-hitmaker':
       return best(pool, (song) => song.fame);
+    case 'cpu-hitmaker':
+      return best(pool, (song) => song.fame * 0.8 + roleFit(song, role) * 5 + pace(song));
     case 'recommended':
       return recommendForRole(role, state.available, state.budgetLeft, state.roundsLeftAfterThis)[0]?.song;
     case 'fit':
-    case 'cpu-vibe':
       return best(pool, (song) => roleFit(song, role));
+    case 'cpu-vibe':
+      return best(pool, (song) => roleFit(song, role) * 8 + song.fame * 0.4 + pace(song));
     case 'cpu-crate':
-      return best(pool, (song) => song.acclaim + (100 - song.fame) * 0.5 + roleFit(song, role) * 3);
+      return best(pool, (song) => song.acclaim * 0.5 + song.fame * 0.3 + roleFit(song, role) * 6 + pace(song));
     case 'balanced': {
       // Spend the budget evenly: aim near the average price left per round.
       const target = state.budgetLeft / (state.roundsLeftAfterThis + 1);

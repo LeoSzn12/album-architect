@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ARTIST_CATALOGS, getArtistCatalog } from '../src/data/artistCatalogs.ts';
-import { runSnakeDraft, scoreDraftedAlbum } from '../src/lib/artistMode/draft.ts';
+import { CPU_LEVELS, runSnakeDraft, scoreDraftedAlbum, type ArtistStrategyId } from '../src/lib/artistMode/draft.ts';
 import { recommendForRole } from '../src/lib/artistMode/recommend.ts';
 import { ARTIST_BUDGET, ARTIST_ROLES, roleFit, songPrice } from '../src/lib/artistMode/rules.ts';
-import { simulateArtistAlbum, type ArtistMatchContext } from '../src/lib/artistMode/scoring.ts';
+import { PROMO_UNITS_PER_DOLLAR, simulateArtistAlbum, type ArtistMatchContext } from '../src/lib/artistMode/scoring.ts';
 import type { ArtistPick } from '../src/lib/artistMode/types.ts';
 import { createSeededRandom } from '../src/lib/seededRandom.ts';
 import { runBalance } from '../scripts/artistModeBalance.ts';
@@ -67,7 +67,8 @@ test('the same album and match always sell the same, and song order does not cha
   assert.equal(simulateArtistAlbum(picks, lead, context).units, first);
   const luckShare = (p: ArtistPick[]) => {
     const reasons = simulateArtistAlbum(p, lead, context).reasons;
-    const base = reasons.slice(0, 3).reduce((sum, reason) => sum + reason.units, 0);
+    // Fans, market and luck are the last three lines, each a share of everything before them.
+    const base = reasons.slice(0, -3).reduce((sum, reason) => sum + reason.units, 0);
     return reasons.find((reason) => reason.label === 'Release-week luck')!.units / base;
   };
   const swapped = picks.map((pick, index) => (index === 3 ? { ...picks[4], role: pick.role } : index === 4 ? { ...picks[3], role: pick.role } : pick));
@@ -109,4 +110,53 @@ test('balance: no single way of picking runs away with it, and random picks do w
   const sorted = [...rows].sort((a, b) => b.averageUnits - a.averageUnits);
   assert.ok(sorted[0].averageUnits / sorted[1].averageUnits < 1.15, JSON.stringify(sorted));
   assert.equal(sorted[sorted.length - 1].strategy, 'random', JSON.stringify(sorted));
+});
+
+function winRate(player: ArtistStrategyId, cpu: ArtistStrategyId, matches = 15): number {
+  let wins = 0;
+  let games = 0;
+  for (const catalog of ARTIST_CATALOGS) {
+    for (let match = 0; match < matches; match += 1) {
+      const seed = `${catalog.id}-${player}-${cpu}-${match}`;
+      const [a, b] = runSnakeDraft(catalog.songs, player, cpu, createSeededRandom(seed));
+      const ctx = { catalog, weekKey: `2027-W${match + 1}`, matchSeed: seed };
+      games += 1;
+      if (scoreDraftedAlbum(a, ctx).units > scoreDraftedAlbum(b, ctx).units) wins += 1;
+    }
+  }
+  return wins / games;
+}
+
+test('the computer gets harder from easy to hard, and grabbing only hits loses', () => {
+  const rates = CPU_LEVELS.map((cpu) => winRate('balanced', cpu.id));
+  assert.ok(rates[0] > rates[1] && rates[1] > rates[2], `balanced player win rates ${rates.join(', ')}`);
+  for (const cpu of CPU_LEVELS) assert.ok(winRate('hits', cpu.id) < 0.3, `hit-grabbing beats ${cpu.name} too often`);
+});
+
+test('a clearly better album rarely loses to a worse one', () => {
+  // The weekly market is announced before the draft, so it can still swing a close call.
+  let close = 0;
+  let upsets = 0;
+  for (const catalog of ARTIST_CATALOGS) {
+    for (let match = 0; match < 20; match += 1) {
+      const seed = `${catalog.id}-upset-${match}`;
+      const [a, b] = runSnakeDraft(catalog.songs, 'hits', 'cpu-vibe', createSeededRandom(seed));
+      const ctx = { catalog, weekKey: `2027-W${match + 1}`, matchSeed: seed };
+      const ra = scoreDraftedAlbum(a, ctx);
+      const rb = scoreDraftedAlbum(b, ctx);
+      if (Math.abs(ra.grade - rb.grade) < 1.5) continue;
+      close += 1;
+      if (Math.sign(ra.units - rb.units) !== Math.sign(ra.grade - rb.grade)) upsets += 1;
+    }
+  }
+  assert.ok(close > 0);
+  assert.ok(upsets / close <= 0.05, `${upsets} upsets in ${close} matches`);
+});
+
+test('money left over goes into promotion instead of vanishing', () => {
+  const picks = draftFor('balanced').map((pick, index) => (index === 6 ? { ...pick, song: kanye.songs.find((song) => songPrice(song) === 1 && song.roles.includes('outro'))! } : pick));
+  const spent = picks.reduce((sum, pick) => sum + songPrice(pick.song), 0);
+  const result = simulateArtistAlbum(picks, picks[1].song.id, context);
+  const promo = result.reasons.find((reason) => reason.label.includes('promotion'));
+  if (spent < ARTIST_BUDGET) assert.equal(promo?.units, (ARTIST_BUDGET - spent) * PROMO_UNITS_PER_DOLLAR);
 });
