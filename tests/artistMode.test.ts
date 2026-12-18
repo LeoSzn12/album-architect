@@ -196,3 +196,18 @@ test('a pick you cannot afford or that is gone is ignored', async () => {
   assert.equal(playerPick(match, expensive.id), match);
   assert.equal(playerPick(match, 'not-a-song'), match);
 });
+
+test('a fan favorite suggestion always suits the slot when enough songs do', () => {
+  for (const catalog of ARTIST_CATALOGS) {
+    for (const role of ARTIST_ROLES) {
+      for (const [budget, after] of [[22, 6], [11, 3], [5, 1]] as const) {
+        const recs = recommendForRole(role.id, catalog.songs, budget, after);
+        const suiting = catalog.songs.filter((song) => song.roles.includes(role.id) && songPrice(song) <= budget - after);
+        if (suiting.length < 3) continue;
+        for (const rec of recs.filter((r) => r.label === 'Fan favorite')) {
+          assert.ok(rec.song.roles.includes(role.id), `${catalog.name} ${role.id}: ${rec.song.title} doesn't suit the slot`);
+        }
+      }
+    }
+  }
+});

@@ -61,7 +61,7 @@ export function marketEffect(market: ArtistMarket, catalog: ArtistCatalog, picks
     }
     default: {
       const hit = songs.some((song) => song.id === market.viralSongId);
-      return { share: hit ? 0.1 : 0, note: hit ? 'You had the song that went viral.' : 'You missed the song that went viral.' };
+      return { share: hit ? 0.1 : 0, note: hit ? 'Had the song that went viral.' : 'Missed the song that went viral.' };
     }
   }
 }

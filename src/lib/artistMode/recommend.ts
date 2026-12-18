@@ -57,8 +57,9 @@ export function recommendForRole(
     role === 'deep' && candidates.some(isDeepCut) ? 'Cheap fan favorite' : 'Value pick',
   );
   // Always offer three when there are three songs left to offer.
+  // A fan favorite comes from the songs that suit this slot, never from the rest.
   const rest = [...candidates, ...fallback.filter((song) => !candidates.includes(song))];
-  add([...rest].filter((song) => !picks.some((pick) => pick.song.id === song.id)).sort((a, b) => b.acclaim - a.acclaim || a.id.localeCompare(b.id))[0], 'Fan favorite');
+  add([...candidates].filter((song) => !picks.some((pick) => pick.song.id === song.id)).sort((a, b) => b.acclaim - a.acclaim || a.id.localeCompare(b.id))[0], 'Fan favorite');
   add([...rest].filter((song) => !picks.some((pick) => pick.song.id === song.id)).sort((a, b) => songPrice(a) - songPrice(b) || roleFit(b, role) - roleFit(a, role) || a.id.localeCompare(b.id))[0], 'Cheapest left');
   return picks.slice(0, 3);
 }

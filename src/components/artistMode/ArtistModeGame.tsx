@@ -321,7 +321,7 @@ function DraftRound({
 
       <div>
         <h2 className="mb-2 text-sm font-bold text-zinc-300">
-          {showAll ? 'Every song left' : `Songs that suit the ${role.name.toLowerCase()}`}
+          {showAll ? 'Every song left' : `Songs for the ${role.name} slot`}
         </h2>
         <ul className="flex flex-col gap-2">
           {songs.map((song) => (
