@@ -2,9 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, Flame, Loader2, Pause, Play, Share2, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { ChevronLeft, Flame, Loader2, Pause, Play, Search, Share2, Shuffle, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ARTIST_CATALOGS, getArtistCatalog } from '@/data/artistCatalogs';
+import { withoutMissingSongs } from '@/lib/artistMode/songCheck';
+import { checkUnsureSongs, knownMissing } from '@/lib/artistMode/songVerify';
 import {
   artistChallengeHeadline,
   buildArtistChallengeUrl,
@@ -29,21 +31,28 @@ import {
   tileColorsFor,
 } from '@/lib/artistMode/artistShare';
 import { ridesMarket } from '@/lib/artistMode/market';
-import { ARTIST_BUDGET, ARTIST_ROLES, roleById, roleFit, songPrice } from '@/lib/artistMode/rules';
+import { ARTIST_BUDGET, ARTIST_ROLES, HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, roleById, roleFit, songPrice } from '@/lib/artistMode/rules';
 import {
   budgetLeft,
   canAfford,
+  canReshuffle,
+  canUseWildcard,
   chooseLeadSingle,
   finishMatch,
   isDraftDone,
+  playerMoney,
   playerPick,
   priceCap,
+  reshuffle,
   songsForRound,
   startMatch,
   suggestions,
+  wildcardSongs,
+  wildcardUsed,
   type ArtistMatch,
   type ArtistMatchResult,
   type CpuLevel,
+  type PickOptions,
 } from '@/lib/artistMode/session';
 import type { ArtistPick, ArtistRoleId, ArtistSong } from '@/lib/artistMode/types';
 import {
@@ -66,8 +75,8 @@ const LEVELS: { id: CpuLevel; label: string; detail: string }[] = [
 
 /** How long the computer "thinks" after your pick, so you see its answer land. */
 const RIVAL_BEAT_MS = 650;
-/** How many songs a slot shows before "Show more". */
-const LIST_STEP = 8;
+/** How many Wildcard search results show at once. */
+const WILDCARD_RESULTS = 12;
 
 const units = (value: number) => Math.round(value).toLocaleString('en-US');
 
@@ -127,6 +136,19 @@ export function ArtistModeGame() {
 
   const drafting = Boolean(match && !result);
 
+  // While you pick an artist, quietly check that artist's unsure songs against
+  // Apple and Deezer. Songs neither store can find are left out of your next match.
+  useEffect(() => {
+    if (match) return;
+    const catalog = getArtistCatalog(artistId);
+    if (!catalog) return;
+    let cancelled = false;
+    void checkUnsureSongs(catalog.songs, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [artistId, match]);
+
   // Leaving the page mid-draft loses the draft, so the browser asks first.
   useEffect(() => {
     if (!drafting) return;
@@ -147,7 +169,7 @@ export function ArtistModeGame() {
 
   const start = () => {
     const catalog = getArtistCatalog(artistId);
-    if (catalog) begin(startMatch(catalog, level, new Date(), newSeed()));
+    if (catalog) begin(startMatch(withoutMissingSongs(catalog, knownMissing()), level, new Date(), newSeed()));
   };
 
   /** Rematch: a computer game keeps the artist and level with a new seed; a challenge replays the same album to beat. */
@@ -163,8 +185,12 @@ export function ArtistModeGame() {
     begin(next);
   };
 
-  const pickSong = (songId: string) =>
-    setMatch((current) => (current ? (challenge ? challengePick(current, challenge.picks, songId) : playerPick(current, songId)) : current));
+  const pickSong = (songId: string, options: PickOptions = {}) =>
+    setMatch((current) =>
+      current ? (challenge ? challengePick(current, challenge.picks, songId, options) : playerPick(current, songId, options)) : current,
+    );
+
+  const redeal = () => setMatch((current) => (current ? reshuffle(current) : current));
 
   const leave = () => {
     snippet.stop();
@@ -225,6 +251,7 @@ export function ArtistModeGame() {
           <DraftRound
             match={match}
             onPick={pickSong}
+            onReshuffle={redeal}
             snippet={snippet}
             soundOn={sound.enabled}
             toBeat={challenge ? { name: challenge.rivalName, units: challenge.units } : null}
@@ -355,8 +382,9 @@ function Setup({
 
       <ol className="flex flex-col gap-1.5 text-sm text-zinc-400">
         <li>1. Each round fills one slot, from Intro to Outro. You and the computer take turns.</li>
-        <li>2. Every song has a price. Money you don&apos;t spend goes into promotion.</li>
-        <li>3. Pick your lead single, drop the album and see your first-week sales.</li>
+        <li>2. You&apos;re dealt {HAND_SIZE} songs a round: 3 recommended for the slot and {HAND_SIZE - 3} more. Reshuffle for ${RESHUFFLE_FEE}, or play your once-per-draft Wildcard for ${WILDCARD_FEE} to take any song.</li>
+        <li>3. Every song has a price. Money you don&apos;t spend goes into promotion.</li>
+        <li>4. Pick your lead single, drop the album and see your first-week sales.</li>
       </ol>
 
       <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-white/[0.06] bg-[#08080c]/95 px-4 pt-3 backdrop-blur">
@@ -446,6 +474,7 @@ function SongRow({
   snippet,
   highlight,
   rides,
+  fee = 0,
 }: {
   song: ArtistSong;
   label?: string;
@@ -455,8 +484,11 @@ function SongRow({
   snippet: ReturnType<typeof useSnippet>;
   highlight?: boolean;
   rides: boolean;
+  /** Added cost of taking it this way (the Wildcard). */
+  fee?: number;
 }) {
   const price = songPrice(song);
+  const cost = fee ? `$${price} + $${fee}` : `$${price}`;
   return (
     <li
       className={`flex scroll-mt-40 items-center gap-3 rounded-2xl border px-3 py-2.5 ${
@@ -486,10 +518,14 @@ function SongRow({
         type="button"
         disabled={!affordable || disabled}
         onClick={onPick}
-        aria-label={affordable ? `Pick ${song.title} for $${price}` : `${song.title} costs $${price}, more than you can spend this round`}
+        aria-label={
+          affordable
+            ? `Pick ${song.title} for $${price + fee}${fee ? `, including the $${fee} Wildcard` : ''}`
+            : `${song.title} costs $${price}, more than you can spend this round`
+        }
         className="min-h-11 min-w-[5.25rem] flex-shrink-0 rounded-full bg-white px-3 text-sm font-black tabular-nums text-black transition hover:bg-zinc-200 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-500"
       >
-        {affordable ? `Pick · $${price}` : `$${price} · Over`}
+        {affordable ? `Pick · ${cost}` : `$${price} · Over`}
       </button>
     </li>
   );
@@ -523,55 +559,71 @@ function DraftStrip({ match }: { match: ArtistMatch }) {
 function DraftRound({
   match,
   onPick,
+  onReshuffle,
   snippet,
   soundOn,
   toBeat,
 }: {
   match: ArtistMatch;
-  onPick: (songId: string) => void;
+  onPick: (songId: string, options?: PickOptions) => void;
+  onReshuffle: () => void;
   snippet: ReturnType<typeof useSnippet>;
   soundOn: boolean;
   toBeat: { name: string; units: number } | null;
 }) {
-  const [showAll, setShowAll] = useState(false);
-  const [shown, setShown] = useState(LIST_STEP);
   const [busy, setBusy] = useState(false);
+  const [wildOpen, setWildOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const [lastPick, setLastPick] = useState<ArtistPick | null>(null);
   const sectionRef = useRef<HTMLElement | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const role = ARTIST_ROLES[match.round];
   const recs = useMemo(() => suggestions(match), [match]);
-  const songs = useMemo(() => {
+  const rest = useMemo(() => {
     const suggested = new Set(recs.map((rec) => rec.song.id));
-    return songsForRound(match, showAll).filter((song) => !suggested.has(song.id));
-  }, [match, showAll, recs]);
-  const money = budgetLeft(match.player);
+    return songsForRound(match).filter((song) => !suggested.has(song.id));
+  }, [match, recs]);
+  const wildSongs = useMemo(() => (wildOpen ? wildcardSongs(match) : []), [match, wildOpen]);
+  const wildMatches = useMemo(() => {
+    const words = query.trim().toLowerCase();
+    const list = words ? wildSongs.filter((song) => `${song.title} ${song.album} ${song.features.join(' ')}`.toLowerCase().includes(words)) : wildSongs;
+    return list.slice(0, WILDCARD_RESULTS);
+  }, [wildSongs, query]);
+  const money = playerMoney(match);
   const cap = priceCap(match);
   const tight = cap <= 2;
+  const reshuffleOpen = canReshuffle(match);
+  const wildcardOpen = canUseWildcard(match);
+  const wildcardGone = wildcardUsed(match.player);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
-  const pick = (song: ArtistSong) => {
+  const pick = (song: ArtistSong, options: PickOptions = {}) => {
     if (busy) return;
     snippet.stop();
     playDraftLockSound(soundOn);
     setBusy(true);
-    setShowAll(false);
-    setShown(LIST_STEP);
-    setLastPick({ role: role.id, song });
-    onPick(song.id);
+    setWildOpen(false);
+    setQuery('');
+    setLastPick({ role: role.id, song, ...(options.wildcard ? { wildcard: true } : {}) });
+    onPick(song.id, options);
     sectionRef.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     timer.current = setTimeout(() => setBusy(false), RIVAL_BEAT_MS);
+  };
+
+  const redeal = () => {
+    if (busy || !reshuffleOpen) return;
+    snippet.stop();
+    setWildOpen(false);
+    onReshuffle();
   };
 
   const fit = lastPick ? fitWords(lastPick.song, lastPick.role) : null;
   const tookLine =
     match.rivalJustTook.length > 0
-      ? `${match.cpu.name} took ${match.rivalJustTook
-          .map((entry) => `${entry.song.title} (${roleById(entry.role).name}, $${songPrice(entry.song)})`)
-          .join(' and ')}.`
+      ? `${match.cpu.name} ${match.rivalJustTook.map(rivalMove).join(', then ')}.`
       : '';
 
   return (
@@ -610,11 +662,19 @@ function DraftRound({
           <strong>{match.market.name}.</strong> {match.market.description} Songs marked hot this week get a lift.
         </p>
       )}
+      {match.round === 0 && match.reshuffles === 0 && (
+        <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-sm leading-6 text-zinc-300">
+          Each round you&apos;re dealt {HAND_SIZE} songs: 3 recommended for the slot and {HAND_SIZE - 3} more. Don&apos;t like them? <strong className="text-white">Reshuffle</strong> for $
+          {RESHUFFLE_FEE}, or once per draft play your <strong className="text-white">Wildcard</strong> for ${WILDCARD_FEE} to take any
+          song left. Both come out of your ${ARTIST_BUDGET}, so there&apos;s less left for promotion.
+        </p>
+      )}
 
       <div aria-live="polite" className="flex flex-col gap-2">
         {lastPick && fit && (
           <p key={`mine-${lastPick.song.id}`} className="animate-fade-in rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-zinc-200">
-            You took <strong className="text-white">{lastPick.song.title}</strong>. <span className={`font-bold ${fit.tone}`}>{fit.text}.</span>
+            You took <strong className="text-white">{lastPick.song.title}</strong>
+            {lastPick.wildcard ? ' with your Wildcard' : ''}. <span className={`font-bold ${fit.tone}`}>{fit.text}.</span>
           </p>
         )}
         {busy && tookLine ? (
@@ -623,7 +683,7 @@ function DraftRound({
           </p>
         ) : (
           tookLine && (
-            <p key={tookLine} className="animate-bubble-pop rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-zinc-300">
+            <p key={tookLine} className="animate-fade-in rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-zinc-300">
               {tookLine}
             </p>
           )
@@ -631,8 +691,12 @@ function DraftRound({
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-bold text-zinc-300">Suggestions</h2>
-        <ul className="flex flex-col gap-2">
+        <h2 className="mb-2 text-sm font-bold text-zinc-300">
+          Your hand · {HAND_SIZE} songs{match.reshuffles > 0 ? ` · reshuffled ${match.reshuffles === 1 ? 'once' : `${match.reshuffles} times`}` : ''}
+        </h2>
+        <div key={match.hand.join(',')} className="flex animate-fade-in flex-col gap-2">
+          {recs.length > 0 && <h3 className="text-xs font-bold uppercase tracking-wide text-amber-200">Recommended for this slot</h3>}
+          <ul className="flex flex-col gap-2">
           {recs.map((rec) => (
             <SongRow
               key={rec.song.id}
@@ -646,56 +710,115 @@ function DraftRound({
               highlight
             />
           ))}
-        </ul>
+          </ul>
+          {rest.length > 0 && (
+            <h3 className="mt-2 text-xs font-bold uppercase tracking-wide text-zinc-400">
+              {rest.length} more in your hand
+            </h3>
+          )}
+          <ul className="flex flex-col gap-2">
+          {rest.map((song) => (
+            <SongRow
+              key={song.id}
+              song={song}
+              affordable={canAfford(match, song)}
+              disabled={busy}
+              onPick={() => pick(song)}
+              snippet={snippet}
+              rides={ridesMarket(match.market, match.catalog, song)}
+            />
+          ))}
+          </ul>
+        </div>
       </div>
 
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="text-sm font-bold text-zinc-300">{showAll ? 'Every other song left' : `More songs for the ${role.name} slot`}</h2>
-          <button
-            type="button"
-            onClick={() => {
-              setShowAll((value) => !value);
-              setShown(LIST_STEP);
-            }}
-            className="min-h-11 flex-shrink-0 rounded-full px-3 text-xs font-bold text-rose-300 hover:text-white"
-          >
-            {showAll ? 'Only this slot' : 'Every song'}
-          </button>
-        </div>
-        {songs.length === 0 ? (
-          <p className="rounded-2xl border border-white/[0.08] px-4 py-3 text-sm text-zinc-400">
-            No other songs suit this slot. Tap Every song to see the rest.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {songs.slice(0, shown).map((song) => (
-              <SongRow
-                key={song.id}
-                song={song}
-                affordable={canAfford(match, song)}
-                disabled={busy}
-                onPick={() => pick(song)}
-                snippet={snippet}
-                rides={ridesMarket(match.market, match.catalog, song)}
-              />
-            ))}
-          </ul>
-        )}
-        {songs.length > shown && (
-          <button
-            type="button"
-            onClick={() => setShown((value) => value + LIST_STEP * 2)}
-            className="mt-3 min-h-11 w-full rounded-full border border-white/10 text-sm font-bold text-zinc-300 hover:border-white/30 hover:text-white"
-          >
-            Show {Math.min(LIST_STEP * 2, songs.length - shown)} more
-          </button>
-        )}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={redeal}
+          disabled={busy || !reshuffleOpen}
+          aria-label={reshuffleOpen ? `Reshuffle: deal ${HAND_SIZE} new songs for $${RESHUFFLE_FEE}` : 'Reshuffle: not enough money left to finish your album'}
+          className="flex min-h-12 flex-col items-center justify-center rounded-2xl border border-white/15 px-3 py-2 text-sm font-black text-white transition hover:border-white/40 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <span className="flex items-center gap-1.5">
+            <Shuffle className="h-4 w-4" aria-hidden="true" /> Reshuffle · ${RESHUFFLE_FEE}
+          </span>
+          <span className="text-[11px] font-bold text-zinc-400">{reshuffleOpen ? `${HAND_SIZE} new songs` : 'Not enough money'}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setWildOpen((value) => !value)}
+          disabled={busy || !wildcardOpen}
+          aria-expanded={wildOpen}
+          aria-label={
+            wildcardGone
+              ? 'Wildcard: already used this draft'
+              : wildcardOpen
+                ? `Wildcard: pick any song left for $${WILDCARD_FEE} plus its price, once per draft`
+                : 'Wildcard: not enough money left to finish your album'
+          }
+          className={`flex min-h-12 flex-col items-center justify-center rounded-2xl border px-3 py-2 text-sm font-black transition active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 ${
+            wildOpen ? 'border-amber-300/60 bg-amber-300/10 text-amber-100' : 'border-white/15 text-white hover:border-white/40'
+          }`}
+        >
+          <span className="flex items-center gap-1.5">
+            <Sparkles className="h-4 w-4" aria-hidden="true" /> Wildcard · ${WILDCARD_FEE}
+          </span>
+          <span className="text-[11px] font-bold text-zinc-400">{wildcardGone ? 'Used' : wildcardOpen ? 'Any song · once' : 'Not enough money'}</span>
+        </button>
       </div>
+
+      {wildOpen && wildcardOpen && (
+        <div className="animate-fade-in rounded-2xl border border-amber-300/30 bg-amber-300/[0.04] p-3">
+          <label htmlFor="wildcard-search" className="text-sm font-bold text-amber-100">
+            Wildcard: pick any {match.catalog.name} song still on the board
+          </label>
+          <p className="mt-0.5 text-xs text-zinc-400">
+            Costs ${WILDCARD_FEE} on top of the song. Once per draft. Songs you can&apos;t afford with the fee aren&apos;t listed.
+          </p>
+          <div className="relative mt-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
+            <input
+              id="wildcard-search"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search songs, albums, features"
+              autoComplete="off"
+              className="min-h-11 w-full rounded-full border border-white/15 bg-black/40 pl-9 pr-4 text-base text-white placeholder:text-zinc-500 focus:border-amber-300/60 focus:outline-none"
+            />
+          </div>
+          {wildMatches.length === 0 ? (
+            <p className="mt-3 text-sm text-zinc-400">{query ? 'No song left matches that.' : 'No songs left you can afford with the Wildcard.'}</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-2">
+              {wildMatches.map((song) => (
+                <SongRow
+                  key={song.id}
+                  song={song}
+                  affordable
+                  fee={WILDCARD_FEE}
+                  disabled={busy}
+                  onPick={() => pick(song, { wildcard: true })}
+                  snippet={snippet}
+                  rides={ridesMarket(match.market, match.catalog, song)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       <AlbumSoFar match={match} />
     </section>
   );
+}
+
+/** "took Stronger (Banger, $4)", "reshuffled, then took ...", or "played a Wildcard on ...". */
+function rivalMove(pick: ArtistPick): string {
+  const what = `${pick.song.title} (${roleById(pick.role).name}, $${songPrice(pick.song)})`;
+  const redeal = pick.reshuffles ? `reshuffled for $${pick.reshuffles * RESHUFFLE_FEE}, then ` : '';
+  return pick.wildcard ? `${redeal}played a Wildcard on ${what}` : `${redeal}took ${what}`;
 }
 
 function AlbumSoFar({ match }: { match: ArtistMatch }) {
@@ -843,10 +966,13 @@ function useCountUp(done: boolean): number {
   const [progress, setProgress] = useState(() => (prefersReducedMotion() ? 1 : 0));
   useEffect(() => {
     if (!done || progress >= 1) return;
-    const startedAt = performance.now();
+    // Start from the first frame's own clock. A frame time can be a little earlier than
+    // performance.now(), which made the first frame count below zero.
+    let startedAt: number | null = null;
     let frame = 0;
     const step = (now: number) => {
-      const t = Math.min(1, (now - startedAt) / 1600);
+      startedAt ??= now;
+      const t = Math.max(0, Math.min(1, (now - startedAt) / 1600));
       setProgress(1 - (1 - t) ** 3);
       if (t < 1) frame = requestAnimationFrame(step);
     };
@@ -968,7 +1094,7 @@ function Results({
         {bar(rivalName, result.rival.units, 'bg-zinc-400')}
       </div>
       <header className={`flex flex-col items-center gap-2 py-1 text-center transition-opacity duration-300 ${landed ? 'opacity-100' : 'opacity-0'}`}>
-        {result.playerWon && landed && <Trophy className="animate-bubble-pop h-9 w-9 text-amber-300" aria-hidden="true" />}
+        {result.playerWon && landed && <Trophy className="animate-fade-in h-9 w-9 text-amber-300" aria-hidden="true" />}
         <h1 id="result-title" className="text-3xl font-black text-white">
           {title}
         </h1>

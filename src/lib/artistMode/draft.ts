@@ -22,6 +22,11 @@ export interface DraftState {
   picks?: ArtistPick[];
   /** The match being played. With it the computer can price its plan in first-week sales. */
   context?: ArtistMatchContext;
+  /**
+   * The dealt hand, when there is one. The chooser picks from these; the
+   * whole board (available) still sets what it can afford and how it plans.
+   */
+  choices?: ArtistSong[];
 }
 
 /** Songs you can pay for this round. If none fit the plan, the cheapest songs left, so a draft never gets stuck. */
@@ -34,7 +39,13 @@ export function affordableSongs(available: ArtistSong[], budgetLeft: number, rou
 }
 
 function affordable(state: DraftState): ArtistSong[] {
-  return affordableSongs(state.available, state.budgetLeft, state.roundsLeftAfterThis);
+  const pool = affordableSongs(state.available, state.budgetLeft, state.roundsLeftAfterThis);
+  if (!state.choices) return pool;
+  const ids = new Set(state.choices.map((song) => song.id));
+  const inHand = pool.filter((song) => ids.has(song.id));
+  if (inHand.length > 0 || state.choices.length === 0) return inHand;
+  const cheapest = Math.min(...state.choices.map(songPrice));
+  return state.choices.filter((song) => songPrice(song) === cheapest);
 }
 
 function ranked(songs: ArtistSong[], score: (song: ArtistSong) => number): ArtistSong[] {
@@ -89,13 +100,26 @@ function plannedUnits(song: ArtistSong, state: DraftState, context: ArtistMatchC
 }
 
 /** Ranks songs by planned sales; looks at the likeliest few, plus the cheapest, so saving money is on the table. */
-function rankByPlan(pool: ArtistSong[], state: DraftState, context: ArtistMatchContext, width: number): ArtistSong[] {
+function rankByPlanWithUnits(pool: ArtistSong[], state: DraftState, context: ArtistMatchContext, width: number): { song: ArtistSong; units: number }[] {
   const shortlist = ranked(pool, (song) => fillerScore(song, state.role, state.budgetLeft, state.roundsLeftAfterThis)).slice(0, width);
   for (const cheap of ranked(pool, (song) => -songPrice(song) * 100 + roleFit(song, state.role)).slice(0, 3)) {
     if (!shortlist.includes(cheap)) shortlist.push(cheap);
   }
   const value = new Map(shortlist.map((song) => [song.id, plannedUnits(song, state, context)]));
-  return ranked(shortlist, (song) => value.get(song.id) ?? 0);
+  return ranked(shortlist, (song) => value.get(song.id) ?? 0).map((song) => ({ song, units: value.get(song.id) ?? 0 }));
+}
+
+function rankByPlan(pool: ArtistSong[], state: DraftState, context: ArtistMatchContext, width: number): ArtistSong[] {
+  return rankByPlanWithUnits(pool, state, context, width).map((entry) => entry.song);
+}
+
+/**
+ * The best album plan reachable from this state, in planned first-week units.
+ * The hard computer uses it to judge whether the Wildcard is worth its fee.
+ */
+export function bestPlannedPick(state: DraftState, width = 10): { song: ArtistSong; units: number } | undefined {
+  if (!state.context) return undefined;
+  return rankByPlanWithUnits(affordable(state), state, state.context, width)[0];
 }
 
 /** How each kind of player (or CPU rival) chooses a song for a round. */
@@ -108,7 +132,7 @@ export function chooseSong(strategy: ArtistStrategyId, state: DraftState): Artis
     case 'hits':
       return best(pool, (song) => song.fame);
     case 'recommended':
-      return recommendForRole(role, state.available, state.budgetLeft, state.roundsLeftAfterThis)[0]?.song ?? pool[0];
+      return recommendForRole(role, state.available, state.budgetLeft, state.roundsLeftAfterThis, state.choices)[0]?.song ?? pool[0];
     case 'fit':
       return best(pool, (song) => roleFit(song, role));
     case 'balanced':
@@ -123,7 +147,7 @@ export function chooseSong(strategy: ArtistStrategyId, state: DraftState): Artis
     // Hard: plans its whole album in sales and nearly always takes its best plan.
     case 'cpu-vibe':
       if (!state.context) return best(pool, (song) => roleFit(song, role) * 8 + song.fame * 0.4 + pace(song));
-      return weightedTop(rankByPlan(pool, state, state.context, 10), [6, 3, 1], state.random);
+      return rankByPlan(pool, state, state.context, 12)[0];
     default:
       return pool[Math.floor(state.random() * pool.length)];
   }

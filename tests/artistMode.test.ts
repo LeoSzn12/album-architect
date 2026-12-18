@@ -227,7 +227,7 @@ test('no draft ever gets stuck, even when one side hoards the cheapest songs', a
       for (const style of ['cheapest', 'priciest'] as const) {
         let match = startMatch(catalog, level, new Date(2027, 0, 13), `stuck-${catalog.id}-${level}-${style}`);
         while (match.player.length < 7) {
-          const options = songsForRound(match, true).filter((song) => canAfford(match, song));
+          const options = songsForRound(match).filter((song) => canAfford(match, song));
           assert.ok(options.length > 0, `${catalog.id} ${level} ${style}: nothing to pick in round ${match.round + 1}`);
           options.sort((a, b) => (style === 'cheapest' ? songPrice(a) - songPrice(b) : songPrice(b) - songPrice(a)));
           match = playerPick(match, options[0].id);
@@ -283,7 +283,7 @@ test('a weak lead single hurts more when it was not drafted for the lead slot', 
 });
 
 test('the computer levels get harder in real matches for every artist group', async () => {
-  const { startMatch, playerPick, chooseLeadSingle, finishMatch, canAfford, songsForRound } = await import('../src/lib/artistMode/session.ts');
+  const { startMatch, playerPick, chooseLeadSingle, finishMatch, canAfford, songsForRound, handSongs } = await import('../src/lib/artistMode/session.ts');
   const { chooseSong } = await import('../src/lib/artistMode/draft.ts');
   const { budgetLeft, roundsLeftAfter, matchContext } = await import('../src/lib/artistMode/session.ts');
   const rate = (level: 'easy' | 'normal' | 'hard') => {
@@ -301,9 +301,12 @@ test('the computer levels get harder in real matches for every artist group', as
             random: createSeededRandom('x'),
             picks: match.player,
             context: matchContext(match),
+            choices: handSongs(match),
           })!;
-          assert.ok(canAfford(match, song) || songsForRound(match, true).length === 0);
+          assert.ok(canAfford(match, song) || songsForRound(match).length === 0);
+          const before = match.player.length;
           match = playerPick(match, song.id);
+          assert.equal(match.player.length, before + 1, 'the pick was refused');
         }
         const result = finishMatch(chooseLeadSingle(match, match.leadSingleId!))!;
         games += 1;

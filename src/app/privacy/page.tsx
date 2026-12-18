@@ -67,6 +67,12 @@ export default function PrivacyPage() {
           sends Deezer the song name and your IP address. Deezer&apos;s own privacy policy applies.
         </li>
         <li>
+          <strong>Artist mode song check.</strong> When you choose an artist, your browser also asks
+          Apple&apos;s and Deezer&apos;s search services about a few of that artist&apos;s songs we
+          aren&apos;t sure of, so the game can leave out any that don&apos;t exist. This sends them the
+          song names and your IP address, as above. The answers are kept only on your device.
+        </li>
+        <li>
           <strong>YouTube and Spotify</strong> players load only if you choose to play a full
           song through them. Their own privacy policies and cookies apply.
         </li>

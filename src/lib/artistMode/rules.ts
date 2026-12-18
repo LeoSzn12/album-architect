@@ -20,6 +20,23 @@ export const ARTIST_ROLES: ArtistRole[] = [
 
 export const ARTIST_BUDGET = 22;
 
+/** Songs dealt to you each round. You pick from these, or pay to change them. */
+export const HAND_SIZE = 8;
+/** Redeal this round's hand. Comes out of the same $22 as the songs. */
+export const RESHUFFLE_FEE = 3;
+/** Once per draft: pick any song still on the board, for this fee plus the song's price. */
+export const WILDCARD_FEE = 6;
+
+/** What a pick cost beyond the song: reshuffles and the Wildcard. */
+export function pickFees(pick: { reshuffles?: number; wildcard?: boolean }): number {
+  return (pick.reshuffles ?? 0) * RESHUFFLE_FEE + (pick.wildcard ? WILDCARD_FEE : 0);
+}
+
+/** Everything spent on an album: songs plus fees. */
+export function totalSpent(picks: { song: ArtistSong; reshuffles?: number; wildcard?: boolean }[]): number {
+  return picks.reduce((sum, pick) => sum + songPrice(pick.song) + pickFees(pick), 0);
+}
+
 export function roleById(id: ArtistRoleId): ArtistRole {
   return ARTIST_ROLES.find((role) => role.id === id) ?? ARTIST_ROLES[0];
 }

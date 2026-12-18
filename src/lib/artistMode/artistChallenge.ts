@@ -24,17 +24,21 @@
 import { cleanChallengerName } from '../firstWeek/weekOneChallenge.ts';
 import { formatUnits } from '../firstWeek/ladder.ts';
 import { dealMarket } from './market.ts';
-import { ARTIST_BUDGET, ARTIST_ROLES, songPrice } from './rules.ts';
+import { ARTIST_BUDGET, ARTIST_ROLES, totalSpent } from './rules.ts';
 import { simulateArtistAlbum, type ArtistAlbumResult } from './scoring.ts';
 import {
-  canAfford,
   isDraftDone,
   playerPick,
+  redealHand,
+  reshuffle,
   startMatch,
+  takeAndAdvance,
   type ArtistMatch,
   type ArtistMatchResult,
   type CpuLevel,
+  type PickOptions,
 } from './session.ts';
+import { catalogWithHidden } from './songCheck.ts';
 import type { ArtistCatalog, ArtistPick } from './types.ts';
 
 export const ARTIST_CHALLENGE_VERSION = 1;
@@ -63,6 +67,16 @@ export interface ArtistChallenge {
   claimedUnits: number;
   /** The sender's name, cleaned. */
   from?: string;
+  /**
+   * Reshuffles and Wildcard per round, in ARTIST_ROLES order. Left out when
+   * the sender used neither (and in links made before they existed).
+   */
+  extras?: { reshuffles: number; wildcard: boolean }[];
+  /**
+   * Unsure songs the sender's device couldn't find in any store and left out,
+   * as positions in the artist's full song list, so the friend plays the same board.
+   */
+  hidden?: number[];
 }
 
 export type ArtistChallengeProblem =
@@ -105,7 +119,9 @@ export function isValidWeekKey(value: string): boolean {
 }
 
 // ── Link format ──
-// c = 1.<artistId>.<weekKey>.<matchSeed>.<level e|n|h>.<lead index 0-6>.<units>.<slug>_<slug>_..._<slug>
+// c = 1.<artistId>.<weekKey>.<matchSeed>.<level e|n|h>.<lead index 0-6>.<units>.<slug>_<slug>_..._<slug>[.<extras>]
+// extras (only when used) = one code per round joined by "-": reshuffle count, then "w" for the Wildcard. e.g. 0-1-0w-0-0-0-0
+// hidden (only when songs were left out) = "x" then song positions in base 36 joined by "-". e.g. x1k-2b
 // by = sender name (cleaned), kept apart so the main game's name rules apply.
 // Only [a-z0-9-._] go in c, so URLSearchParams leaves it readable.
 
@@ -121,7 +137,29 @@ export function encodeArtistChallenge(challenge: ArtistChallenge): string {
     Math.max(0, lead),
     Math.max(0, Math.round(challenge.claimedUnits)),
     slugs.join('_'),
+    ...(hasExtras(challenge.extras) ? [challenge.extras!.map((entry) => `${entry.reshuffles}${entry.wildcard ? 'w' : ''}`).join('-')] : []),
+    ...(challenge.hidden?.length ? [`x${challenge.hidden.map((index) => index.toString(36)).join('-')}`] : []),
   ].join('.');
+}
+
+const hasExtras = (extras: ArtistChallenge['extras']) => Boolean(extras?.some((entry) => entry.reshuffles > 0 || entry.wildcard));
+
+function decodeHidden(value: string | undefined): number[] | null | undefined {
+  if (value === undefined) return undefined;
+  const codes = value.slice(1).split('-');
+  if (codes.length > 40 || codes.some((code) => !/^[0-9a-z]{1,3}$/.test(code))) return null;
+  const indexes = codes.map((code) => parseInt(code, 36));
+  if (new Set(indexes).size !== indexes.length) return null;
+  return indexes;
+}
+
+function decodeExtras(value: string | undefined): ArtistChallenge['extras'] | null | undefined {
+  if (value === undefined) return undefined;
+  const codes = value.split('-');
+  if (codes.length !== ARTIST_ROLES.length || codes.some((code) => !/^\d(w)?$/.test(code))) return null;
+  const extras = codes.map((code) => ({ reshuffles: Number(code[0]), wildcard: code.endsWith('w') }));
+  if (extras.filter((entry) => entry.wildcard).length > 1) return null;
+  return extras;
 }
 
 /** Reads the c and by values. Checks the shape only; resolveArtistChallenge checks the songs. */
@@ -133,8 +171,16 @@ export function decodeArtistChallenge(value: string | null | undefined, by?: str
   const version = parts[0];
   if (!/^\d{1,3}$/.test(version ?? '')) return { ok: false, problem: 'malformed' };
   if (Number(version) > ARTIST_CHALLENGE_VERSION) return { ok: false, problem: 'newer-version' };
-  if (Number(version) !== ARTIST_CHALLENGE_VERSION || parts.length !== 8) return { ok: false, problem: 'malformed' };
-  const [, artistId, weekKey, matchSeed, levelCode, leadIndex, units, slugList] = parts;
+  if (Number(version) !== ARTIST_CHALLENGE_VERSION || parts.length < 8 || parts.length > 10) return { ok: false, problem: 'malformed' };
+  const [, artistId, weekKey, matchSeed, levelCode, leadIndex, units, slugList, ...optional] = parts;
+  // Optional parts, in order: extras, then hidden songs (starts with "x").
+  const hiddenCode = optional.at(-1)?.startsWith('x') ? optional.at(-1) : undefined;
+  const extrasParts = hiddenCode === undefined ? optional : optional.slice(0, -1);
+  if (extrasParts.length > 1) return { ok: false, problem: 'malformed' };
+  const extras = decodeExtras(extrasParts[0]);
+  if (extras === null) return { ok: false, problem: 'malformed' };
+  const hidden = decodeHidden(hiddenCode);
+  if (hidden === null) return { ok: false, problem: 'malformed' };
   if (!artistId || artistId.length > 40 || !SLUG.test(artistId)) return { ok: false, problem: 'malformed' };
   if (!isValidWeekKey(weekKey)) return { ok: false, problem: 'malformed' };
   if (!SEED.test(matchSeed)) return { ok: false, problem: 'malformed' };
@@ -160,6 +206,8 @@ export function decodeArtistChallenge(value: string | null | undefined, by?: str
       leadSingleId: songIds[Number(leadIndex)],
       claimedUnits: Number(units),
       ...(from ? { from } : {}),
+      ...(hasExtras(extras) ? { extras } : {}),
+      ...(hidden?.length ? { hidden } : {}),
     },
   };
 }
@@ -221,6 +269,7 @@ export function challengeFromMatch(
   const byRole = ARTIST_ROLES.map((role) => match.player.find((pick) => pick.role === role.id));
   if (byRole.some((pick) => !pick)) return null;
   const name = cleanChallengerName(from);
+  const extras = byRole.map((pick) => ({ reshuffles: pick!.reshuffles ?? 0, wildcard: Boolean(pick!.wildcard) }));
   return {
     version: ARTIST_CHALLENGE_VERSION,
     artistId: match.catalog.id,
@@ -231,6 +280,8 @@ export function challengeFromMatch(
     leadSingleId: match.leadSingleId,
     claimedUnits: Math.round(result.player.units),
     ...(name ? { from: name } : {}),
+    ...(hasExtras(extras) ? { extras } : {}),
+    ...(match.catalog.hidden?.length ? { hidden: [...match.catalog.hidden] } : {}),
   };
 }
 
@@ -244,23 +295,40 @@ export function matchForWeek(catalog: ArtistCatalog, level: CpuLevel, weekKey: s
 
 function replaysCleanly(catalog: ArtistCatalog, challenge: ArtistChallenge): boolean {
   let match = matchForWeek(catalog, challenge.level, challenge.weekKey, challenge.matchSeed);
-  for (const songId of challenge.songIds) {
+  for (const [round, songId] of challenge.songIds.entries()) {
+    const extra = challenge.extras?.[round];
+    for (let i = 0; i < (extra?.reshuffles ?? 0); i += 1) {
+      const before = match.reshuffles;
+      match = reshuffle(match);
+      if (match.reshuffles !== before + 1) return false;
+    }
     const before = match.player.length;
-    match = playerPick(match, songId);
+    match = playerPick(match, songId, { wildcard: Boolean(extra?.wildcard) });
     if (match.player.length !== before + 1) return false;
   }
   return isDraftDone(match);
 }
 
 export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: ArtistCatalog[]): Parsed<ResolvedArtistChallenge> {
-  const catalog = catalogs.find((entry) => entry.id === challenge.artistId);
-  if (!catalog) return { ok: false, problem: 'unknown-artist' };
+  const fullCatalog = catalogs.find((entry) => entry.id === challenge.artistId);
+  if (!fullCatalog) return { ok: false, problem: 'unknown-artist' };
+  // The sender's board: the same unsure songs left out as on their device.
+  const catalog = catalogWithHidden(fullCatalog, challenge.hidden);
+  if (!catalog) return { ok: false, problem: 'malformed' };
   if (new Set(challenge.songIds).size !== challenge.songIds.length) return { ok: false, problem: 'duplicate-song' };
   const songs = challenge.songIds.map((id) => catalog.songs.find((song) => song.id === id));
   if (songs.some((song) => !song)) return { ok: false, problem: 'unknown-song' };
-  const picks: ArtistPick[] = songs.map((song, round) => ({ role: ARTIST_ROLES[round].id, song: song! }));
-  // Each song costs at least $1, so an album within $22 always fit the per-round cap too.
-  if (picks.reduce((sum, pick) => sum + songPrice(pick.song), 0) > ARTIST_BUDGET) return { ok: false, problem: 'over-budget' };
+  const picks: ArtistPick[] = songs.map((song, round) => {
+    const extra = challenge.extras?.[round];
+    return {
+      role: ARTIST_ROLES[round].id,
+      song: song!,
+      ...(extra?.reshuffles ? { reshuffles: extra.reshuffles } : {}),
+      ...(extra?.wildcard ? { wildcard: true } : {}),
+    };
+  });
+  // Songs plus reshuffle and Wildcard fees must fit the $22.
+  if (totalSpent(picks) > ARTIST_BUDGET) return { ok: false, problem: 'over-budget' };
   if (!challenge.songIds.includes(challenge.leadSingleId)) return { ok: false, problem: 'malformed' };
 
   const rescored = simulateArtistAlbum(picks, challenge.leadSingleId, {
@@ -318,14 +386,12 @@ export function startChallengeMatch(resolved: ResolvedArtistChallenge, matchSeed
   const { challenge, catalog } = resolved;
   const base = matchForWeek(catalog, challenge.level, challenge.weekKey, matchSeed);
   const taken = new Set(challenge.songIds);
-  return {
+  return redealHand({
     ...base,
     cpu: { ...base.cpu, name: resolved.rivalName },
     available: base.available.filter((song) => !taken.has(song.id)),
-  };
+  });
 }
-
-const playerPicksFirst = (round: number) => round % 2 === 0;
 
 function ghostPick(match: ArtistMatch, ghost: ArtistPick[]): ArtistMatch {
   const pick = ghost[match.round];
@@ -338,25 +404,9 @@ function ghostPick(match: ArtistMatch, ghost: ArtistPick[]): ArtistMatch {
   };
 }
 
-/** The friend takes a song; the sender's album answers in snake order. Mirrors playerPick. */
-export function challengePick(match: ArtistMatch, ghost: ArtistPick[], songId: string): ArtistMatch {
-  if (isDraftDone(match)) return match;
-  const song = match.available.find((candidate) => candidate.id === songId);
-  if (!song || !canAfford(match, song)) return match;
-  const role = ARTIST_ROLES[match.round].id;
-  let next: ArtistMatch = {
-    ...match,
-    available: match.available.filter((candidate) => candidate.id !== songId),
-    player: [...match.player, { role, song }],
-    rivalJustTook: [],
-  };
-  if (playerPicksFirst(next.round)) next = ghostPick(next, ghost);
-  next = { ...next, round: next.round + 1 };
-  if (next.round < ARTIST_ROLES.length && !playerPicksFirst(next.round)) next = ghostPick(next, ghost);
-  if (isDraftDone(next) && !next.leadSingleId) {
-    next = { ...next, leadSingleId: next.player.find((entry) => entry.role === 'lead')?.song.id ?? next.player[0]?.song.id ?? null };
-  }
-  return next;
+/** The friend takes a song; the sender's album answers in snake order. Same rules as playerPick. */
+export function challengePick(match: ArtistMatch, ghost: ArtistPick[], songId: string, options: PickOptions = {}): ArtistMatch {
+  return takeAndAdvance(match, songId, options, (next) => ghostPick(next, ghost));
 }
 
 /** Scores both albums in this match's week and seed. The sender keeps their own lead single. */
