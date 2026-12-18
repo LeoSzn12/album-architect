@@ -1502,7 +1502,10 @@ function partValue(column: BreakdownColumn, key: keyof ArtistScoreParts | 'hype'
   return key === 'hype' ? (column.hype ?? 0) : column.parts[key];
 }
 
-/** "Maya won on slot fit: 41K more than Sam." The row where the winner gained most over second place. */
+/**
+ * "Maya's biggest edge over Sam was slot fit (+41K on that row)." The row where the winner gained
+ * most over second place. Worded as one row's gap so it never reads as the winning margin.
+ */
 function breakdownWhy(columns: BreakdownColumn[]): string | null {
   const sorted = [...columns].sort((a, b) => b.total - a.total);
   const [first, second] = sorted;
@@ -1517,7 +1520,7 @@ function breakdownWhy(columns: BreakdownColumn[]): string | null {
     }
   }
   if (gap <= 0) return null;
-  return `${first.name} won on ${best.why}: ${shortUnits(gap)} more than ${second.name}.`;
+  return `${first.name}'s biggest edge over ${second.name} was ${best.why} (+${shortUnits(gap)} on that row).`;
 }
 
 /** Where each album's sales came from, side by side. */
