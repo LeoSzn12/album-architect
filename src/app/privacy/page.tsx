@@ -62,7 +62,9 @@ export default function PrivacyPage() {
           <a href="https://www.apple.com/legal/privacy/" rel="noopener noreferrer">Apple&apos;s privacy policy</a>.
         </li>
         <li>
-          <strong>Deezer</strong> supplies some cover art, loaded from its image servers.
+          <strong>Deezer</strong> supplies some cover art, loaded from its image servers. When Apple
+          has no preview for a song, your browser asks Deezer&apos;s search service for one, which
+          sends Deezer the song name and your IP address. Deezer&apos;s own privacy policy applies.
         </li>
         <li>
           <strong>YouTube and Spotify</strong> players load only if you choose to play a full

@@ -1,0 +1,40 @@
+/** Artist mode: build an album from one artist's songs, then see its first week. */
+export type ArtistRoleId = 'intro' | 'lead' | 'banger' | 'feature' | 'slow' | 'deep' | 'outro';
+
+export interface ArtistSong {
+  id: string;
+  artistId: string;
+  artist: string;
+  title: string;
+  album: string;
+  year: number;
+  /** Game rating 0-100: how well known the song is, compared with this artist's other songs. */
+  fame: number;
+  /** Game rating 0-100: how much fans and critics respect it. */
+  acclaim: number;
+  /** Game rating 0-100. */
+  energy: number;
+  roles: ArtistRoleId[];
+  isAlbumOpener: boolean;
+  isAlbumCloser: boolean;
+  isSingle: boolean;
+  features: string[];
+}
+
+export interface ArtistCatalog {
+  id: string;
+  name: string;
+  /** Game number: base first-week units before album quality. */
+  demand: number;
+  songs: ArtistSong[];
+}
+
+export interface ArtistPick {
+  role: ArtistRoleId;
+  song: ArtistSong;
+}
+
+export interface ArtistReason {
+  label: string;
+  units: number;
+}
