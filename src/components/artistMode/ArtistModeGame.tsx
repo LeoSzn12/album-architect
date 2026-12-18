@@ -1520,7 +1520,9 @@ function breakdownWhy(columns: BreakdownColumn[]): string | null {
     }
   }
   if (gap <= 0) return null;
-  return `${first.name}'s biggest edge over ${second.name} was ${best.why} (+${shortUnits(gap)} on that row).`;
+  const owner = first.name === 'You' ? 'Your' : `${first.name}'s`;
+  const other = second.name === 'You' ? 'you' : second.name;
+  return `${owner} biggest edge over ${other} was ${best.why} (+${shortUnits(gap)} on that row).`;
 }
 
 /** Where each album's sales came from, side by side. */
