@@ -69,7 +69,9 @@ test('every artist has a big catalog with songs for every slot', () => {
     for (const song of catalog.songs) assert.ok(song.roles.length > 0, `${song.title} suits no slot`);
     for (const role of ARTIST_ROLES) {
       const count = catalog.songs.filter((song) => song.roles.includes(role.id)).length;
-      assert.ok(count >= HAND_SIZE, `${catalog.name} has only ${count} songs for ${role.name}`);
+      // A hand holds up to HAND_SIZE - 1 slot songs and fills the rest from other slots,
+      // so 6 per slot keeps every first hand mostly on-slot.
+      assert.ok(count >= 6, `${catalog.name} has only ${count} songs for ${role.name}`);
     }
   }
 });
@@ -125,7 +127,7 @@ test('a reshuffle costs money and deals new songs', () => {
   assert.equal(next.reshuffles, 1);
   assert.equal(playerMoney(next), ARTIST_BUDGET - RESHUFFLE_FEE);
   const repeats = next.hand.filter((id) => match.hand.includes(id)).length;
-  assert.ok(repeats <= 1, `${repeats} songs came back after a reshuffle`);
+  assert.equal(repeats, 0, `${repeats} songs came back after a reshuffle`);
   const picked = playerPick(next, suggestions(next)[0].song.id);
   assert.equal(picked.player[0].reshuffles, 1);
   assert.equal(picked.reshuffles, 0);
@@ -207,4 +209,14 @@ test('old challenge links without extras still work, and bad extras are refused'
   assert.deepEqual(decodeArtistChallenge(`${encoded}.0-0-0`), { ok: false, problem: 'malformed' });
   const pricey = { ...challenge, extras: ARTIST_ROLES.map(() => ({ reshuffles: 9, wildcard: false })) };
   assert.deepEqual(resolveArtistChallenge(pricey, ARTIST_CATALOGS), { ok: false, problem: 'over-budget' });
+});
+
+test('every hand shows 3 recommended songs plus the rest of the hand', () => {
+  for (const catalog of ARTIST_CATALOGS) {
+    const match = startMatch(catalog, 'normal', DATE, `recs-${catalog.id}`);
+    const recs = suggestions(match);
+    assert.equal(match.hand.length, HAND_SIZE);
+    assert.equal(recs.length, 3, `${catalog.name} has ${recs.length} recommended songs`);
+    for (const rec of recs) assert.ok(match.hand.includes(rec.song.id), `${rec.song.title} is not in the hand`);
+  }
 });

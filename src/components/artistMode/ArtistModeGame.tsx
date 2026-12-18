@@ -367,7 +367,7 @@ function Setup({
 
       <ol className="flex flex-col gap-1.5 text-sm text-zinc-400">
         <li>1. Each round fills one slot, from Intro to Outro. You and the computer take turns.</li>
-        <li>2. You&apos;re dealt {HAND_SIZE} songs a round. Reshuffle for ${RESHUFFLE_FEE}, or play your once-per-draft Wildcard for ${WILDCARD_FEE} to take any song.</li>
+        <li>2. You&apos;re dealt {HAND_SIZE} songs a round: 3 recommended for the slot and {HAND_SIZE - 3} more. Reshuffle for ${RESHUFFLE_FEE}, or play your once-per-draft Wildcard for ${WILDCARD_FEE} to take any song.</li>
         <li>3. Every song has a price. Money you don&apos;t spend goes into promotion.</li>
         <li>4. Pick your lead single, drop the album and see your first-week sales.</li>
       </ol>
@@ -649,7 +649,7 @@ function DraftRound({
       )}
       {match.round === 0 && match.reshuffles === 0 && (
         <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-sm leading-6 text-zinc-300">
-          Each round you&apos;re dealt {HAND_SIZE} songs. Don&apos;t like them? <strong className="text-white">Reshuffle</strong> for $
+          Each round you&apos;re dealt {HAND_SIZE} songs: 3 recommended for the slot and {HAND_SIZE - 3} more. Don&apos;t like them? <strong className="text-white">Reshuffle</strong> for $
           {RESHUFFLE_FEE}, or once per draft play your <strong className="text-white">Wildcard</strong> for ${WILDCARD_FEE} to take any
           song left. Both come out of your ${ARTIST_BUDGET}, so there&apos;s less left for promotion.
         </p>
@@ -677,9 +677,11 @@ function DraftRound({
 
       <div>
         <h2 className="mb-2 text-sm font-bold text-zinc-300">
-          Your hand{match.reshuffles > 0 ? ` · reshuffled ${match.reshuffles === 1 ? 'once' : `${match.reshuffles} times`}` : ''}
+          Your hand · {HAND_SIZE} songs{match.reshuffles > 0 ? ` · reshuffled ${match.reshuffles === 1 ? 'once' : `${match.reshuffles} times`}` : ''}
         </h2>
-        <ul key={match.hand.join(',')} className="flex animate-fade-in flex-col gap-2">
+        <div key={match.hand.join(',')} className="flex animate-fade-in flex-col gap-2">
+          {recs.length > 0 && <h3 className="text-xs font-bold uppercase tracking-wide text-amber-200">Recommended for this slot</h3>}
+          <ul className="flex flex-col gap-2">
           {recs.map((rec) => (
             <SongRow
               key={rec.song.id}
@@ -693,6 +695,13 @@ function DraftRound({
               highlight
             />
           ))}
+          </ul>
+          {rest.length > 0 && (
+            <h3 className="mt-2 text-xs font-bold uppercase tracking-wide text-zinc-400">
+              {rest.length} more in your hand
+            </h3>
+          )}
+          <ul className="flex flex-col gap-2">
           {rest.map((song) => (
             <SongRow
               key={song.id}
@@ -704,7 +713,8 @@ function DraftRound({
               rides={ridesMarket(match.market, match.catalog, song)}
             />
           ))}
-        </ul>
+          </ul>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2">

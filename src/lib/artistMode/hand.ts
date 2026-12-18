@@ -28,8 +28,12 @@ export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, see
   const tagged = order(available.filter((song) => song.roles.includes(role)));
   const others = order(available.filter((song) => !song.roles.includes(role)));
   // Mostly songs tagged for this slot, plus one wild card from the rest.
-  const hand = tagged.slice(0, HAND_SIZE - 1);
-  for (const song of [...others, ...tagged.slice(HAND_SIZE - 1)]) {
+  // After a reshuffle, songs not seen yet this round come first, even from
+  // other slots, so paying for a new hand really shows new songs.
+  const fresh = (songs: ArtistSong[]) => songs.filter((song) => !avoid.has(song.id));
+  const seen = (songs: ArtistSong[]) => songs.filter((song) => avoid.has(song.id));
+  const hand = fresh(tagged).slice(0, HAND_SIZE - 1);
+  for (const song of [...fresh(others), ...fresh(tagged), ...seen(tagged), ...seen(others)]) {
     if (hand.length >= HAND_SIZE) break;
     if (!hand.includes(song)) hand.push(song);
   }

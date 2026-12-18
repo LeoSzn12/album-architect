@@ -175,6 +175,7 @@ Pound Cake / Paris Morton Music 2 | Nothing Was the Same | 2013 | 50 | 88 | 72 |
 Legend | If You're Reading This It's Too Late | 2015 | 60 | 85 | 65 | i | O
 Energy | If You're Reading This It's Too Late | 2015 | 72 | 80 | 82 | l,b | S
 Know Yourself | If You're Reading This It's Too Late | 2015 | 80 | 85 | 85 | b |
+6PM in New York | If You're Reading This It's Too Late | 2015 | 35 | 82 | 45 | o,d | C
 6 God | If You're Reading This It's Too Late | 2015 | 40 | 72 | 88 | b,d |
 Back to Back | Back to Back | 2015 | 80 | 78 | 82 | b,l | S
 Keep the Family Close | Views | 2016 | 45 | 85 | 50 | i,s,d | O
