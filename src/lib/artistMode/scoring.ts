@@ -1,6 +1,6 @@
 import { createSeededRandom } from '../seededRandom.ts';
 import { dealMarket, marketEffect, type ArtistMarket } from './market.ts';
-import { ARTIST_BUDGET, isDeepCut, roleFit, songPrice } from './rules.ts';
+import { ARTIST_BUDGET, isDeepCut, roleFit, totalSpent } from './rules.ts';
 import type { ArtistCatalog, ArtistPick, ArtistReason } from './types.ts';
 
 export interface ArtistMatchContext {
@@ -113,7 +113,7 @@ export function simulateArtistAlbum(
   const effect = marketEffect(market, catalog, picks);
 
   // Money you don't spend on songs goes into promotion, so saving is a real choice.
-  const leftover = Math.max(0, ARTIST_BUDGET - picks.reduce((sum, pick) => sum + songPrice(pick.song), 0));
+  const leftover = Math.max(0, ARTIST_BUDGET - totalSpent(picks));
   const promoUnits = promoUnitsFor(leftover);
   if (promoUnits > 0) reasons.push({ label: `$${leftover} left over went into promotion`, units: promoUnits });
 

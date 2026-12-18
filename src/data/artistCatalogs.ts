@@ -102,6 +102,54 @@ Violent Crimes | ye | 2018 | 45 | 80 | 50 | o,s | C
 Hurricane | Donda | 2021 | 70 | 82 | 60 | l,s,f | S | The Weeknd, Lil Baby
 Off the Grid | Donda | 2021 | 55 | 82 | 85 | b,f | | Playboi Carti, Fivio Foreign
 Moon | Donda | 2021 | 45 | 85 | 40 | s,d,f | | Kid Cudi, Don Toliver
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Slow Jamz | The College Dropout | 2004 | 86 | 84 | 55 | l,s,f | S | Twista, Jamie Foxx
+Ni**as in Paris | Watch the Throne | 2011 | 93 | 88 | 95 | l,b,f | S | Jay-Z
+American Boy | Shine (Estelle) | 2008 | 86 | 82 | 72 | l,f | S | Estelle
+Run This Town | The Blueprint 3 (Jay-Z) | 2009 | 84 | 78 | 80 | l,b,f | S | Jay-Z, Rihanna
+Famous | The Life of Pablo | 2016 | 84 | 78 | 68 | l,f | S | Rihanna, Swizz Beatz
+FourFiveSeconds | FourFiveSeconds (Rihanna) | 2015 | 84 | 76 | 50 | l,s,f | S | Rihanna, Paul McCartney
+Forever | More than a Game Soundtrack (Drake) | 2009 | 82 | 80 | 88 | b,f | S | Drake, Lil Wayne, Eminem
+E.T. | Teenage Dream: The Complete Confection (Katy Perry) | 2011 | 82 | 65 | 70 | l,f | S | Katy Perry
+Otis | Watch the Throne | 2011 | 82 | 84 | 82 | l,b,f | S | Jay-Z, Otis Redding
+Clique | Cruel Summer | 2012 | 80 | 78 | 78 | b,f | S | Jay-Z, Big Sean
+I Love It | I Love It | 2018 | 78 | 55 | 85 | b,f | S | Lil Pump
+Carnival | Vultures 1 | 2024 | 78 | 65 | 92 | b,f | S | Ty Dolla $ign, Rich the Kid, Playboi Carti
+No Church in the Wild | Watch the Throne | 2011 | 76 | 85 | 70 | i,f | O | Jay-Z, Frank Ocean, The-Dream
+No More Parties in LA | The Life of Pablo | 2016 | 76 | 88 | 65 | b,f | S | Kendrick Lamar
+Swagga Like Us | Paper Trail (T.I.) | 2008 | 74 | 74 | 78 | b,f | S | Jay-Z, T.I., Lil Wayne
+Follow God | Jesus Is King | 2019 | 72 | 72 | 80 | l,b | S
+Father Stretch My Hands Pt. 2 | The Life of Pablo | 2016 | 72 | 76 | 72 | b,f |  | Desiigner
+Knock You Down | In a Perfect World... (Keri Hilson) | 2009 | 72 | 64 | 55 | s,f | S | Keri Hilson, Ne-Yo
+Waves | The Life of Pablo | 2016 | 70 | 76 | 55 | s,f |  | Chris Brown, Kid Cudi
+Closed on Sunday | Jesus Is King | 2019 | 70 | 62 | 50 | s | S
+New Slaves | Yeezus | 2013 | 70 | 88 | 72 | b,d
+All Day | All Day | 2015 | 70 | 70 | 92 | b,f | S | Theophilus London, Allan Kingdom, Paul McCartney
+Yikes | ye | 2018 | 70 | 74 | 72 | b
+Reborn | Kids See Ghosts | 2018 | 68 | 86 | 35 | s,f |  | Kid Cudi
+Praise God | Donda | 2021 | 68 | 72 | 78 | b,f |  | Travis Scott, Baby Keem
+Birthday Song | Based on a T.R.U. Story (2 Chainz) | 2012 | 66 | 64 | 80 | b,f | S | 2 Chainz
+Gorgeous | My Beautiful Dark Twisted Fantasy | 2010 | 66 | 90 | 60 | d,f |  | Kid Cudi, Raekwon
+Never Let Me Down | The College Dropout | 2004 | 65 | 88 | 60 | d,f |  | Jay-Z, J. Ivy
+All Mine | ye | 2018 | 65 | 66 | 62 | s,d
+Believe What I Say | Donda | 2021 | 64 | 74 | 70 | b,d
+Only One | Only One | 2014 | 64 | 74 | 20 | s,f,o | S | Paul McCartney
+Drive Slow | Late Registration | 2005 | 62 | 84 | 40 | s,f | S | Paul Wall, GLC
+So Appalled | My Beautiful Dark Twisted Fantasy | 2010 | 62 | 86 | 70 | d,f |  | Jay-Z, Pusha T, Prynce Cy Hi, Swizz Beatz, RZA
+We Don't Care | The College Dropout | 2004 | 62 | 84 | 55 | i,d
+Welcome to Heartbreak | 808s & Heartbreak | 2008 | 62 | 84 | 45 | s,d,f |  | Kid Cudi
+Everything I Am | Graduation | 2007 | 62 | 84 | 30 | s,d
+FML | The Life of Pablo | 2016 | 60 | 80 | 35 | s,d,f |  | The Weeknd
+Amazing | 808s & Heartbreak | 2008 | 60 | 76 | 50 | s,f | S | Young Jeezy
+I Am a God | Yeezus | 2013 | 60 | 80 | 75 | b,d
+Hold My Liquor | Yeezus | 2013 | 60 | 86 | 35 | s,d,f |  | Chief Keef, Justin Vernon
+Freee (Ghost Town Pt. 2) | Kids See Ghosts | 2018 | 60 | 82 | 85 | b,f |  | Kid Cudi
+Feel the Love | Kids See Ghosts | 2018 | 60 | 80 | 90 | i,b,f | O | Kid Cudi, Pusha T
+Family Business | The College Dropout | 2004 | 58 | 84 | 40 | s,d,o
+Come to Life | Donda | 2021 | 58 | 80 | 35 | s,d,o
+We Major | Late Registration | 2005 | 55 | 86 | 68 | d,f |  | Nas, Really Doe
+I Thought About Killing You | ye | 2018 | 52 | 74 | 30 | i,d | O
+Who Will Survive in America | My Beautiful Dark Twisted Fantasy | 2010 | 45 | 76 | 30 | o,d,f | C | Gil Scott-Heron
 `);
 
 const DRAKE = parseRows('drake', 'Drake', `
@@ -146,6 +194,61 @@ Champagne Poetry | Certified Lover Boy | 2021 | 55 | 85 | 60 | i,d | O
 Fair Trade | Certified Lover Boy | 2021 | 72 | 75 | 62 | s,f | | Travis Scott
 Way 2 Sexy | Certified Lover Boy | 2021 | 75 | 55 | 82 | b,f | S | Future, Young Thug
 Jimmy Cooks | Honestly, Nevermind | 2022 | 72 | 75 | 88 | b,f,o | C | 21 Savage
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Sicko Mode | Astroworld (Travis Scott) | 2018 | 96 | 90 | 92 | b,f | S | Travis Scott
+Work | Anti (Rihanna) | 2016 | 92 | 78 | 62 | l,s,f | S | Rihanna
+Best I Ever Had | So Far Gone | 2009 | 86 | 78 | 60 | l,s | S
+What's My Name? | Loud (Rihanna) | 2010 | 86 | 72 | 65 | l,f | S | Rihanna
+Forever | More than a Game Soundtrack | 2009 | 84 | 80 | 88 | b,f | S | Kanye West, Lil Wayne, Eminem
+First Person Shooter | For All the Dogs | 2023 | 85 | 76 | 85 | b,f | S | J. Cole
+Rich Flex | Her Loss | 2022 | 82 | 72 | 80 | i,b,f | O,S | 21 Savage
+I'm on One | We the Best Forever (DJ Khaled) | 2011 | 82 | 72 | 70 | b,f | S | DJ Khaled, Rick Ross, Lil Wayne
+Life Is Good | High Off Life (Future) | 2020 | 82 | 70 | 82 | b,f | S | Future
+Fuckin' Problems | Long.Live.A$AP (A$AP Rocky) | 2012 | 80 | 74 | 82 | b,f | S | A$AP Rocky, 2 Chainz, Kendrick Lamar
+Jumpman | What a Time to Be Alive | 2015 | 78 | 70 | 90 | b,f | S | Future
+No Guidance | Indigo (Chris Brown) | 2019 | 78 | 66 | 45 | s,f | S | Chris Brown
+Fake Love | More Life | 2017 | 76 | 72 | 60 | l,s | S
+0 to 100 / The Catch Up | 0 to 100 / The Catch Up | 2014 | 76 | 84 | 85 | b | S
+Spin Bout U | Her Loss | 2022 | 76 | 76 | 50 | s,f |  | 21 Savage
+Laugh Now Cry Later | Laugh Now Cry Later | 2020 | 76 | 66 | 70 | l,f | S | Lil Durk
+Love Me | I Am Not a Human Being II (Lil Wayne) | 2013 | 75 | 64 | 60 | s,f | S | Lil Wayne, Future
+Mia | X 100pre (Bad Bunny) | 2018 | 75 | 68 | 70 | l,f | S | Bad Bunny
+No Lie | Based on a T.R.U. Story (2 Chainz) | 2012 | 75 | 70 | 82 | b,f | S | 2 Chainz
+Nokia | $ome $exy $ongs 4 U | 2025 | 75 | 66 | 82 | b,f | S | PARTYNEXTDOOR
+Moment 4 Life | Pink Friday (Nicki Minaj) | 2010 | 72 | 72 | 62 | f | S | Nicki Minaj
+Knife Talk | Certified Lover Boy | 2021 | 72 | 70 | 72 | b,f |  | 21 Savage, Project Pat
+Walk It Talk It | Culture II (Migos) | 2018 | 72 | 66 | 78 | b,f | S | Migos
+Money in the Grave | The Best in the World Pack | 2019 | 72 | 68 | 75 | b,f | S | Rick Ross
+Poetic Justice | good kid, m.A.A.d city (Kendrick Lamar) | 2012 | 72 | 86 | 40 | s,f | S | Kendrick Lamar
+Going Bad | Championships (Meek Mill) | 2019 | 72 | 70 | 85 | b,f | S | Meek Mill
+IDGAF | For All the Dogs | 2023 | 72 | 64 | 92 | b,f |  | Yeat
+What's Next | Scary Hours 2 | 2021 | 70 | 70 | 80 | b | O,S
+Slime You Out | For All the Dogs | 2023 | 70 | 58 | 40 | l,s,f | S | SZA
+Tuesday | Tuesday (ILoveMakonnen) | 2014 | 68 | 66 | 45 | s,f | S | ILoveMakonnen
+Blessings | Dark Sky Paradise (Big Sean) | 2015 | 68 | 66 | 60 | f | S | Big Sean
+Make Me Proud | Take Care | 2011 | 66 | 66 | 65 | f | S | Nicki Minaj
+Portland | More Life | 2017 | 66 | 66 | 72 | b,f | S | Quavo, Travis Scott
+All Me | Nothing Was the Same | 2013 | 66 | 70 | 70 | b,f | S | 2 Chainz, Big Sean
+Houstatlantavegas | So Far Gone | 2009 | 62 | 76 | 40 | s,d
+Successful | So Far Gone | 2009 | 62 | 72 | 45 | s,f | S | Trey Songz, Lil Wayne
+From Time | Nothing Was the Same | 2013 | 62 | 82 | 30 | s,d,f |  | Jhené Aiko
+Free Smoke | More Life | 2017 | 62 | 74 | 75 | i,b | O
+Don't Matter to Me | Scorpion | 2018 | 62 | 70 | 40 | s,f | S | Michael Jackson
+Chicago Freestyle | Dark Lane Demo Tapes | 2020 | 62 | 66 | 45 | s,f |  | Giveon
+Rich Baby Daddy | For All the Dogs | 2023 | 62 | 58 | 85 | b,f |  | Sexyy Red, SZA
+Sticky | Honestly, Nevermind | 2022 | 62 | 64 | 88 | b
+Jungle | If You're Reading This It's Too Late | 2015 | 60 | 82 | 25 | s,d
+Fancy | Thank Me Later | 2010 | 60 | 72 | 65 | f | S | T.I., Swizz Beatz
+Virginia Beach | For All the Dogs | 2023 | 60 | 74 | 45 | i,s | O
+Lord Knows | Take Care | 2011 | 58 | 80 | 82 | b,d,f |  | Rick Ross
+Feel No Ways | Views | 2016 | 58 | 76 | 45 | s,d
+Do Not Disturb | More Life | 2017 | 58 | 78 | 40 | o,d | C
+Shot for Me | Take Care | 2011 | 55 | 74 | 30 | s,d
+8am in Charlotte | For All the Dogs | 2023 | 55 | 74 | 65 | d
+Karaoke | Thank Me Later | 2010 | 52 | 70 | 35 | i,s,d
+Buried Alive Interlude | Take Care | 2011 | 52 | 78 | 40 | d,f |  | Kendrick Lamar
+The Remorse | Certified Lover Boy | 2021 | 50 | 72 | 35 | o,d | C
+Redemption | Views | 2016 | 45 | 68 | 30 | s,d
 `);
 
 const KENDRICK = parseRows('kendrick-lamar', 'Kendrick Lamar', `
@@ -190,6 +293,60 @@ squabble up | GNX | 2024 | 75 | 80 | 88 | b | S
 luther | GNX | 2024 | 92 | 80 | 50 | l,s,f | S | SZA
 tv off | GNX | 2024 | 82 | 82 | 90 | b,f | S | Lefty Gunplay
 gloria | GNX | 2024 | 55 | 82 | 50 | o,s,f | C | SZA
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Like That | We Don't Trust You (Future & Metro Boomin) | 2024 | 90 | 82 | 88 | b,f | S | Future, Metro Boomin
+All the Stars | Black Panther: The Album | 2018 | 88 | 80 | 60 | l,s,f | S | SZA
+Bitch, Don't Kill My Vibe | good kid, m.A.A.d city | 2012 | 84 | 88 | 55 | l,s | S
+Bad Blood | 1989 (Taylor Swift) | 2015 | 82 | 60 | 72 | l,f | S | Taylor Swift
+Euphoria | Euphoria | 2024 | 82 | 88 | 78 | b | S
+Fuckin' Problems | Long.Live.A$AP (A$AP Rocky) | 2012 | 80 | 74 | 82 | b,f | S | A$AP Rocky, Drake, 2 Chainz
+Goosebumps | Birds in the Trap Sing McKnight (Travis Scott) | 2016 | 78 | 72 | 72 | b,f | S | Travis Scott
+King's Dead | Black Panther: The Album | 2018 | 74 | 76 | 85 | b,f | S | Jay Rock, Future, James Blake
+Family Ties | The Melodic Blue (Baby Keem) | 2021 | 75 | 82 | 92 | b,f | S | Baby Keem
+Meet the Grahams | Meet the Grahams | 2024 | 74 | 86 | 60 | d | S
+Control | Control (Big Sean) | 2013 | 72 | 86 | 85 | b,f |  | Big Sean, Jay Electronica
+Pray for Me | Black Panther: The Album | 2018 | 72 | 66 | 70 | l,f | S | The Weeknd
+Collard Greens | Oxymoron (ScHoolboy Q) | 2014 | 68 | 74 | 75 | b,f | S | ScHoolboy Q
+A.D.H.D | Section.80 | 2011 | 68 | 86 | 50 | s,d | S
+Freedom | Lemonade (Beyoncé) | 2016 | 66 | 82 | 82 | b,f | S | Beyoncé
+Father Time | Mr. Morale & the Big Steppers | 2022 | 62 | 84 | 50 | s,f |  | Sampha
+How Much a Dollar Cost | To Pimp a Butterfly | 2015 | 62 | 92 | 30 | s,d,f |  | James Fauntleroy, Ronald Isley
+Don't Wanna Know | Don't Wanna Know (Maroon 5) | 2016 | 62 | 50 | 55 | f | S | Maroon 5
+PRIDE. | DAMN. | 2017 | 62 | 86 | 25 | s,d
+hey now | GNX | 2024 | 62 | 74 | 70 | b,f |  | Dody6
+reincarnated | GNX | 2024 | 62 | 84 | 55 | d
+Mona Lisa | Tha Carter V (Lil Wayne) | 2018 | 62 | 76 | 60 | d,f |  | Lil Wayne
+New Freezer | The World Is Yours (Rich the Kid) | 2017 | 62 | 58 | 80 | b,f | S | Rich the Kid
+Doves in the Wind | Ctrl (SZA) | 2017 | 60 | 74 | 45 | s,f |  | SZA
+HiiiPoWeR | Section.80 | 2011 | 60 | 82 | 72 | o,b | C,S
+Hood Politics | To Pimp a Butterfly | 2015 | 58 | 88 | 62 | d
+Complexion (A Zulu Love) | To Pimp a Butterfly | 2015 | 58 | 88 | 45 | s,d,f |  | Rapsody
+Silent Hill | Mr. Morale & the Big Steppers | 2022 | 58 | 66 | 62 | f |  | Kodak Black
+peekaboo | GNX | 2024 | 58 | 70 | 75 | b,f |  | AzChike
+The Hillbillies | The Hillbillies | 2022 | 58 | 72 | 70 | b,f | S | Baby Keem
+The Recipe | good kid, m.A.A.d city | 2012 | 56 | 72 | 60 | f | S | Dr. Dre
+FEEL. | DAMN. | 2017 | 55 | 86 | 55 | d
+Institutionalized | To Pimp a Butterfly | 2015 | 55 | 84 | 50 | d,f |  | Bilal, Anna Wise, Snoop Dogg
+Momma | To Pimp a Butterfly | 2015 | 55 | 86 | 55 | d
+We Cry Together | Mr. Morale & the Big Steppers | 2022 | 55 | 78 | 70 | d,f |  | Taylour Paige
+Rigamortis | Section.80 | 2011 | 55 | 80 | 90 | b,d
+GOD. | DAMN. | 2017 | 52 | 74 | 50 | s,d
+For Free? (Interlude) | To Pimp a Butterfly | 2015 | 52 | 80 | 75 | d
+Auntie Diaries | Mr. Morale & the Big Steppers | 2022 | 52 | 80 | 30 | s,d
+man at the garden | GNX | 2024 | 52 | 76 | 45 | d,s
+dodger blue | GNX | 2024 | 52 | 68 | 50 | s,f |  | Wallie the Sensei, Siete7x, Roddy Ricch
+Nosetalgia | My Name Is My Name (Pusha T) | 2013 | 52 | 82 | 65 | d,f |  | Pusha T
+YAH. | DAMN. | 2017 | 50 | 72 | 35 | s,d
+LUST. | DAMN. | 2017 | 50 | 74 | 45 | s,d
+untitled 07 (levitate) | untitled unmastered. | 2016 | 50 | 80 | 60 | d
+Ronald Reagan Era | Section.80 | 2011 | 50 | 78 | 75 | b,d
+Keisha's Song (Her Pain) | Section.80 | 2011 | 48 | 80 | 30 | s,d,f |  | Ashtro Bot
+Fuck Your Ethnicity | Section.80 | 2011 | 48 | 76 | 60 | i,d | O
+Ignorance Is Bliss | Overly Dedicated | 2010 | 45 | 74 | 55 | d
+Black Boy Fly | good kid, m.A.A.d city | 2012 | 45 | 78 | 40 | s,d
+heart pt. 6 | GNX | 2024 | 45 | 72 | 35 | o,d
+Mother I Sober | Mr. Morale & the Big Steppers | 2022 | 45 | 84 | 20 | s,d,f |  | Beth Gibbons
+Kush & Corinthians | Section.80 | 2011 | 40 | 72 | 35 | s,d,f |  | BJ the Chicago Kid
 `);
 
 const TRAVIS_SCOTT = parseRows('travis-scott', 'Travis Scott', `
@@ -242,6 +399,53 @@ I KNOW ? | Utopia | 2023 | 80 | 80 | 60 | l,s | S
 K-POP | Utopia | 2023 | 72 | 70 | 75 | l,f | S | Bad Bunny, The Weeknd
 TELEKINESIS | Utopia | 2023 | 55 | 88 | 50 | s,o,f,d | | SZA, Future
 TIL FURTHER NOTICE | Utopia | 2023 | 50 | 85 | 50 | o,f,d | C | James Blake, 21 Savage
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Upper Echelon | Owl Pharaoh | 2013 | 62 | 70 | 82 | b,f,d | S | T.I., 2 Chainz
+Uptown | Owl Pharaoh | 2013 | 48 | 68 | 75 | f,d |  | A$AP Ferg
+Mamacita | Days Before Rodeo | 2014 | 64 | 74 | 72 | f |  | Rich Homie Quan, Young Thug
+Quintana Pt. 2 | Days Before Rodeo | 2014 | 50 | 72 | 78 | b,d
+Don't Play | Days Before Rodeo | 2014 | 55 | 72 | 76 | f,d |  | The 1975, Big Sean
+Sloppy Toppy | Days Before Rodeo | 2014 | 45 | 66 | 80 | b,d,f |  | Migos, Peewee Longway
+Basement Freestyle | Days Before Rodeo | 2014 | 52 | 74 | 85 | b,d
+BACC | Days Before Rodeo | 2014 | 40 | 68 | 55 | d,o
+Pornography | Rodeo | 2015 | 55 | 74 | 65 | i | O
+Piss on Your Grave | Rodeo | 2015 | 55 | 72 | 85 | b,f |  | Kanye West
+Flying High | Rodeo | 2015 | 48 | 72 | 45 | s,d,f |  | Toro y Moi
+sdp interlude | Birds in the Trap Sing McKnight | 2016 | 58 | 72 | 55 | s,d
+sweet sweet | Birds in the Trap Sing McKnight | 2016 | 50 | 68 | 60 | d
+outside | Birds in the Trap Sing McKnight | 2016 | 52 | 70 | 78 | b,f,d |  | 21 Savage
+Modern Slavery | Huncho Jack, Jack Huncho | 2017 | 40 | 62 | 70 | i,f,d | O | Quavo
+Dubai Shit | Huncho Jack, Jack Huncho | 2017 | 48 | 62 | 75 | f,d |  | Quavo, Offset
+R.I.P. SCREW | Astroworld | 2018 | 55 | 74 | 55 | s,d,f |  | Swae Lee
+5% TINT | Astroworld | 2018 | 58 | 76 | 72 | d
+NC-17 | Astroworld | 2018 | 50 | 68 | 74 | f,d |  | 21 Savage
+WHO? WHAT! | Astroworld | 2018 | 52 | 70 | 82 | b,f |  | Quavo, Takeoff
+HOUSTONFORNICATION | Astroworld | 2018 | 50 | 70 | 65 | d
+CAN'T SAY | Astroworld | 2018 | 54 | 70 | 70 | f,d |  | Don Toliver
+THANK GOD | Utopia | 2023 | 55 | 72 | 72 | b
+SIRENS | Utopia | 2023 | 52 | 72 | 60 | d
+TOPIA TWINS | Utopia | 2023 | 60 | 70 | 82 | b,f |  | Rob49, 21 Savage
+CIRCUS MAXIMUS | Utopia | 2023 | 56 | 74 | 85 | b,f |  | The Weeknd, Swae Lee
+PARASAIL | Utopia | 2023 | 45 | 68 | 40 | s,f,d |  | Yung Lean, Dave Chappelle
+SKITZO | Utopia | 2023 | 50 | 68 | 70 | f,d |  | Young Thug
+LOST FOREVER | Utopia | 2023 | 48 | 70 | 60 | f,d |  | Westside Gunn
+LOOOVE | Utopia | 2023 | 48 | 66 | 65 | f,d |  | Kid Cudi
+OUT WEST | JACKBOYS | 2019 | 76 | 70 | 82 | b,f | S | Young Thug
+GATTI | JACKBOYS | 2019 | 62 | 66 | 85 | b,f |  | Pop Smoke
+THE SCOTTS | THE SCOTTS | 2020 | 74 | 66 | 70 | l,f | S | Kid Cudi
+Watch | Watch | 2018 | 55 | 62 | 80 | b,f | S | Lil Uzi Vert, Kanye West
+ESCAPE PLAN | ESCAPE PLAN | 2021 | 62 | 64 | 75 | l | S
+MAFIA | MAFIA | 2021 | 52 | 62 | 70 | l | S
+4X4 | 4X4 | 2024 | 70 | 62 | 85 | l,b | S
+Love Galore | Ctrl (SZA) | 2017 | 82 | 82 | 45 | s,f | S | SZA
+Portland | More Life (Drake) | 2017 | 70 | 70 | 70 | f |  | Drake, Quavo
+Know No Better | Know No Better (Major Lazer) | 2017 | 62 | 60 | 70 | f | S | Major Lazer, Camila Cabello, Quavo
+Ghostface Killers | Without Warning (21 Savage, Offset & Metro Boomin) | 2017 | 66 | 74 | 75 | b,f |  | 21 Savage, Offset, Metro Boomin
+Niagara Falls (Foot or 2) | Heroes & Villains (Metro Boomin) | 2022 | 62 | 72 | 70 | f |  | Metro Boomin, 21 Savage
+Raindrops (Insane) | Heroes & Villains (Metro Boomin) | 2022 | 55 | 70 | 55 | s,f |  | Metro Boomin
+Type Shit | We Don't Trust You (Future & Metro Boomin) | 2024 | 70 | 72 | 85 | b,f |  | Future, Metro Boomin, Playboi Carti
+ZEZE | Dying to Live (Kodak Black) | 2018 | 80 | 65 | 72 | l,f | S | Kodak Black, Offset
+Dark Knight Dummo | Dark Knight Dummo (Trippie Redd) | 2017 | 68 | 64 | 82 | b,f | S | Trippie Redd
 `);
 
 const J_COLE = parseRows('j-cole', 'J. Cole', `
@@ -295,6 +499,51 @@ Applying Pressure | The Off-Season | 2021 | 50 | 88 | 78 | b,d |
 Pride Is the Devil | The Off-Season | 2021 | 72 | 85 | 62 | s,f | | Lil Baby
 The Climb Back | The Off-Season | 2021 | 65 | 88 | 78 | l,b | S
 Hunger on Hillside | The Off-Season | 2021 | 40 | 85 | 50 | o,f,d | C | Bas
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Who Dat | Cole World: The Sideline Story | 2010 | 60 | 66 | 80 | l,b | S
+Rise and Shine | Cole World: The Sideline Story | 2011 | 45 | 72 | 75 | d
+God's Gift | Cole World: The Sideline Story | 2011 | 45 | 70 | 60 | d
+Sideline Story | Cole World: The Sideline Story | 2011 | 52 | 74 | 65 | d
+Never Told | Cole World: The Sideline Story | 2011 | 42 | 66 | 45 | s,d
+Trouble | Born Sinner | 2013 | 45 | 70 | 72 | d
+Rich Ni**az | Born Sinner | 2013 | 45 | 70 | 55 | d
+Where's Jermaine? | Born Sinner | 2013 | 42 | 72 | 50 | d
+Miss America | Born Sinner | 2013 | 50 | 72 | 70 | d | S
+New York Times | Born Sinner | 2013 | 45 | 66 | 72 | f,d |  | 50 Cent, Bas
+G.O.M.D. | 2014 Forest Hills Drive | 2014 | 76 | 80 | 80 | b
+She's Mine Pt. 1 | 4 Your Eyez Only | 2016 | 55 | 74 | 25 | s
+Change | 4 Your Eyez Only | 2016 | 55 | 78 | 50 | s,d
+Foldin Clothes | 4 Your Eyez Only | 2016 | 50 | 66 | 45 | s,d
+She's Mine Pt. 2 | 4 Your Eyez Only | 2016 | 52 | 74 | 30 | s,d
+Photograph | KOD | 2018 | 55 | 70 | 50 | s,d
+Motiv8 | KOD | 2018 | 60 | 70 | 82 | b
+BRACKETS | KOD | 2018 | 50 | 72 | 55 | d
+Window Pain (Outro) | KOD | 2018 | 45 | 72 | 40 | o,d
+Punchin' the Clock | The Off-Season | 2021 | 50 | 72 | 78 | b,d
+Let Go My Hand | The Off-Season | 2021 | 52 | 76 | 45 | s,f |  | Bas, 6LACK
+Close | The Off-Season | 2021 | 48 | 74 | 55 | d
+7 Minute Drill | Might Delete Later | 2024 | 74 | 60 | 85 | b
+Pi | Might Delete Later | 2024 | 50 | 70 | 82 | b,f |  | Daylyt, Ab-Soul
+H.Y.B. | Might Delete Later | 2024 | 55 | 66 | 75 | f |  | Bas, Central Cee
+Down Bad | Revenge of the Dreamers III (Dreamville) | 2019 | 66 | 76 | 85 | b,f | S | Dreamville, JID, Bas, EarthGang, Young Nudy
+Sacrifices | Revenge of the Dreamers III (Dreamville) | 2019 | 58 | 82 | 60 | f,o |  | Dreamville, EarthGang, Smino, Saba
+Stick | D-Day: A Gangsta Grillz Mixtape (Dreamville) | 2022 | 50 | 66 | 88 | b,f | S | Dreamville, JID, Kenny Mason, Sheck Wes
+Planez | Late Nights (Jeremih) | 2015 | 76 | 68 | 40 | s,f | S | Jeremih
+Pretty Little Fears | East Atlanta Love Letter (6LACK) | 2018 | 60 | 72 | 35 | s,f | S | 6LACK
+A Lot | I Am > I Was (21 Savage) | 2018 | 80 | 86 | 50 | f | S | 21 Savage
+Family and Loyalty | One of the Best Yet (Gang Starr) | 2019 | 52 | 80 | 55 | f,d | S | Gang Starr
+Johnny P's Caddy | Tana Talk 4 (Benny the Butcher) | 2022 | 50 | 80 | 65 | f,d | S | Benny the Butcher
+Off Deez | DiCaprio 2 (JID) | 2018 | 58 | 82 | 92 | b,f |  | JID
+Shea Butter Baby | Shea Butter Baby (Ari Lennox) | 2019 | 55 | 72 | 35 | s,f | S | Ari Lennox
+First Person Shooter | For All the Dogs (Drake) | 2023 | 88 | 75 | 82 | l,b,f | S | Drake
+Jodeci Freestyle | Care Package (Drake) | 2013 | 60 | 76 | 60 | f,d |  | Drake
+All My Life | Almost Healed (Lil Durk) | 2023 | 80 | 70 | 60 | l,f | S | Lil Durk
+Grippy | From a Birds Eye View (Cordae) | 2022 | 50 | 70 | 80 | b,f | S | Cordae
+Boblo Boat | Book of Ryan (Royce da 5'9") | 2018 | 45 | 74 | 50 | f,d |  | Royce da 5'9"
+Snow on tha Bluff | Snow on tha Bluff | 2020 | 50 | 66 | 40 | s,d | S
+Too Deep for the Intro | Friday Night Lights | 2010 | 50 | 80 | 55 | i,d
+Before I'm Gone | Friday Night Lights | 2010 | 48 | 78 | 60 | d
+Grown Simba | The Warm Up | 2009 | 45 | 76 | 72 | d
 `);
 
 const EMINEM = parseRows('eminem', 'Eminem', `
@@ -348,6 +597,52 @@ Premonition (Intro) | Music to Be Murdered By | 2020 | 40 | 82 | 75 | i,d | O
 Godzilla | Music to Be Murdered By | 2020 | 90 | 80 | 95 | l,b,f | S | Juice WRLD
 Houdini | The Death of Slim Shady (Coup de Grâce) | 2024 | 82 | 70 | 82 | l,b | S
 Somebody Save Me | The Death of Slim Shady (Coup de Grâce) | 2024 | 55 | 78 | 50 | o,s,f | C | Jelly Roll
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Just Lose It | Encore | 2004 | 80 | 62 | 75 | l,b | S
+Ass Like That | Encore | 2004 | 66 | 55 | 70 | l | S
+Evil Deeds | Encore | 2004 | 40 | 66 | 70 | i,d
+Forgot About Dre | 2001 (Dr. Dre) | 1999 | 92 | 90 | 85 | b,f | S | Dr. Dre
+Smack That | Konvicted (Akon) | 2006 | 88 | 65 | 80 | b,f | S | Akon
+I Need a Doctor | I Need a Doctor (Dr. Dre) | 2011 | 85 | 75 | 65 | s,f | S | Dr. Dre, Skylar Grey
+Lighters | Hell: The Sequel (Bad Meets Evil) | 2011 | 82 | 62 | 50 | s,f | S | Royce da 5'9", Bruno Mars
+Fast Lane | Hell: The Sequel (Bad Meets Evil) | 2011 | 72 | 72 | 88 | b,f | S | Royce da 5'9"
+Love the Way You Lie (Part II) | Loud (Rihanna) | 2010 | 72 | 72 | 40 | s,f | S | Rihanna
+Airplanes, Part II | B.o.B Presents: The Adventures of Bobby Ray (B.o.B) | 2010 | 70 | 70 | 55 | f |  | B.o.B, Hayley Williams
+Drop the World | Rebirth (Lil Wayne) | 2009 | 75 | 68 | 82 | b,f | S | Lil Wayne
+Forever | More Than a Game (Drake) | 2009 | 84 | 80 | 85 | b,f | S | Drake, Kanye West, Lil Wayne
+Renegade | The Blueprint (Jay-Z) | 2001 | 78 | 92 | 75 | f |  | Jay-Z
+Patiently Waiting | Get Rich or Die Tryin' (50 Cent) | 2003 | 65 | 80 | 70 | f |  | 50 Cent
+Killshot | Killshot | 2018 | 82 | 72 | 85 | b | S
+When I'm Gone | Curtain Call: The Hits | 2005 | 82 | 80 | 50 | l,s | S
+Shake That | Curtain Call: The Hits | 2005 | 82 | 60 | 72 | l,f | S | Nate Dogg
+River | Revival | 2017 | 76 | 60 | 50 | l,s,f | S | Ed Sheeran
+We Made You | Relapse | 2009 | 72 | 50 | 75 | l | S
+Fuel | The Death of Slim Shady (Coup de Grâce) | 2024 | 72 | 78 | 88 | b,f |  | JID
+Tobey | The Death of Slim Shady (Coup de Grâce) | 2024 | 66 | 70 | 82 | b,f | S | Big Sean, BabyTron
+Kings Never Die | Southpaw (Original Motion Picture Soundtrack) | 2015 | 62 | 66 | 75 | f | S | Gwen Stefani
+Phenomenal | Southpaw (Original Motion Picture Soundtrack) | 2015 | 68 | 68 | 90 | b | S
+Guts Over Fear | Shady XV | 2014 | 64 | 60 | 55 | s,f | S | Sia
+Detroit vs. Everybody | Shady XV | 2014 | 64 | 76 | 82 | b,f | S | Royce da 5'9", Big Sean, Danny Brown, Dej Loaf, Trick-Trick
+Homicide | Confessions of a Dangerous Mind (Logic) | 2019 | 68 | 70 | 95 | b,f | S | Logic
+The Adventures of Moon Man & Slim Shady | The Adventures of Moon Man & Slim Shady (Kid Cudi) | 2020 | 52 | 62 | 70 | f | S | Kid Cudi
+Role Model | The Slim Shady LP | 1999 | 60 | 80 | 72 | d
+'97 Bonnie & Clyde | The Slim Shady LP | 1999 | 60 | 75 | 35 | s,d
+My Fault | The Slim Shady LP | 1999 | 55 | 72 | 60 | d
+Kill You | The Marshall Mathers LP | 2000 | 66 | 84 | 85 | b,i
+Kim | The Marshall Mathers LP | 2000 | 66 | 82 | 95 | b,d
+Drug Ballad | The Marshall Mathers LP | 2000 | 60 | 78 | 60 | s,d
+Business | The Eminem Show | 2002 | 66 | 80 | 85 | b
+Square Dance | The Eminem Show | 2002 | 60 | 82 | 80 | b,d
+Soldier | The Eminem Show | 2002 | 55 | 76 | 78 | d
+Hailie's Song | The Eminem Show | 2002 | 55 | 70 | 35 | s,d
+Rabbit Run | 8 Mile | 2002 | 55 | 80 | 88 | b,d
+Old Time's Sake | Relapse | 2009 | 52 | 62 | 70 | f,d | S | Dr. Dre
+Legacy | The Marshall Mathers LP 2 | 2013 | 52 | 74 | 55 | s,d
+Untouchable | Revival | 2017 | 52 | 58 | 80 | b,d | S
+Fall | Kamikaze | 2018 | 66 | 68 | 70 | l | S
+Darkness | Music to Be Murdered By | 2020 | 62 | 82 | 45 | s,d | S
+Temporary | The Death of Slim Shady (Coup de Grâce) | 2024 | 58 | 72 | 35 | s,f,o |  | Skylar Grey
+Infinite | Infinite | 1996 | 40 | 68 | 60 | i,d
 `);
 
 const JAY_Z = parseRows('jay-z', 'Jay-Z', `
@@ -401,6 +696,52 @@ The Story of O.J. | 4:44 | 2017 | 70 | 92 | 65 | l,d | S
 Family Feud | 4:44 | 2017 | 50 | 85 | 70 | f | S | Beyoncé
 Smile | 4:44 | 2017 | 42 | 88 | 55 | s,d,f | | Gloria Carter
 Legacy | 4:44 | 2017 | 35 | 85 | 45 | o,d | C
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Crazy in Love | Dangerously in Love (Beyoncé) | 2003 | 96 | 92 | 85 | l,b,f | S | Beyoncé
+Umbrella | Good Girl Gone Bad (Rihanna) | 2007 | 94 | 85 | 60 | l,f,i | O,S | Rihanna
+Ni**as in Paris | Watch the Throne | 2011 | 94 | 88 | 92 | l,b,f | S | Kanye West
+Drunk in Love | Beyoncé (Beyoncé) | 2013 | 88 | 88 | 55 | s,f,l | S | Beyoncé
+Numb/Encore | Collision Course | 2004 | 84 | 72 | 75 | b,f,l | S | Linkin Park
+Monster | My Beautiful Dark Twisted Fantasy (Kanye West) | 2010 | 84 | 92 | 85 | b,f | S | Kanye West, Rick Ross, Nicki Minaj, Bon Iver
+Otis | Watch the Throne | 2011 | 82 | 84 | 80 | b,f,l | S | Kanye West, Otis Redding
+Apeshit | Everything Is Love | 2018 | 80 | 82 | 80 | b,f,l | S | Beyoncé
+No Church in the Wild | Watch the Throne | 2011 | 78 | 88 | 70 | i,f | O,S | Kanye West, Frank Ocean, The-Dream
+Swagga Like Us | Paper Trail (T.I.) | 2008 | 78 | 75 | 75 | b,f | S | T.I., Kanye West, Lil Wayne
+Déjà Vu | B'Day (Beyoncé) | 2006 | 78 | 75 | 85 | b,f | S | Beyoncé
+Clique | Cruel Summer (GOOD Music) | 2012 | 76 | 75 | 78 | b,f | S | Kanye West, Big Sean
+Diamonds from Sierra Leone (Remix) | Late Registration (Kanye West) | 2005 | 74 | 88 | 70 | f,b | S | Kanye West
+Excuse Me Miss | The Blueprint 2: The Gift & the Curse | 2002 | 72 | 70 | 55 | l,s,f | S | Pharrell
+Ain't No Ni**a | Reasonable Doubt | 1996 | 72 | 78 | 70 | l,f | S | Foxy Brown
+Tom Ford | Magna Carta Holy Grail | 2013 | 72 | 72 | 82 | b,l | S
+God Did | God Did (DJ Khaled) | 2022 | 72 | 85 | 65 | f,i | O | DJ Khaled, Rick Ross, Lil Wayne, John Legend, Fridayy
+Money Ain't a Thang | Life in 1472 (Jermaine Dupri) | 1998 | 68 | 70 | 75 | b,f | S | Jermaine Dupri
+Mr. Carter | Tha Carter III (Lil Wayne) | 2008 | 68 | 80 | 60 | f,d | S | Lil Wayne
+Picasso Baby | Magna Carta Holy Grail | 2013 | 68 | 72 | 78 | b,l | S
+Frontin' | Clones (The Neptunes) | 2003 | 66 | 70 | 50 | s,f | S | Pharrell
+Lucifer | The Black Album | 2003 | 66 | 82 | 72 | b,d
+Upgrade U | B'Day (Beyoncé) | 2006 | 66 | 68 | 72 | f,b | S | Beyoncé
+Can I Live | Reasonable Doubt | 1996 | 62 | 88 | 50 | d,s
+Moment of Clarity | The Black Album | 2003 | 62 | 88 | 55 | d,o
+Hovi Baby | The Blueprint 2: The Gift & the Curse | 2002 | 60 | 68 | 85 | b | S
+Blue Magic | American Gangster | 2007 | 60 | 70 | 70 | l,f | S | Pharrell
+Where I'm From | In My Lifetime, Vol. 1 | 1997 | 58 | 82 | 60 | d
+Money, Cash, Hoes | Vol. 2... Hard Knock Life | 1998 | 58 | 68 | 82 | b,f | S | DMX
+Off That | The Blueprint 3 | 2009 | 58 | 62 | 85 | b,f |  | Drake
+Success | American Gangster | 2007 | 56 | 80 | 65 | f,d |  | Nas
+Do It Again (Put Ya Hands Up) | Vol. 3... Life and Times of S. Carter | 1999 | 56 | 68 | 82 | b,f | S | Beanie Sigel, Amil
+Change the Game | The Dynasty: Roc La Familia | 2000 | 56 | 70 | 70 | f,b | S | Beanie Sigel, Memphis Bleek
+Hola' Hovito | The Blueprint | 2001 | 56 | 75 | 80 | b,d
+(Always Be My) Sunshine | In My Lifetime, Vol. 1 | 1997 | 55 | 50 | 60 | l,f | S | Babyface, Foxy Brown
+Oceans | Magna Carta Holy Grail | 2013 | 55 | 80 | 40 | s,f,d |  | Frank Ocean
+Threat | The Black Album | 2003 | 52 | 78 | 75 | d,b
+Pray | American Gangster | 2007 | 52 | 82 | 50 | i,d
+A Star Is Born | The Blueprint 3 | 2009 | 52 | 70 | 70 | f,d |  | J. Cole
+Bam | 4:44 | 2017 | 52 | 72 | 72 | b,f |  | Damian Marley
+Thank You | The Blueprint 3 | 2009 | 50 | 72 | 50 | i,d
+Murder to Excellence | Watch the Throne | 2011 | 50 | 82 | 65 | d,o,f |  | Kanye West
+Caught Their Eyes | 4:44 | 2017 | 45 | 80 | 45 | s,f,d |  | Frank Ocean
+Fallin' | American Gangster | 2007 | 42 | 75 | 45 | o,s,d,f |  | Bilal
+Nickels and Dimes | Magna Carta Holy Grail | 2013 | 38 | 72 | 40 | o,d | C
 `);
 
 const THE_WEEKND = parseRows('the-weeknd', 'The Weeknd', `
@@ -454,6 +795,52 @@ Phantom Regret by Jim | Dawn FM | 2022 | 30 | 80 | 30 | o | C
 Wake Me Up | Hurry Up Tomorrow | 2025 | 45 | 80 | 68 | i,f | O | Justice
 Dancing in the Flames | Hurry Up Tomorrow | 2025 | 62 | 78 | 85 | l,b | S
 Timeless | Hurry Up Tomorrow | 2025 | 75 | 72 | 82 | b,f | S | Playboi Carti
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Creepin' | Heroes & Villains (Metro Boomin) | 2022 | 86 | 75 | 55 | f,s | S | Metro Boomin, 21 Savage
+Love Me Harder | My Everything (Ariana Grande) | 2014 | 84 | 72 | 65 | f,l | S | Ariana Grande
+One of the Girls | The Idol Episode 4 (Music from the HBO Original Series) | 2023 | 84 | 65 | 50 | s,f | S | Jennie, Lily-Rose Depp
+Pray for Me | Black Panther: The Album | 2018 | 80 | 72 | 72 | f,b | S | Kendrick Lamar
+Low Life | EVOL (Future) | 2016 | 80 | 72 | 55 | f,s | S | Future
+Crew Love | Take Care (Drake) | 2011 | 78 | 85 | 45 | f,s |  | Drake
+Hurricane | Donda (Kanye West) | 2021 | 76 | 80 | 60 | f,b | S | Kanye West, Lil Baby
+Popular | The Idol Episode 4 (Music from the HBO Original Series) | 2023 | 72 | 55 | 70 | f,b | S | Madonna, Playboi Carti
+Moth to a Flame | Paradise Again (Swedish House Mafia) | 2022 | 72 | 72 | 60 | f,s | S | Swedish House Mafia
+Lost in the Fire | Hyperion (Gesaffelstein) | 2019 | 66 | 68 | 55 | f,s | S | Gesaffelstein
+Is There Someone Else? | Dawn FM | 2022 | 66 | 82 | 45 | s,d
+Smile | Fighting Demons (Juice WRLD) | 2021 | 62 | 62 | 50 | f,s | S | Juice WRLD
+Lust for Life | Lust for Life (Lana Del Rey) | 2017 | 62 | 75 | 35 | f,s | S | Lana Del Rey
+São Paulo | Hurry Up Tomorrow | 2025 | 62 | 60 | 85 | b,f | S | Anitta
+Might Not | Up for Days (Belly) | 2015 | 60 | 60 | 55 | f,d | S | Belly
+Wasted Times | My Dear Melancholy | 2018 | 60 | 75 | 40 | s,d
+Cry for Me | Hurry Up Tomorrow | 2025 | 60 | 72 | 65 | l,i | S
+Six Feet Under | Starboy | 2016 | 58 | 65 | 60 | f,d |  | Future
+Gasoline | Dawn FM | 2022 | 58 | 80 | 80 | i,b,d
+Twenty Eight | Trilogy | 2012 | 58 | 78 | 40 | s,d
+Rockin' | Starboy | 2016 | 55 | 62 | 80 | b
+Hardest to Love | After Hours | 2020 | 55 | 75 | 70 | d
+Scared to Live | After Hours | 2020 | 55 | 78 | 25 | s,d,o
+Shameless | Beauty Behind the Madness | 2015 | 55 | 72 | 30 | s,d
+What You Need | Trilogy | 2012 | 55 | 80 | 40 | s,d
+The Zone | Trilogy | 2012 | 55 | 78 | 35 | s,f,d |  | Drake
+Try Me | My Dear Melancholy | 2018 | 52 | 70 | 35 | s,d
+Loft Music | Trilogy | 2012 | 52 | 80 | 40 | s,d
+Rolling Stone | Trilogy | 2012 | 52 | 78 | 25 | s,d
+True Colors | Starboy | 2016 | 50 | 68 | 35 | s,d
+Dark Times | Beauty Behind the Madness | 2015 | 50 | 65 | 35 | s,f,d |  | Ed Sheeran
+How Do I Make You Love Me? | Dawn FM | 2022 | 50 | 78 | 75 | b,d
+Reflections Laughing | Hurry Up Tomorrow | 2025 | 50 | 72 | 45 | f,d,s |  | Travis Scott, Florence + the Machine
+Coming Down | Trilogy | 2012 | 50 | 78 | 35 | s,d
+Kiss Land | Kiss Land | 2013 | 50 | 75 | 55 | i,d
+Love to Lay | Starboy | 2016 | 48 | 62 | 70 | d
+All I Know | Starboy | 2016 | 48 | 62 | 50 | f,d,s |  | Future
+Too Late | After Hours | 2020 | 48 | 70 | 75 | b,d
+I Heard You're Married | Dawn FM | 2022 | 48 | 70 | 70 | f,d |  | Lil Wayne
+Open Hearts | Hurry Up Tomorrow | 2025 | 48 | 70 | 60 | d
+The Knowing | Trilogy | 2012 | 48 | 82 | 30 | o,d
+Attention | Starboy | 2016 | 45 | 60 | 55 | d,s
+Best Friends | Dawn FM | 2022 | 45 | 72 | 60 | d
+Hurry Up Tomorrow | Hurry Up Tomorrow | 2025 | 45 | 75 | 25 | o,s | C
+Adaptation | Kiss Land | 2013 | 42 | 70 | 35 | s,d
 `);
 
 const SZA = parseRows('sza', 'SZA', `
@@ -503,6 +890,46 @@ BMF | SOS Deluxe: Lana | 2024 | 62 | 78 | 80 | b |
 Diamond Boy (DTM) | SOS Deluxe: Lana | 2024 | 42 | 78 | 58 | i,d |
 Crybaby | SOS Deluxe: Lana | 2024 | 45 | 78 | 50 | s,o |
 Kitchen | SOS Deluxe: Lana | 2024 | 48 | 80 | 45 | s,d |
+# Round 7: more songs, written from memory (not checked against a store catalog).
+All the Stars | Black Panther: The Album | 2018 | 92 | 85 | 65 | f,l | S | Kendrick Lamar
+Luther | GNX (Kendrick Lamar) | 2024 | 92 | 82 | 45 | f,s,l | S | Kendrick Lamar
+Kiss Me More | Planet Her (Doja Cat) | 2021 | 90 | 78 | 65 | f,l | S | Doja Cat
+What Lovers Do | Red Pill Blues (Maroon 5) | 2017 | 76 | 58 | 65 | f,l | S | Maroon 5
+Slime You Out | For All the Dogs (Drake) | 2023 | 76 | 55 | 40 | f,s | S | Drake
+Rich Baby Daddy | For All the Dogs (Drake) | 2023 | 72 | 60 | 80 | f,b | S | Drake, Sexyy Red
+Hit Different | Non-album single | 2020 | 66 | 72 | 55 | l,s,f | S | Ty Dolla $ign
+Consideration | Anti (Rihanna) | 2016 | 62 | 80 | 55 | f,i | O | Rihanna
+Gloria | GNX (Kendrick Lamar) | 2024 | 62 | 75 | 45 | f,s,o | C | Kendrick Lamar
+Big Boys | SOS Deluxe: Lana | 2024 | 58 | 70 | 50 | s,d
+Telekinesis | Utopia (Travis Scott) | 2023 | 55 | 72 | 45 | f,d |  | Travis Scott, Future
+I Do | Invasion of Privacy (Cardi B) | 2018 | 55 | 68 | 70 | f,d |  | Cardi B
+Too Late | SOS | 2022 | 52 | 72 | 70 | d,b
+2AM | Ctrl (Deluxe) | 2022 | 50 | 72 | 45 | s,d
+The Other Side | Trolls World Tour (Original Motion Picture Soundtrack) | 2020 | 48 | 55 | 60 | f,d | S | Justin Timberlake
+What Do I Do | SOS Deluxe: Lana | 2024 | 48 | 72 | 50 | d
+Love Me 4 Me | SOS Deluxe: Lana | 2024 | 45 | 70 | 45 | s,d
+Scorsese Baby Daddy | SOS Deluxe: Lana | 2024 | 45 | 65 | 55 | d
+Joni | SOS Deluxe: Lana | 2024 | 45 | 72 | 35 | s,d
+Percolator | Ctrl (Deluxe) | 2022 | 45 | 70 | 65 | d,b
+Chill Baby | SOS Deluxe: Lana | 2024 | 42 | 68 | 40 | s,d
+Psycho | SOS Deluxe: Lana | 2024 | 40 | 66 | 55 | d
+No More Hiding | SOS Deluxe: Lana | 2024 | 40 | 70 | 25 | i,s,d | O
+My Turn | SOS Deluxe: Lana | 2024 | 40 | 66 | 55 | d
+Miles | Ctrl (Deluxe) | 2022 | 40 | 68 | 45 | d
+Julia | Z | 2014 | 40 | 70 | 40 | d,s
+Ronnie Drake | Cilvia Demo (Isaiah Rashad) | 2014 | 38 | 72 | 40 | f,d,s |  | Isaiah Rashad
+Jodie | Ctrl (Deluxe) | 2022 | 38 | 66 | 40 | d,s
+Sweet November | Z | 2014 | 38 | 68 | 30 | s,d
+Get Behind Me (Interlude) | SOS Deluxe: Lana | 2024 | 35 | 64 | 30 | d,s
+Awkward | Ctrl (Deluxe) | 2022 | 35 | 64 | 40 | d,s
+Tread Carefully | Ctrl (Deluxe) | 2022 | 35 | 64 | 35 | d,s,o
+Ice.Moon | Z | 2014 | 34 | 68 | 35 | i,d
+Twenty Fourteen | Z | 2014 | 34 | 70 | 30 | i,d
+Hiiijack | Z | 2014 | 32 | 64 | 40 | d
+Green Mile | Z | 2014 | 32 | 66 | 30 | d
+Sobriety | Z | 2014 | 32 | 66 | 35 | d
+Omega | Z | 2014 | 30 | 65 | 25 | d,o
+Shattered Ring | Z | 2014 | 30 | 65 | 30 | s,d
 `);
 
 const BEYONCE = parseRows('beyonce', 'Beyoncé', `
@@ -556,6 +983,51 @@ Texas Hold 'Em | Cowboy Carter | 2024 | 92 | 80 | 80 | l,b | S
 II Most Wanted | Cowboy Carter | 2024 | 65 | 80 | 50 | s,f | | Miley Cyrus
 Ya Ya | Cowboy Carter | 2024 | 55 | 88 | 90 | b,d |
 Amen | Cowboy Carter | 2024 | 35 | 85 | 35 | o,s | C
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Say My Name | The Writing's on the Wall (Destiny's Child) | 1999 | 90 | 90 | 60 | l,s | S | Destiny's Child
+Bills, Bills, Bills | The Writing's on the Wall (Destiny's Child) | 1999 | 80 | 78 | 62 | l,s | S | Destiny's Child
+Jumpin', Jumpin' | The Writing's on the Wall (Destiny's Child) | 1999 | 72 | 72 | 78 | b,l | S | Destiny's Child
+Independent Women Part I | Survivor (Destiny's Child) | 2000 | 84 | 76 | 75 | l,b | O,S | Destiny's Child
+Survivor | Survivor (Destiny's Child) | 2001 | 85 | 80 | 74 | l,b | S | Destiny's Child
+Bootylicious | Survivor (Destiny's Child) | 2001 | 82 | 76 | 80 | b,l | S | Destiny's Child
+Lose My Breath | Destiny Fulfilled (Destiny's Child) | 2004 | 78 | 76 | 88 | b,l,i | O,S | Destiny's Child
+Soldier | Destiny Fulfilled (Destiny's Child) | 2004 | 74 | 70 | 66 | f,l | S | Destiny's Child, T.I., Lil Wayne
+Cater 2 U | Destiny Fulfilled (Destiny's Child) | 2005 | 66 | 70 | 35 | s | S | Destiny's Child
+'03 Bonnie & Clyde | The Blueprint 2: The Gift & The Curse (Jay-Z) | 2002 | 82 | 80 | 62 | f,l | S | Jay-Z
+Telephone | The Fame Monster (Lady Gaga) | 2009 | 90 | 82 | 92 | b,f,l | S | Lady Gaga
+Feeling Myself | The Pinkprint (Nicki Minaj) | 2014 | 72 | 76 | 74 | f,b | S | Nicki Minaj
+Savage Remix | Suga (Megan Thee Stallion) | 2020 | 82 | 78 | 82 | f,b,l | S | Megan Thee Stallion
+Part II (On the Run) | Magna Carta Holy Grail (Jay-Z) | 2013 | 60 | 66 | 40 | f,s | S | Jay-Z
+Naughty Girl | Dangerously in Love | 2003 | 82 | 78 | 66 | l,s | S
+Me, Myself and I | Dangerously in Love | 2003 | 72 | 76 | 35 | s | S
+Upgrade U | B'Day | 2006 | 68 | 74 | 76 | b,f | S | Jay-Z
+Green Light | B'Day | 2006 | 55 | 70 | 80 | b,d | S
+Listen | Dreamgirls (Music from the Motion Picture) | 2006 | 78 | 82 | 30 | s,o | S
+Check on It | B'Day | 2005 | 78 | 64 | 72 | b,f,l | S | Slim Thug
+Beautiful Liar | B'Day | 2007 | 80 | 72 | 70 | f,l | S | Shakira
+Diva | I Am... Sasha Fierce | 2008 | 72 | 68 | 90 | b | S
+Ego | I Am... Sasha Fierce | 2008 | 68 | 72 | 55 | s | S
+Video Phone | I Am... Sasha Fierce | 2008 | 60 | 62 | 72 | b | S
+Broken-Hearted Girl | I Am... Sasha Fierce | 2008 | 58 | 72 | 30 | s | S
+I Care | 4 | 2011 | 52 | 80 | 45 | s,d
+End of Time | 4 | 2011 | 58 | 78 | 85 | b,o,d
+I Was Here | 4 | 2011 | 58 | 78 | 25 | o,s
+XO | Beyoncé | 2013 | 76 | 84 | 60 | l,s | S
+7/11 | Beyoncé (Platinum Edition) | 2014 | 72 | 72 | 92 | b | S
+Mine | Beyoncé | 2013 | 58 | 80 | 35 | s,f,d |  | Drake
+Love Drought | Lemonade | 2016 | 55 | 82 | 35 | s,d
+Apeshit | Everything Is Love (The Carters) | 2018 | 78 | 80 | 80 | b,f,l | S | Jay-Z
+Spirit | The Lion King: The Gift | 2019 | 66 | 76 | 40 | s,o | S
+Brown Skin Girl | The Lion King: The Gift | 2019 | 74 | 84 | 45 | s,f | S | Blue Ivy Carter, Saint Jhn, Wizkid
+Black Parade | The Lion King: The Gift (Deluxe) | 2020 | 70 | 84 | 70 | l,b | S
+Before I Let Go | Homecoming: The Live Album | 2019 | 74 | 78 | 80 | b,o | C,S
+Alien Superstar | Renaissance | 2022 | 76 | 88 | 78 | b
+Cozy | Renaissance | 2022 | 60 | 84 | 72 | b,d
+Plastic Off the Sofa | Renaissance | 2022 | 58 | 86 | 30 | s,d
+Heated | Renaissance | 2022 | 62 | 84 | 85 | b,d
+America Has a Problem | Renaissance | 2022 | 64 | 80 | 82 | b | S
+Jolene | Cowboy Carter | 2024 | 68 | 62 | 50 | s
+Levii's Jeans | Cowboy Carter | 2024 | 66 | 70 | 50 | f,s |  | Post Malone
 `);
 
 const TAYLOR_SWIFT = parseRows('taylor-swift', 'Taylor Swift', `
@@ -609,6 +1081,51 @@ Florida!!! | The Tortured Poets Department | 2024 | 55 | 82 | 82 | b,f | | Flore
 loml | The Tortured Poets Department | 2024 | 40 | 88 | 25 | s,d |
 The Fate of Ophelia | The Life of a Showgirl | 2025 | 88 | 78 | 70 | i,l | O,S
 The Life of a Showgirl | The Life of a Showgirl | 2025 | 50 | 70 | 68 | o,f | C | Sabrina Carpenter
+# Round 7: more songs, written from memory (not checked against a store catalog).
+Picture to Burn | Taylor Swift | 2006 | 70 | 66 | 78 | b,l | S
+Should've Said No | Taylor Swift | 2006 | 66 | 70 | 70 | b | S
+White Horse | Fearless | 2008 | 70 | 78 | 25 | s | S
+Fifteen | Fearless | 2008 | 74 | 76 | 40 | s,l | S
+Back to December | Speak Now | 2010 | 76 | 80 | 35 | s,l | S
+Mean | Speak Now | 2010 | 72 | 74 | 55 | l | S
+Sparks Fly | Speak Now | 2010 | 68 | 76 | 72 | b | S
+The Story of Us | Speak Now | 2010 | 64 | 72 | 78 | b | S
+Red | Red | 2012 | 68 | 74 | 70 | l,b | S
+Treacherous | Red | 2012 | 56 | 84 | 40 | s,d
+Holy Ground | Red | 2012 | 55 | 80 | 80 | b,d
+Safe & Sound | The Hunger Games: Songs from District 12 and Beyond | 2011 | 60 | 76 | 20 | s,f,o | S | The Civil Wars
+Welcome to New York | 1989 | 2014 | 62 | 58 | 78 | i,b | O,S
+Out of the Woods | 1989 | 2014 | 76 | 86 | 75 | b,l | S
+Bad Blood | 1989 | 2014 | 84 | 64 | 82 | b,f,l | S | Kendrick Lamar
+New Romantics | 1989 | 2014 | 66 | 82 | 80 | b | S
+I Don't Wanna Live Forever | Fifty Shades Darker soundtrack (Zayn) | 2016 | 80 | 66 | 55 | f,s,l | S | Zayn
+Gorgeous | reputation | 2017 | 66 | 66 | 65 | l | S
+Call It What You Want | reputation | 2017 | 60 | 78 | 45 | s | S
+Dress | reputation | 2017 | 58 | 82 | 50 | s,d
+Don't Blame Me | reputation | 2017 | 64 | 76 | 72 | b,d
+You Need to Calm Down | Lover | 2019 | 80 | 62 | 70 | l | S
+The Man | Lover | 2019 | 76 | 70 | 72 | b,l | S
+Death by a Thousand Cuts | Lover | 2019 | 58 | 82 | 70 | b,d
+august | folklore | 2020 | 78 | 88 | 55 | s
+betty | folklore | 2020 | 72 | 86 | 55 | s | S
+invisible string | folklore | 2020 | 64 | 84 | 40 | s,d
+mirrorball | folklore | 2020 | 62 | 84 | 35 | s,d
+'tis the damn season | evermore | 2020 | 64 | 86 | 35 | s,d
+tolerate it | evermore | 2020 | 56 | 86 | 25 | s,d
+Bejeweled | Midnights | 2022 | 72 | 70 | 75 | b,l | S
+Midnight Rain | Midnights | 2022 | 66 | 76 | 55 | s
+Snow on the Beach | Midnights | 2022 | 64 | 68 | 30 | s,f |  | Lana Del Rey
+Maroon | Midnights | 2022 | 62 | 82 | 50 | s,d
+Is It Over Now? | 1989 (Taylor's Version) | 2023 | 80 | 82 | 72 | b,l | S
+Mr. Perfectly Fine | Fearless (Taylor's Version) | 2021 | 64 | 78 | 70 | b,d
+I Can Do It With a Broken Heart | The Tortured Poets Department | 2024 | 70 | 80 | 76 | b | S
+Down Bad | The Tortured Poets Department | 2024 | 64 | 76 | 55 | s
+So Long, London | The Tortured Poets Department | 2024 | 62 | 86 | 45 | s,d
+Opalite | The Life of a Showgirl | 2025 | 70 | 70 | 70 | l,b | S
+Elizabeth Taylor | The Life of a Showgirl | 2025 | 62 | 68 | 60 | s
+Two Is Better Than One | Love Drunk (Boys Like Girls) | 2009 | 64 | 62 | 50 | f,s | S | Boys Like Girls
+Highway Don't Care | Two Lanes of Freedom (Tim McGraw) | 2013 | 62 | 70 | 55 | f,s | S | Tim McGraw, Keith Urban
+us. | The Secret of Us (Gracie Abrams) | 2024 | 64 | 74 | 40 | f,s | S | Gracie Abrams
 `);
 
 const MORGAN_WALLEN = parseRows('morgan-wallen', 'Morgan Wallen', `
@@ -656,6 +1173,52 @@ What I Want | I'm the Problem | 2025 | 90 | 72 | 68 | l,f | S | Tate McRae
 I Ain't Comin' Back | I'm the Problem | 2025 | 55 | 72 | 62 | f,s | | Post Malone
 Smile | I'm the Problem | 2025 | 60 | 78 | 50 | s,o |
 I Got Better | I'm the Problem | 2025 | 60 | 80 | 55 | s,o |
+# Round 7: more songs, written from memory (not checked against a store catalog).
+I Had Some Help | F-1 Trillion (Post Malone) | 2024 | 92 | 80 | 78 | f,b,l | S | Post Malone
+Broadway Girls | 7220 (Lil Durk) | 2022 | 66 | 62 | 55 | f,s | S | Lil Durk
+Heartless | Diplo Presents Thomas Wesley, Chapter 1: Snake Oil (Diplo) | 2019 | 62 | 58 | 70 | f,b | S | Diplo
+Still Goin Down | Dangerous: The Double Album | 2021 | 60 | 66 | 78 | b
+Neon Eyes | Dangerous: The Double Album | 2021 | 54 | 66 | 60 | d
+Need a Boat | Dangerous: The Double Album | 2021 | 44 | 60 | 70 | b,d
+Beer Don't | Dangerous: The Double Album | 2021 | 48 | 62 | 60 | d
+Wonderin' Bout the Wind | Dangerous: The Double Album | 2021 | 50 | 68 | 40 | s,d
+Rednecks, Red Letters, Red Dirt | Dangerous: The Double Album | 2021 | 46 | 64 | 55 | d
+Your Bartender | Dangerous: The Double Album | 2021 | 52 | 66 | 45 | s,d
+Blame It on Me | Dangerous: The Double Album | 2021 | 44 | 62 | 50 | d
+Quittin' Time | Dangerous: The Double Album | 2021 | 48 | 66 | 45 | s,o
+Bandaid on a Bullet Hole | Dangerous: The Double Album | 2021 | 56 | 70 | 40 | s
+Silverado for Sale | Dangerous: The Double Album | 2021 | 52 | 70 | 35 | s,d
+More Surprised Than Me | Dangerous: The Double Album | 2021 | 52 | 68 | 40 | s
+Whiskey'd My Way | Dangerous: The Double Album | 2021 | 50 | 64 | 55 | d
+Me on Whiskey | Dangerous: The Double Album | 2021 | 48 | 64 | 40 | s,d
+Country A$$ Shit | Dangerous: The Double Album | 2021 | 50 | 60 | 85 | b
+Hope That's True | One Thing at a Time | 2023 | 48 | 70 | 35 | s,o
+Me to Me | One Thing at a Time | 2023 | 52 | 66 | 45 | s
+Single Than She Was | One Thing at a Time | 2023 | 48 | 64 | 50 | d
+Neon Star (Country Boy Lullaby) | One Thing at a Time | 2023 | 44 | 68 | 35 | s,d
+I Wrote the Book | One Thing at a Time | 2023 | 54 | 66 | 65 | b
+Tennessee Numbers | One Thing at a Time | 2023 | 46 | 64 | 75 | b,d
+Good Girl Gone Missin' | One Thing at a Time | 2023 | 44 | 62 | 50 | d
+Money on Me | One Thing at a Time | 2023 | 42 | 60 | 60 | d
+In the Bible | One Thing at a Time | 2023 | 46 | 66 | 40 | s,d
+Don't Think Jesus | One Thing at a Time | 2023 | 54 | 72 | 30 | s,o
+F150-50 | One Thing at a Time | 2023 | 44 | 60 | 70 | b,d
+180 (Lifestyle) | One Thing at a Time | 2023 | 44 | 62 | 75 | b,d
+Days That End in Why | One Thing at a Time | 2023 | 48 | 66 | 55 | d
+Me + All Your Reasons | One Thing at a Time | 2023 | 46 | 64 | 45 | s,d
+I Deserve a Drink | One Thing at a Time | 2023 | 46 | 64 | 50 | d
+Superman | I'm the Problem | 2025 | 52 | 68 | 40 | s
+Kick Myself | I'm the Problem | 2025 | 50 | 64 | 55 | d
+Falling Apart | I'm the Problem | 2025 | 52 | 66 | 45 | s
+Miami | I'm the Problem | 2025 | 55 | 58 | 70 | f,b |  | Lil Wayne, Rick Ross
+Number 3 and Number 7 | I'm the Problem | 2025 | 46 | 64 | 60 | d
+20 Cigarettes | I'm the Problem | 2025 | 48 | 66 | 40 | s,d
+Genesis | I'm the Problem | 2025 | 42 | 64 | 30 | o,d
+I'm a Little Crazy | I'm the Problem | 2025 | 46 | 62 | 70 | b,d
+Don't We | I'm the Problem | 2025 | 56 | 66 | 45 | s | S
+Eyes Are Closed | I'm the Problem | 2025 | 44 | 62 | 50 | d
+Not Good at Not | If I Know Me | 2018 | 42 | 60 | 50 | d
+Redneck Love Song | If I Know Me | 2018 | 42 | 58 | 60 | d
 `);
 
 export const ARTIST_CATALOGS: ArtistCatalog[] = [

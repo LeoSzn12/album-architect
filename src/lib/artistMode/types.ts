@@ -32,6 +32,10 @@ export interface ArtistCatalog {
 export interface ArtistPick {
   role: ArtistRoleId;
   song: ArtistSong;
+  /** Times the hand was redealt (paid) before this pick. */
+  reshuffles?: number;
+  /** Picked with the once-per-draft Wildcard, from the whole board. */
+  wildcard?: boolean;
 }
 
 export interface ArtistReason {
