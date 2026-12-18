@@ -96,7 +96,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
           className="flex w-full max-w-sm min-h-12 items-center justify-between gap-3 rounded-2xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-left transition hover:border-rose-300 active:scale-98"
         >
           <span>
-            <span className="block text-xs font-black uppercase tracking-wide text-rose-300">New: Artist mode</span>
+            <span className="block text-xs font-black uppercase tracking-wide text-rose-300">Beta: Artist mode</span>
             <span className="block text-sm font-bold text-white">Draft one artist&apos;s songs into their best album</span>
           </span>
           <ChevronRight className="h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />

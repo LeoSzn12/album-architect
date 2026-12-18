@@ -71,7 +71,7 @@ export function ArtistModeGame() {
               <ChevronLeft className="h-4 w-4" aria-hidden="true" /> First Week
             </Link>
           )}
-          <span className="text-xs font-bold uppercase tracking-widest text-rose-400">Artist mode</span>
+          <span className="text-xs font-bold uppercase tracking-widest text-rose-400">Artist mode · Beta</span>
         </nav>
 
         {!match && (
