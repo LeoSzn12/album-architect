@@ -18,6 +18,20 @@ export interface ArtistAlbumResult {
   leadSingleId: string;
   market: ArtistMarket;
   reasons: ArtistReason[];
+  /** Where the units came from, in four buckets that add up to units. */
+  parts: ArtistScoreParts;
+}
+
+/** The score breakdown players see: hit songs, slot fit, promo, and the rest. */
+export interface ArtistScoreParts {
+  /** Hits people know, plus the lead single. */
+  songs: number;
+  /** Album quality from how well songs suit their slots and flow together. */
+  fit: number;
+  /** Unspent money turned into promotion. */
+  promo: number;
+  /** The artist's fan base, core fans, this week's market and luck. */
+  rest: number;
 }
 
 const HIT_WEIGHTS = [1, 0.7, 0.5, 0.3, 0.2, 0.15, 0.1];
@@ -134,7 +148,11 @@ export function simulateArtistAlbum(
   reasons.push({ label: 'Release-week luck', units: luckUnits });
 
   const units = Math.max(10_000, base + fanUnits + marketUnits + luckUnits);
-  return { grade, fitAverage, flow, units, leadSingleId, market, reasons };
+  const fanBase = Math.round(catalog.demand * 0.3);
+  const songs = hitPull + leadUnits;
+  const fit = quality - fanBase;
+  const parts = { songs, fit, promo: promoUnits, rest: units - songs - fit - promoUnits };
+  return { grade, fitAverage, flow, units, leadSingleId, market, reasons, parts };
 }
 
 /** The lead single that would sell the most for these picks; used by the CPU and as a hint. */

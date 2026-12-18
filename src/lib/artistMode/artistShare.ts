@@ -26,6 +26,8 @@ export interface ArtistShareInput {
   from?: string | null;
   /** A challenge link for this album; without one the text invites a fresh game. */
   url?: string | null;
+  /** "Daily artist · Dec 18" when the album came from the daily artist. */
+  label?: string | null;
 }
 
 export function notAffiliatedLine(artistName: string): string {
@@ -61,7 +63,7 @@ export function versusLine(units: number, versus: ArtistShareInput['versus']): s
 export function formatArtistShareText(input: ArtistShareInput): string {
   const units = formatUnits(input.units);
   const lines = [
-    '📀 First Week · Artist mode',
+    `📀 First Week · ${input.label ?? 'Artist mode'}`,
     `My ${input.artistName} album: ${units} first week`,
     artistSquares(input.picks),
   ];

@@ -123,7 +123,7 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary; onChallenge?
         {done && (
           <div className="mt-3 flex flex-col items-center gap-1">
             <h2 className={`flex items-center gap-2 text-xl sm:text-2xl font-black ${headline.tone === 'win' ? 'text-emerald-300' : headline.tone === 'loss' ? 'text-amber-300' : 'text-white'}`}>
-              <Trophy className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+              {headline.tone === 'win' && <Trophy className="w-5 h-5 flex-shrink-0" aria-hidden="true" />}
               {headline.title}
             </h2>
             {headline.detail && <p className="text-xs font-bold text-zinc-400">{headline.detail}</p>}
