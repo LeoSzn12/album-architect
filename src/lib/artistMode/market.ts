@@ -1,7 +1,7 @@
 import { createSeededRandom } from '../seededRandom.ts';
-import type { ArtistCatalog, ArtistPick } from './types.ts';
+import type { ArtistCatalog, ArtistPick, ArtistSong } from './types.ts';
 
-/** One public condition per week that changes which album sells best. */
+/** One public condition per match that changes which album sells best. Shown before the draft. */
 export interface ArtistMarket {
   id: 'throwback' | 'late-night' | 'viral-deep-cut' | 'features' | 'club';
   name: string;
@@ -10,10 +10,13 @@ export interface ArtistMarket {
   viralSongId?: string;
 }
 
-const capped = (count: number, each: number) => Math.min(0.1, count * each);
+/** The market can move an album's sales by up to 15%, enough to change a close race. */
+export const MARKET_CAP = 0.15;
+const capped = (count: number, each: number) => Math.min(MARKET_CAP, count * each);
 
-export function dealMarket(catalog: ArtistCatalog, weekKey: string): ArtistMarket {
-  const random = createSeededRandom(`${catalog.id}::${weekKey}::market`);
+/** A match seed gives every match its own market; leave it out for one market per artist per week. */
+export function dealMarket(catalog: ArtistCatalog, weekKey: string, matchSeed = ''): ArtistMarket {
+  const random = createSeededRandom(`${catalog.id}::${weekKey}::${matchSeed}::market`);
   const ids: ArtistMarket['id'][] = ['throwback', 'late-night', 'viral-deep-cut', 'features', 'club'];
   const id = ids[Math.floor(random() * ids.length)] ?? 'club';
   switch (id) {
@@ -45,23 +48,41 @@ export function marketEffect(market: ArtistMarket, catalog: ArtistCatalog, picks
       const years = [...catalog.songs.map((song) => song.year)].sort((a, b) => a - b);
       const median = years[Math.floor(years.length / 2)] ?? 2010;
       const count = songs.filter((song) => song.year < median).length;
-      return { share: capped(count, 0.025), note: `${count} older song${count === 1 ? '' : 's'} rode throwback week.` };
+      return { share: capped(count, 0.04), note: `${count} older song${count === 1 ? '' : 's'} got a lift.` };
     }
     case 'late-night': {
       const count = songs.filter((song) => song.energy <= 55).length;
-      return { share: capped(count, 0.03), note: `${count} slow song${count === 1 ? '' : 's'} caught the late-night wave.` };
+      return { share: capped(count, 0.05), note: `${count} slow song${count === 1 ? '' : 's'} got a lift.` };
     }
     case 'features': {
       const count = songs.filter((song) => song.features.length > 0).length;
-      return { share: capped(count, 0.025), note: `${count} song${count === 1 ? '' : 's'} with features rode the trend.` };
+      return { share: capped(count, 0.04), note: `${count} song${count === 1 ? '' : 's'} with features got a lift.` };
     }
     case 'club': {
       const count = songs.filter((song) => song.energy >= 85).length;
-      return { share: capped(count, 0.03), note: `${count} high-energy song${count === 1 ? '' : 's'} hit in club season.` };
+      return { share: capped(count, 0.05), note: `${count} high-energy song${count === 1 ? '' : 's'} got a lift.` };
     }
     default: {
       const hit = songs.some((song) => song.id === market.viralSongId);
-      return { share: hit ? 0.1 : 0, note: hit ? 'You had the song that went viral.' : 'You missed the song that went viral.' };
+      return { share: hit ? 0.12 : 0, note: hit ? 'Had the song that went viral.' : 'Missed the song that went viral.' };
     }
+  }
+}
+
+/** True when a song gets a lift from this market, so the screens can mark it. */
+export function ridesMarket(market: ArtistMarket, catalog: ArtistCatalog, song: ArtistSong): boolean {
+  switch (market.id) {
+    case 'throwback': {
+      const years = [...catalog.songs.map((entry) => entry.year)].sort((a, b) => a - b);
+      return song.year < (years[Math.floor(years.length / 2)] ?? 2010);
+    }
+    case 'late-night':
+      return song.energy <= 55;
+    case 'features':
+      return song.features.length > 0;
+    case 'club':
+      return song.energy >= 85;
+    default:
+      return song.id === market.viralSongId;
   }
 }

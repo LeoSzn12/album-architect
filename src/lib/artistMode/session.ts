@@ -5,10 +5,10 @@
  * choose artist + computer level -> 7 snake-draft rounds -> pick lead single -> results
  */
 import { createSeededRandom } from '../seededRandom.ts';
-import { CPU_LEVELS, chooseSong, type ArtistStrategyId } from './draft.ts';
+import { CPU_LEVELS, affordableSongs, chooseSong, type ArtistStrategyId } from './draft.ts';
 import { dealMarket, type ArtistMarket } from './market.ts';
 import { recommendForRole, type ArtistRecommendation } from './recommend.ts';
-import { ARTIST_BUDGET, ARTIST_ROLES, maxAffordable, songPrice } from './rules.ts';
+import { ARTIST_BUDGET, ARTIST_ROLES, songPrice } from './rules.ts';
 import { bestLeadSingle, simulateArtistAlbum, type ArtistAlbumResult } from './scoring.ts';
 import type { ArtistCatalog, ArtistPick, ArtistSong } from './types.ts';
 
@@ -33,8 +33,13 @@ export interface ArtistMatchResult {
   player: ArtistAlbumResult;
   rival: ArtistAlbumResult;
   playerWon: boolean;
+  /** Both albums sold exactly the same. */
+  tie: boolean;
   margin: number;
 }
+
+/** The context both albums in a match are scored in. */
+export const matchContext = (match: ArtistMatch) => ({ catalog: match.catalog, weekKey: match.weekKey, matchSeed: match.matchSeed });
 
 /** Monday-based week label, e.g. 2027-W02, so everyone gets the same market that week. */
 export function weekKeyFor(date: Date): string {
@@ -63,6 +68,8 @@ function rivalPick(match: ArtistMatch): ArtistMatch {
     budgetLeft: budgetLeft(match.rival),
     roundsLeftAfterThis: roundsLeftAfter(match.round),
     random,
+    picks: match.rival,
+    context: matchContext(match),
   });
   if (!song) return match;
   const pick = { role: role.id, song };
@@ -82,7 +89,7 @@ export function startMatch(catalog: ArtistCatalog, level: CpuLevel, date: Date, 
     cpu,
     weekKey,
     matchSeed,
-    market: dealMarket(catalog, weekKey),
+    market: dealMarket(catalog, weekKey, matchSeed),
     round: 0,
     available: [...catalog.songs],
     player: [],
@@ -92,8 +99,14 @@ export function startMatch(catalog: ArtistCatalog, level: CpuLevel, date: Date, 
   };
 }
 
+/** Most a song can cost this round so every later slot can still be filled. */
+export function priceCap(match: ArtistMatch): number {
+  const pool = affordableSongs(match.available, budgetLeft(match.player), roundsLeftAfter(match.round));
+  return pool.reduce((most, song) => Math.max(most, songPrice(song)), 0);
+}
+
 export function canAfford(match: ArtistMatch, song: ArtistSong): boolean {
-  return songPrice(song) <= maxAffordable(budgetLeft(match.player), roundsLeftAfter(match.round));
+  return affordableSongs(match.available, budgetLeft(match.player), roundsLeftAfter(match.round)).some((entry) => entry.id === song.id);
 }
 
 export function suggestions(match: ArtistMatch): ArtistRecommendation[] {
@@ -127,8 +140,8 @@ export function playerPick(match: ArtistMatch, songId: string): ArtistMatch {
   next = { ...next, round: next.round + 1 };
   if (next.round < ARTIST_ROLES.length && !playerPicksFirst(next.round)) next = rivalPick(next);
   if (isDraftDone(next) && !next.leadSingleId) {
-    // Suggest the lead single that sells best; the player can change it.
-    next = { ...next, leadSingleId: bestLeadSingle(next.player) };
+    // Start on the song drafted for the lead single slot; the player can change it.
+    next = { ...next, leadSingleId: next.player.find((entry) => entry.role === 'lead')?.song.id ?? next.player[0]?.song.id ?? null };
   }
   return next;
 }
@@ -140,8 +153,8 @@ export function chooseLeadSingle(match: ArtistMatch, songId: string): ArtistMatc
 
 export function finishMatch(match: ArtistMatch): ArtistMatchResult | null {
   if (!isDraftDone(match) || match.rival.length !== ARTIST_ROLES.length || !match.leadSingleId) return null;
-  const context = { catalog: match.catalog, weekKey: match.weekKey, matchSeed: match.matchSeed };
+  const context = matchContext(match);
   const player = simulateArtistAlbum(match.player, match.leadSingleId, context);
   const rival = simulateArtistAlbum(match.rival, bestLeadSingle(match.rival), context);
-  return { player, rival, playerWon: player.units > rival.units, margin: player.units - rival.units };
+  return { player, rival, playerWon: player.units > rival.units, tie: player.units === rival.units, margin: player.units - rival.units };
 }

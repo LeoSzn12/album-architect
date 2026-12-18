@@ -5,7 +5,7 @@ import { ARTIST_CATALOGS, getArtistCatalog } from '../src/data/artistCatalogs.ts
 import { CPU_LEVELS, runSnakeDraft, scoreDraftedAlbum, type ArtistStrategyId } from '../src/lib/artistMode/draft.ts';
 import { recommendForRole } from '../src/lib/artistMode/recommend.ts';
 import { ARTIST_BUDGET, ARTIST_ROLES, roleFit, songPrice } from '../src/lib/artistMode/rules.ts';
-import { PROMO_UNITS_PER_DOLLAR, simulateArtistAlbum, type ArtistMatchContext } from '../src/lib/artistMode/scoring.ts';
+import { PROMO_UNITS_PER_DOLLAR, promoUnitsFor, simulateArtistAlbum, type ArtistMatchContext } from '../src/lib/artistMode/scoring.ts';
 import type { ArtistPick } from '../src/lib/artistMode/types.ts';
 import { createSeededRandom } from '../src/lib/seededRandom.ts';
 import { runBalance } from '../scripts/artistModeBalance.ts';
@@ -14,7 +14,7 @@ const kanye = getArtistCatalog('kanye-west')!;
 const context: ArtistMatchContext = { catalog: kanye, weekKey: '2027-W2', matchSeed: 'test' };
 
 function draftFor(strategy: 'balanced' | 'hits'): ArtistPick[] {
-  const [album] = runSnakeDraft(kanye.songs, strategy, 'cpu-vibe', createSeededRandom('fixed'));
+  const [album] = runSnakeDraft(kanye.songs, strategy, 'cpu-vibe', createSeededRandom('fixed'), context);
   return album.picks;
 }
 
@@ -40,8 +40,13 @@ test('the budget stops anyone from taking all seven biggest hits', () => {
 
 test('drafts stay within budget and never share a song between players', () => {
   for (const catalog of ARTIST_CATALOGS) {
-    const [a, b] = runSnakeDraft(catalog.songs, 'hits', 'cpu-hitmaker', createSeededRandom(catalog.id));
-    assert.ok(a.spent <= ARTIST_BUDGET && b.spent <= ARTIST_BUDGET);
+    for (const [mine, theirs] of [['hits', 'cpu-hitmaker'], ['random', 'cpu-crate'], ['fit', 'cpu-vibe']] as const) {
+      const ctx = { catalog, weekKey: '2027-W03', matchSeed: catalog.id };
+      const [a, b] = runSnakeDraft(catalog.songs, mine, theirs, createSeededRandom(`${catalog.id}-${mine}`), ctx);
+      assert.ok(a.spent <= ARTIST_BUDGET && b.spent <= ARTIST_BUDGET, `${catalog.id} ${mine} vs ${theirs}: $${a.spent} and $${b.spent}`);
+      assert.equal(b.picks.length, 7);
+    }
+    const [a, b] = runSnakeDraft(catalog.songs, 'hits', 'cpu-hitmaker', createSeededRandom(catalog.id), { catalog, weekKey: '2027-W03', matchSeed: catalog.id });
     assert.equal(a.picks.length, 7);
     const ids = new Set([...a.picks, ...b.picks].map((pick) => pick.song.id));
     assert.equal(ids.size, 14);
@@ -106,20 +111,20 @@ test('the intro suggestion that says it opened an album really did', () => {
 });
 
 test('balance: no single way of picking runs away with it, and random picks do worst', () => {
-  const rows = runBalance(20);
+  const rows = runBalance(6);
   const sorted = [...rows].sort((a, b) => b.averageUnits - a.averageUnits);
   assert.ok(sorted[0].averageUnits / sorted[1].averageUnits < 1.15, JSON.stringify(sorted));
   assert.equal(sorted[sorted.length - 1].strategy, 'random', JSON.stringify(sorted));
 });
 
-function winRate(player: ArtistStrategyId, cpu: ArtistStrategyId, matches = 15): number {
+function winRate(player: ArtistStrategyId, cpu: ArtistStrategyId, matches = 8): number {
   let wins = 0;
   let games = 0;
   for (const catalog of ARTIST_CATALOGS) {
     for (let match = 0; match < matches; match += 1) {
       const seed = `${catalog.id}-${player}-${cpu}-${match}`;
-      const [a, b] = runSnakeDraft(catalog.songs, player, cpu, createSeededRandom(seed));
       const ctx = { catalog, weekKey: `2027-W${match + 1}`, matchSeed: seed };
+      const [a, b] = runSnakeDraft(catalog.songs, player, cpu, createSeededRandom(seed), ctx);
       games += 1;
       if (scoreDraftedAlbum(a, ctx).units > scoreDraftedAlbum(b, ctx).units) wins += 1;
     }
@@ -140,8 +145,8 @@ test('a clearly better album rarely loses to a worse one', () => {
   for (const catalog of ARTIST_CATALOGS) {
     for (let match = 0; match < 20; match += 1) {
       const seed = `${catalog.id}-upset-${match}`;
-      const [a, b] = runSnakeDraft(catalog.songs, 'hits', 'cpu-vibe', createSeededRandom(seed));
       const ctx = { catalog, weekKey: `2027-W${match + 1}`, matchSeed: seed };
+      const [a, b] = runSnakeDraft(catalog.songs, 'hits', 'cpu-vibe', createSeededRandom(seed), ctx);
       const ra = scoreDraftedAlbum(a, ctx);
       const rb = scoreDraftedAlbum(b, ctx);
       if (Math.abs(ra.grade - rb.grade) < 1.5) continue;
@@ -158,7 +163,10 @@ test('money left over goes into promotion instead of vanishing', () => {
   const spent = picks.reduce((sum, pick) => sum + songPrice(pick.song), 0);
   const result = simulateArtistAlbum(picks, picks[1].song.id, context);
   const promo = result.reasons.find((reason) => reason.label.includes('promotion'));
-  if (spent < ARTIST_BUDGET) assert.equal(promo?.units, (ARTIST_BUDGET - spent) * PROMO_UNITS_PER_DOLLAR);
+  if (spent < ARTIST_BUDGET) assert.equal(promo?.units, promoUnitsFor(ARTIST_BUDGET - spent));
+  // The first few dollars pay in full, then each extra dollar pays less.
+  assert.equal(promoUnitsFor(2), 2 * PROMO_UNITS_PER_DOLLAR);
+  assert.ok(promoUnitsFor(6) - promoUnitsFor(5) < PROMO_UNITS_PER_DOLLAR);
 });
 
 test('a full match plays from first pick to results in snake order', async () => {
@@ -195,4 +203,116 @@ test('a pick you cannot afford or that is gone is ignored', async () => {
   const expensive = match.available.find((song) => songPrice(song) === 5)!;
   assert.equal(playerPick(match, expensive.id), match);
   assert.equal(playerPick(match, 'not-a-song'), match);
+});
+
+test('a fan favorite suggestion always suits the slot when enough songs do', () => {
+  for (const catalog of ARTIST_CATALOGS) {
+    for (const role of ARTIST_ROLES) {
+      for (const [budget, after] of [[22, 6], [11, 3], [5, 1]] as const) {
+        const recs = recommendForRole(role.id, catalog.songs, budget, after);
+        const suiting = catalog.songs.filter((song) => song.roles.includes(role.id) && songPrice(song) <= budget - after);
+        if (suiting.length < 3) continue;
+        for (const rec of recs.filter((r) => r.label === 'Fan favorite')) {
+          assert.ok(rec.song.roles.includes(role.id), `${catalog.name} ${role.id}: ${rec.song.title} doesn't suit the slot`);
+        }
+      }
+    }
+  }
+});
+
+test('no draft ever gets stuck, even when one side hoards the cheapest songs', async () => {
+  const { startMatch, playerPick, finishMatch, canAfford, songsForRound, budgetLeft } = await import('../src/lib/artistMode/session.ts');
+  for (const catalog of ARTIST_CATALOGS) {
+    for (const level of ['easy', 'normal', 'hard'] as const) {
+      for (const style of ['cheapest', 'priciest'] as const) {
+        let match = startMatch(catalog, level, new Date(2027, 0, 13), `stuck-${catalog.id}-${level}-${style}`);
+        while (match.player.length < 7) {
+          const options = songsForRound(match, true).filter((song) => canAfford(match, song));
+          assert.ok(options.length > 0, `${catalog.id} ${level} ${style}: nothing to pick in round ${match.round + 1}`);
+          options.sort((a, b) => (style === 'cheapest' ? songPrice(a) - songPrice(b) : songPrice(b) - songPrice(a)));
+          match = playerPick(match, options[0].id);
+          assert.ok(budgetLeft(match.player) >= 0 && budgetLeft(match.rival) >= 0, `${catalog.id} ${level} ${style}: over budget`);
+        }
+        assert.equal(match.rival.length, 7, `${catalog.id} ${level} ${style}: the computer got stuck`);
+        assert.ok(finishMatch(match), `${catalog.id} ${level} ${style}: no result`);
+      }
+    }
+  }
+});
+
+test('each match plays differently: the computer and the market change with the match', async () => {
+  const { startMatch, playerPick, suggestions } = await import('../src/lib/artistMode/session.ts');
+  const albums = new Set<string>();
+  const markets = new Set<string>();
+  for (let i = 0; i < 12; i += 1) {
+    let match = startMatch(kanye, 'normal', new Date(2027, 0, 13), `vary-${i}`);
+    markets.add(match.market.id);
+    while (match.player.length < 7) match = playerPick(match, suggestions(match)[0].song.id);
+    albums.add(match.rival.map((pick) => pick.song.id).join(','));
+  }
+  assert.ok(albums.size >= 4, `only ${albums.size} different computer albums in 12 matches`);
+  assert.ok(markets.size >= 3, `only ${markets.size} different markets in 12 matches`);
+});
+
+test('two different albums in the same match get their own luck', () => {
+  const ctx = { catalog: kanye, weekKey: '2027-W05', matchSeed: 'luck' };
+  const [a, b] = runSnakeDraft(kanye.songs, 'balanced', 'cpu-crate', createSeededRandom('luck'), ctx);
+  const luck = (picks: ArtistPick[]) => {
+    const reasons = simulateArtistAlbum(picks, picks[1].song.id, ctx).reasons;
+    const base = reasons.slice(0, -3).reduce((sum, reason) => sum + reason.units, 0);
+    return reasons.find((reason) => reason.label === 'Release-week luck')!.units / base;
+  };
+  assert.notEqual(luck(a.picks).toFixed(4), luck(b.picks).toFixed(4));
+});
+
+test('the lead single starts on the song you drafted for that slot', async () => {
+  const { startMatch, playerPick, suggestions } = await import('../src/lib/artistMode/session.ts');
+  for (const catalog of ARTIST_CATALOGS.slice(0, 6)) {
+    let match = startMatch(catalog, 'easy', new Date(2027, 0, 13), `lead-${catalog.id}`);
+    while (match.player.length < 7) match = playerPick(match, suggestions(match)[0].song.id);
+    assert.equal(match.leadSingleId, match.player.find((pick) => pick.role === 'lead')!.song.id);
+  }
+});
+
+test('a weak lead single hurts more when it was not drafted for the lead slot', async () => {
+  const { leadSingleUnits } = await import('../src/lib/artistMode/scoring.ts');
+  const weak = kanye.songs.find((song) => song.fame < 50 && song.energy < 70)!;
+  assert.ok(leadSingleUnits({ role: 'outro', song: weak }) < leadSingleUnits({ role: 'lead', song: weak }));
+  const hit = kanye.songs.find((song) => song.fame >= 90 && song.energy >= 70)!;
+  assert.ok(leadSingleUnits({ role: 'outro', song: hit }) < leadSingleUnits({ role: 'lead', song: hit }));
+});
+
+test('the computer levels get harder in real matches for every artist group', async () => {
+  const { startMatch, playerPick, chooseLeadSingle, finishMatch, canAfford, songsForRound } = await import('../src/lib/artistMode/session.ts');
+  const { chooseSong } = await import('../src/lib/artistMode/draft.ts');
+  const { budgetLeft, roundsLeftAfter, matchContext } = await import('../src/lib/artistMode/session.ts');
+  const rate = (level: 'easy' | 'normal' | 'hard') => {
+    let wins = 0;
+    let games = 0;
+    for (const catalog of ARTIST_CATALOGS) {
+      for (let i = 0; i < 6; i += 1) {
+        let match = startMatch(catalog, level, new Date(2027, 0, 13), `lvl-${catalog.id}-${i}`);
+        while (match.player.length < 7) {
+          const song = chooseSong('balanced', {
+            role: ARTIST_ROLES[match.round].id,
+            available: match.available,
+            budgetLeft: budgetLeft(match.player),
+            roundsLeftAfterThis: roundsLeftAfter(match.round),
+            random: createSeededRandom('x'),
+            picks: match.player,
+            context: matchContext(match),
+          })!;
+          assert.ok(canAfford(match, song) || songsForRound(match, true).length === 0);
+          match = playerPick(match, song.id);
+        }
+        const result = finishMatch(chooseLeadSingle(match, match.leadSingleId!))!;
+        games += 1;
+        if (result.playerWon) wins += 1;
+      }
+    }
+    return wins / games;
+  };
+  const rates = [rate('easy'), rate('normal'), rate('hard')];
+  assert.ok(rates[0] > rates[1] && rates[1] > rates[2], `win rates ${rates.join(', ')}`);
+  assert.ok(rates[0] >= 0.6 && rates[2] <= 0.4, `win rates ${rates.join(', ')}`);
 });

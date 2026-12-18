@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import {
@@ -341,6 +342,16 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-xs font-bold text-white">Challenge a friend</span>
                   <span className="text-[10px] text-zinc-400">{versusSeed ? `Code: ${versusSeed}` : 'Same songs, beat their score'}</span>
                 </button>
+
+                <Link
+                  href="/artist/"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className="col-span-2 p-3.5 rounded-2xl bg-rose-400/10 border border-rose-400/30 text-left flex flex-col gap-1 active:scale-98 hover:bg-rose-400/15"
+                >
+                  <Disc3 className="w-4 h-4 text-rose-300" aria-hidden="true" />
+                  <span className="text-xs font-bold text-white">Artist mode (Beta)</span>
+                  <span className="text-[10px] text-zinc-400">Draft one artist&apos;s songs into their best album</span>
+                </Link>
               </div>
             </div>
 
