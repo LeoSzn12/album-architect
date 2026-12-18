@@ -16,6 +16,8 @@ interface LandingScreenProps {
   onOpenFriendsModal: () => void;
   onScrollToLeaderboard: () => void;
   onOpenHowToPlay?: () => void;
+  /** Shown when a finished album is saved on this device. */
+  onSeeLastAlbum?: () => void;
 }
 
 /**
@@ -29,6 +31,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
   onOpenFriendsModal,
   onScrollToLeaderboard,
   onOpenHowToPlay,
+  onSeeLastAlbum,
 }) => {
   const { audioEnabled, gameMode, slots, setGameMode, challengeTheme } = useDraftStore(useShallow((s) => ({ audioEnabled: s.audioEnabled, gameMode: s.gameMode, slots: s.slots, setGameMode: s.setGameMode, challengeTheme: s.challengeTheme })));
   const projectLabel = gameMode === 'draft' ? 'Draft' : gameMode === 'ep' ? 'EP' : gameMode === 'budget' ? '$15 Budget' : 'Album';
@@ -183,6 +186,16 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
 
       {/* Secondary actions */}
       <div className="flex flex-wrap items-center justify-center gap-3">
+        {onSeeLastAlbum && (
+          <button
+            type="button"
+            onClick={onSeeLastAlbum}
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.08] px-5 py-2.5 text-sm font-bold text-zinc-200 hover:text-white transition active:scale-95"
+          >
+            <Disc className="w-4 h-4 text-zinc-300" aria-hidden="true" />
+            <span>See your last album</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={onOpenFriendsModal}

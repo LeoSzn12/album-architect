@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import {
@@ -36,6 +36,8 @@ interface HeaderProps {
   onOpenLibrary: () => void;
   onOpenProfile: () => void;
   onOpenHowToPlay?: () => void;
+  /** Back to the home screen (the logo). */
+  onGoHome?: () => void;
   /** Show round progress and the tracklist button (hidden on the landing screen). */
   showProgress?: boolean;
 }
@@ -51,12 +53,21 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenLibrary,
   onOpenProfile,
   onOpenHowToPlay,
+  onGoHome,
   showProgress = true,
 }) => {
   const { gameMode, draftSeed, currentRoundIndex, slots, audioEnabled, toggleAudio, startNewDraft, draftedTracks } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, draftSeed: s.draftSeed, currentRoundIndex: s.currentRoundIndex, slots: s.slots, audioEnabled: s.audioEnabled, toggleAudio: s.toggleAudio, startNewDraft: s.startNewDraft, draftedTracks: s.draftedTracks })));
 
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Escape closes the menu.
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsMobileMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMobileMenuOpen]);
 
   const versusSeed = draftSeed && !isSoloSeed(draftSeed) ? draftSeed : null;
   const isCompleted = currentRoundIndex >= slots.length;
@@ -93,7 +104,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Brand + progress */}
           <button
             type="button"
-            onClick={() => onSelectSurface?.('game')}
+            onClick={() => (onGoHome ? onGoHome() : onSelectSurface?.('game'))}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer"
             aria-label="First Week home"
           >
@@ -333,16 +344,23 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Restart Draft Danger Button */}
+            {/* New game. A finished album needs no warning; a draft in progress
+                asks first, since its picks would be lost. */}
             <button
               onClick={() => {
                 setIsMobileMenuOpen(false);
-                setIsResetConfirmOpen(true);
+                if (isCompleted) {
+                  startNewDraft();
+                  onSelectSurface?.('game');
+                  window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+                } else {
+                  setIsResetConfirmOpen(true);
+                }
               }}
-              className="w-full py-3 rounded-xl bg-rose-950/30 border border-rose-800/40 text-rose-300 font-bold text-xs flex items-center justify-center gap-2 active:scale-98 cursor-pointer mt-1"
+              className="w-full py-3 rounded-xl bg-white/[0.04] border border-white/[0.08] text-zinc-200 hover:bg-white/[0.08] font-bold text-xs flex items-center justify-center gap-2 active:scale-98 cursor-pointer mt-1"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Restart {formatLabel}</span>
+              <span>{isCompleted ? 'New game' : `Restart ${formatLabel}`}</span>
             </button>
           </div>
         </div>

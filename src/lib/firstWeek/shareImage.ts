@@ -1,15 +1,57 @@
-import { DAY_LABELS, type ReleaseResult } from './releaseSim.ts';
 import { formatUnits } from './ladder.ts';
+import type { ReleaseResult } from './releaseSim.ts';
+
+export interface ShareImageTrack {
+  title: string;
+  artist: string;
+  /** Cover link (Apple or Deezer). Optional: a colored tile stands in. */
+  artwork?: string | null;
+}
 
 export interface ShareImageInput {
   release: ReleaseResult;
-  tracks: { title: string; artist: string }[];
-  rival?: { name: string; units: number } | null;
+  tracks: ShareImageTrack[];
+  /** The one results headline, e.g. "You outsold Vibe Curator by 27K". */
+  headline?: string | null;
+  /** The player's style, e.g. "The Closer". */
+  styleTitle?: string | null;
   label?: string | null;
+  /** The name the friend sees ("Beat Leo's 416K"); "my" when unset. */
+  from?: string | null;
 }
 
-const WIDTH = 1080;
-const HEIGHT = 1350;
+/** Story size, so it fits Instagram, TikTok and WhatsApp stories as is. */
+export const STORY_WIDTH = 1080;
+export const STORY_HEIGHT = 1920;
+const MAX_TRACK_LINES = 8;
+
+export interface StoryText {
+  brand: string;
+  label: string | null;
+  units: string;
+  headline: string;
+  style: string | null;
+  tracks: string[];
+  beat: string;
+  footer: string;
+}
+
+/** Everything the story card says, worked out apart from the drawing so it can be checked. */
+export function storyText({ release, tracks, headline, styleTitle, label, from }: ShareImageInput): StoryText {
+  const units = formatUnits(release.finalUnits);
+  const shown = tracks.slice(0, MAX_TRACK_LINES).map((track, index) => `${index + 1}. ${track.title} · ${track.artist}`);
+  if (tracks.length > MAX_TRACK_LINES) shown.push(`+${tracks.length - MAX_TRACK_LINES} more`);
+  return {
+    brand: 'FIRST WEEK',
+    label: label ?? null,
+    units,
+    headline: headline || release.milestone.label,
+    style: styleTitle ? `Style: ${styleTitle}` : null,
+    tracks: shown,
+    beat: `Beat ${from ? `${from}'s` : 'my'} ${units}`,
+    footer: 'Same songs. Can you outsell me?',
+  };
+}
 
 function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
@@ -18,89 +60,135 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
   return `${trimmed}…`;
 }
 
-/** Draws a portrait share card and returns it as a PNG blob. Browser only. */
-export async function renderShareImage({ release, tracks, rival, label }: ShareImageInput): Promise<Blob | null> {
+const TILE_COLORS = [['#fa233b', '#7c3aed'], ['#f59e0b', '#db2777'], ['#0ea5e9', '#6366f1'], ['#10b981', '#0f766e']];
+
+/** Loads a cover for drawing. Covers that can't be read (network, no CORS) resolve to null. */
+function loadCover(src: string, timeoutMs = 2500): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(null), timeoutMs);
+    image.onload = () => { clearTimeout(timer); resolve(image); };
+    image.onerror = () => { clearTimeout(timer); resolve(null); };
+    image.src = src;
+  });
+}
+
+/** Asks Apple and Deezer for a ~600px cover instead of the full-size file. */
+export function storyCoverSrc(url: string): string {
+  return url
+    .replace(/\/\d+x\d+bb\.(jpg|jpeg|png|webp)$/i, '/600x600bb.jpg')
+    .replace(/\/\d+x\d+-000000-80-0-0\.jpg$/i, '/500x500-000000-80-0-0.jpg');
+}
+
+/** The album cover: the first four picks' covers in a 2 x 2 grid, like a playlist cover. */
+async function drawCover(ctx: CanvasRenderingContext2D, tracks: ShareImageTrack[], x: number, y: number, size: number) {
+  const half = size / 2;
+  const picks = tracks.slice(0, 4);
+  const covers = await Promise.all(picks.map((track) => (track.artwork ? loadCover(storyCoverSrc(track.artwork)) : Promise.resolve(null))));
+  ctx.save();
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, size, size, 36);
+  else ctx.rect(x, y, size, size);
+  ctx.clip();
+  for (let index = 0; index < 4; index++) {
+    const tileX = x + (index % 2) * half;
+    const tileY = y + Math.floor(index / 2) * half;
+    const cover = covers[index];
+    if (cover) {
+      ctx.drawImage(cover, tileX, tileY, half, half);
+    } else {
+      const [from, to] = TILE_COLORS[index];
+      const gradient = ctx.createLinearGradient(tileX, tileY, tileX + half, tileY + half);
+      gradient.addColorStop(0, from);
+      gradient.addColorStop(1, to);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(tileX, tileY, half, half);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.font = '900 96px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(index + 1), tileX + half / 2, tileY + half / 2 + 34);
+    }
+  }
+  ctx.restore();
+}
+
+/** Draws a story-size (1080 x 1920) share card and returns it as a PNG. Browser only. */
+export async function renderShareImage(input: ShareImageInput): Promise<Blob | null> {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = STORY_WIDTH;
+  canvas.height = STORY_HEIGHT;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  const text = storyText(input);
+  const W = STORY_WIDTH;
 
-  const background = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
+  const background = ctx.createLinearGradient(0, 0, W, STORY_HEIGHT);
   background.addColorStop(0, '#1a0b14');
   background.addColorStop(0.55, '#0c0c14');
   background.addColorStop(1, '#0a1020');
   ctx.fillStyle = background;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, W, STORY_HEIGHT);
 
-  const glow = ctx.createRadialGradient(WIDTH / 2, 380, 40, WIDTH / 2, 380, 520);
-  glow.addColorStop(0, 'rgba(250, 35, 59, 0.28)');
+  const glow = ctx.createRadialGradient(W / 2, 520, 60, W / 2, 520, 700);
+  glow.addColorStop(0, 'rgba(250, 35, 59, 0.26)');
   glow.addColorStop(1, 'rgba(250, 35, 59, 0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, W, STORY_HEIGHT);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fa233b';
-  ctx.font = '800 40px system-ui, -apple-system, sans-serif';
-  ctx.fillText('FIRST WEEK', WIDTH / 2, 120);
-  if (label) {
+  ctx.font = '800 44px system-ui, -apple-system, sans-serif';
+  ctx.fillText(text.brand, W / 2, 130);
+  if (text.label) {
     ctx.fillStyle = '#a1a1aa';
-    ctx.font = '600 30px system-ui, -apple-system, sans-serif';
-    ctx.fillText(fitText(ctx, label, WIDTH - 160), WIDTH / 2, 168);
+    ctx.font = '600 32px system-ui, -apple-system, sans-serif';
+    ctx.fillText(fitText(ctx, text.label, W - 160), W / 2, 180);
   }
 
+  await drawCover(ctx, input.tracks, (W - 560) / 2, 230, 560);
+
+  ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 210px system-ui, -apple-system, sans-serif';
-  ctx.fillText(formatUnits(release.finalUnits), WIDTH / 2, 410);
+  ctx.font = '900 190px system-ui, -apple-system, sans-serif';
+  ctx.fillText(text.units, W / 2, 1000);
   ctx.fillStyle = '#d4d4d8';
-  ctx.font = '700 40px system-ui, -apple-system, sans-serif';
-  ctx.fillText('units in week one', WIDTH / 2, 470);
+  ctx.font = '700 38px system-ui, -apple-system, sans-serif';
+  ctx.fillText('units in week one', W / 2, 1056);
 
   ctx.fillStyle = '#fbbf24';
-  ctx.font = '800 52px system-ui, -apple-system, sans-serif';
-  ctx.fillText(release.milestone.label, WIDTH / 2, 560);
-
-  // Daily bars
-  const chartLeft = 160;
-  const chartWidth = WIDTH - 320;
-  const chartBottom = 820;
-  const chartHeight = 200;
-  const peak = Math.max(1, ...release.dailyUnits);
-  const slot = chartWidth / release.dailyUnits.length;
-  release.dailyUnits.forEach((units, index) => {
-    const height = Math.max(6, (units / peak) * chartHeight);
-    const x = chartLeft + index * slot + slot * 0.18;
-    ctx.fillStyle = index === 0 ? '#fa233b' : 'rgba(255,255,255,0.55)';
-    ctx.fillRect(x, chartBottom - height, slot * 0.64, height);
+  ctx.font = '800 48px system-ui, -apple-system, sans-serif';
+  ctx.fillText(fitText(ctx, text.headline, W - 140), W / 2, 1140);
+  if (text.style) {
     ctx.fillStyle = '#a1a1aa';
-    ctx.font = '600 26px system-ui, -apple-system, sans-serif';
-    ctx.fillText(DAY_LABELS[index] ?? '', x + slot * 0.32, chartBottom + 40);
-  });
-
-  let y = 960;
-  if (rival) {
-    const won = release.finalUnits > rival.units;
-    ctx.fillStyle = won ? '#34d399' : '#fb7185';
-    ctx.font = '800 40px system-ui, -apple-system, sans-serif';
-    ctx.fillText(
-      fitText(ctx, `${won ? 'Beat' : 'Lost to'} ${rival.name} · ${formatUnits(rival.units)}`, WIDTH - 160),
-      WIDTH / 2,
-      y,
-    );
-    y += 70;
+    ctx.font = '600 32px system-ui, -apple-system, sans-serif';
+    ctx.fillText(fitText(ctx, text.style, W - 160), W / 2, 1192);
   }
 
-  ctx.font = '600 30px system-ui, -apple-system, sans-serif';
-  tracks.slice(0, 3).forEach((track, index) => {
+  let y = 1280;
+  ctx.textAlign = 'left';
+  ctx.font = '600 32px system-ui, -apple-system, sans-serif';
+  for (const line of text.tracks) {
     ctx.fillStyle = '#e4e4e7';
-    ctx.fillText(fitText(ctx, `${index + 1}. ${track.title} · ${track.artist}`, WIDTH - 200), WIDTH / 2, y);
-    y += 46;
+    ctx.fillText(fitText(ctx, line, W - 240), 120, y);
+    y += 48;
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 72px system-ui, -apple-system, sans-serif';
+  ctx.fillText(fitText(ctx, text.beat, W - 120), W / 2, 1760);
+  ctx.fillStyle = '#a1a1aa';
+  ctx.font = '700 34px system-ui, -apple-system, sans-serif';
+  ctx.fillText(text.footer, W / 2, 1820);
+
+  return new Promise((resolve) => {
+    try {
+      canvas.toBlob((blob) => resolve(blob), 'image/png');
+    } catch {
+      // A cover that slipped through without CORS would taint the canvas.
+      resolve(null);
+    }
   });
-
-  ctx.fillStyle = '#71717a';
-  ctx.font = '700 30px system-ui, -apple-system, sans-serif';
-  ctx.fillText('Can you outsell me?', WIDTH / 2, HEIGHT - 70);
-
-  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
 }

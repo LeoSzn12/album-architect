@@ -1,15 +1,14 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronDown, ChevronUp, Copy, Crown, Disc3, Download, Share2, TrendingUp, Trophy } from 'lucide-react';
+import { ChevronDown, ChevronUp, Crown, Disc3, Swords, TrendingUp, Trophy } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { simulateRelease, DAY_LABELS } from '@/lib/firstWeek/releaseSim';
 import { getWeeklyTrend } from '@/lib/firstWeek/weeklyTrend';
 import { formatUnits, LADDER_MILESTONES } from '@/lib/firstWeek/ladder';
 import { RIVALS } from '@/lib/firstWeek/rivals';
-import { formatFirstWeekShare } from '@/lib/firstWeek/shareText';
-import { renderShareImage } from '@/lib/firstWeek/shareImage';
+import { resultsHeadline } from '@/lib/firstWeek/resultsHeadline';
 import { buildChallengeInvite } from '@/lib/challengeInvite';
 import { getCategoryLabel } from '@/lib/firstWeek/categories';
 import { siteBaseUrl } from '@/lib/siteUrl';
@@ -64,10 +63,9 @@ export function useWeekOneChallengeLink(units: number | null | undefined): () =>
   };
 }
 
-export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary }> = ({ summary }) => {
-  const { draftedTracks, draftSeed, challengeTheme } = useDraftStore(useShallow((s) => ({ draftedTracks: s.draftedTracks, draftSeed: s.draftSeed, challengeTheme: s.challengeTheme })));
+export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary; onChallenge?: () => void }> = ({ summary, onChallenge }) => {
+  const { draftSeed, challengeTheme } = useDraftStore(useShallow((s) => ({ draftSeed: s.draftSeed, challengeTheme: s.challengeTheme })));
   const { release, rival, trend } = useFirstWeekRelease();
-  const challengeLink = useWeekOneChallengeLink(release?.finalUnits);
   const [friendTarget] = useState(() => readChallengeTarget(draftSeed));
 
   // Drop animation: reveal one day at a time.
@@ -78,8 +76,6 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary }> = ({ summa
     return () => clearTimeout(timer);
   }, [release, daysShown]);
 
-  const [copied, setCopied] = useState(false);
-  const [imageError, setImageError] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
 
   if (!release) return null;
@@ -93,47 +89,7 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary }> = ({ summa
   const categoryLabel = getCategoryLabel(challengeTheme);
   const isDaily = draftSeed?.startsWith('DAILY-') ?? false;
   const label = isDaily ? "Today's Drop" : categoryLabel;
-
-  const shareText = () => formatFirstWeekShare({ release, rival, label, url: typeof window === 'undefined' ? null : (challengeLink() ?? siteBaseUrl()) });
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(shareText());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const handleShareImage = async () => {
-    setImageError(false);
-    const blob = await renderShareImage({
-      release,
-      rival,
-      label,
-      tracks: draftedTracks.map((track) => ({ title: track.song.title, artist: track.song.artist })),
-    });
-    if (!blob) {
-      setImageError(true);
-      return;
-    }
-    const file = new File([blob], 'first-week.png', { type: 'image/png' });
-    if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], text: shareText() });
-        return;
-      } catch {
-        // Fall through to download when the share sheet is closed or fails.
-      }
-    }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'first-week.png';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const headline = resultsHeadline({ units: release.finalUnits, milestoneLabel: release.milestone.label, rival, friend: friendTarget });
 
   const chart = (
     <div className="grid grid-cols-7 gap-2 items-end h-32" role="img" aria-label={`Units per day: ${release.dailyUnits.map((units, index) => `${DAY_LABELS[index]} ${formatUnits(units)}`).join(', ')}`}>
@@ -165,9 +121,12 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary }> = ({ summa
         </div>
         <div className="mt-1 text-sm font-bold text-zinc-400">units in week one</div>
         {done && (
-          <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-sm font-black text-amber-300">
-            <Trophy className="w-4 h-4" aria-hidden="true" />
-            {release.milestone.label}
+          <div className="mt-3 flex flex-col items-center gap-1">
+            <h2 className={`flex items-center gap-2 text-xl sm:text-2xl font-black ${headline.tone === 'win' ? 'text-emerald-300' : headline.tone === 'loss' ? 'text-amber-300' : 'text-white'}`}>
+              <Trophy className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+              {headline.title}
+            </h2>
+            {headline.detail && <p className="text-xs font-bold text-zinc-400">{headline.detail}</p>}
           </div>
         )}
       </div>
@@ -176,68 +135,35 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary }> = ({ summa
 
       {done && (
         <>
-          {rival && (
-            <div className={`rounded-2xl border p-4 text-center ${release.finalUnits > rival.units ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-rose-500/30 bg-rose-500/10'}`}>
-              <div className="text-lg font-black text-white">
-                {release.finalUnits > rival.units ? `You outsold ${rival.name}` : release.finalUnits === rival.units ? `Dead heat with ${rival.name}` : `${rival.name} outsold you`}
-              </div>
-              <div className="text-sm text-zinc-300">
-                You {formatUnits(release.finalUnits)} · {rival.name} {formatUnits(rival.units)}
-              </div>
-            </div>
-          )}
-
-          {friendTarget && (
-            <div className={`rounded-2xl border p-4 text-center ${release.finalUnits > friendTarget.units ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/30 bg-amber-500/10'}`}>
-              <div className="text-lg font-black text-white">
-                {release.finalUnits > friendTarget.units ? `You beat ${friendTarget.from ? `${friendTarget.from}'s` : 'your friend\'s'} week one` : release.finalUnits === friendTarget.units ? `You matched ${friendTarget.from ?? 'your friend'} exactly` : `${friendTarget.from ?? 'Your friend'} still leads`}
-              </div>
-              <div className="text-sm text-zinc-300">
-                You {formatUnits(release.finalUnits)} · {friendTarget.from ?? 'Your friend'} {formatUnits(friendTarget.units)}
-              </div>
-            </div>
-          )}
-
           {summary && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-center">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-center">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Album score</div>
-                <div className="mt-1 text-3xl font-black text-white tabular-nums">
-                  {summary.score.toFixed(1)}<span className="text-base font-bold text-zinc-500"> / 10</span>
+                <div className="mt-1 text-2xl font-black text-white tabular-nums">
+                  {summary.score.toFixed(1)}<span className="text-sm font-bold text-zinc-500"> / 10</span>
                 </div>
-                <div className="text-xs font-bold text-zinc-300">{summary.grade}</div>
               </div>
-              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-center">
+              <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-center">
                 <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
                   <Crown className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
                   Your style
                 </div>
-                <div className="mt-1 text-lg font-black text-white leading-tight">{summary.personaTitle}</div>
-                {summary.personaTagline && <div className="mt-0.5 text-xs text-zinc-400">{summary.personaTagline}</div>}
+                <div className="mt-1 text-base font-black text-white leading-tight">{summary.personaTitle}</div>
               </div>
             </div>
           )}
 
-          {/* Share */}
-          <div className="flex flex-col sm:flex-row gap-2">
+          {/* The one way to share: a challenge with the same songs and this number to beat */}
+          {onChallenge && (
             <button
               type="button"
-              onClick={handleShareImage}
-              className="min-h-[44px] flex-1 rounded-full bg-white px-5 py-2.5 text-xs font-black text-black hover:bg-zinc-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer"
+              onClick={onChallenge}
+              className="min-h-[48px] w-full rounded-full bg-white px-5 py-3 text-sm font-black text-black hover:bg-zinc-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer"
             >
-              {typeof navigator !== 'undefined' && 'share' in navigator ? <Share2 className="w-4 h-4" /> : <Download className="w-4 h-4" />}
-              Share your first week
+              <Swords className="w-4 h-4 text-rose-500" aria-hidden="true" />
+              Challenge a friend to beat {formatUnits(release.finalUnits)}
             </button>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="min-h-[44px] flex-1 rounded-full border border-white/[0.12] bg-white/[0.06] px-5 py-2.5 text-xs font-black text-white hover:bg-white/[0.12] active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-              {copied ? 'Copied' : 'Copy text'}
-            </button>
-          </div>
-          {imageError && <p className="text-[11px] text-rose-400 text-center">Couldn&apos;t make the image on this device. Copy the text instead.</p>}
+          )}
 
           {/* Details, collapsed */}
           <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02]">

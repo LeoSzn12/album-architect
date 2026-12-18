@@ -14,3 +14,14 @@ export function makeSoloSeed(random: () => number = Math.random): string {
   for (let i = 0; i < 8; i++) id += Math.floor(random() * 36).toString(36);
   return `${SOLO_SEED_PREFIX}${id.toUpperCase()}`;
 }
+
+/**
+ * The seed for the next draft. Only an explicit seed (a friend's challenge, a
+ * 1v1 code, today's drop or a rematch) replays a song pool; anything else gets
+ * a fresh solo pool. Carrying the last seed over by default is what kept a
+ * friend's challenge stuck on a device after its link was opened.
+ */
+export function nextDraftSeed(requested: string | null | undefined, make: () => string = makeSoloSeed): { seed: string; isSolo: boolean } {
+  if (requested) return { seed: requested, isSolo: false };
+  return { seed: make(), isSolo: true };
+}

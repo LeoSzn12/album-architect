@@ -86,3 +86,22 @@ export function friendChallengeLink(
   }
   return { kind: 'fresh', seed: options.freshSeed, url: buildChallengeInvite(origin, { ...settings, seed: options.freshSeed }) };
 }
+
+const CHALLENGE_PARAMS = ['seed', 'mode', 'diff', 'era', 'theme', 'beat', 'by'];
+
+/**
+ * The page address with the challenge taken out, or null when there was none.
+ * Once a challenge link has started its game, the address is cleaned so a
+ * reload or a later visit doesn't drop the player back into the friend's songs.
+ */
+export function stripChallengeParams(href: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return null;
+  }
+  if (!CHALLENGE_PARAMS.some((key) => url.searchParams.has(key))) return null;
+  for (const key of CHALLENGE_PARAMS) url.searchParams.delete(key);
+  return url.toString();
+}
