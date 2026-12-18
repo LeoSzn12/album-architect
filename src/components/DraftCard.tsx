@@ -5,7 +5,7 @@ import { Song } from '@/types/draft';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { useSnippetAudio } from '@/hooks/useSnippetAudio';
-import { Play, Pause, Flame, Disc, AlertTriangle, Sparkles, Plus, Maximize2, GitCompare, Loader2 } from 'lucide-react';
+import { Play, Pause, Flame, Disc, AlertTriangle, Plus, Maximize2, GitCompare, Loader2 } from 'lucide-react';
 import {
   playHoverSound,
   playDraftLockSound,
@@ -82,8 +82,8 @@ export const DraftCard: React.FC<DraftCardProps> = ({
     onDraft(song);
   };
 
-  const synergy = song.flowInsight?.synergyScore;
-  const isBestFit = !isMystery && Boolean(song.flowInsight?.isTopCuratorPick);
+  // Fit % and the "Best fit" badge stay hidden until after the pick (the round
+  // header shows how the pick ranked); showing them made the game play itself.
   const insight = isMystery ? 'Play the snippet and pick by ear.' : song.flowInsight?.curatorInsight;
 
   return (
@@ -98,8 +98,6 @@ export const DraftCard: React.FC<DraftCardProps> = ({
       className={`group relative h-full rounded-2xl border p-3 flex flex-col gap-3 overflow-hidden transition-colors duration-200 ${
         isPlaying
           ? 'bg-[#1a1622] border-rose-500/80 ring-1 ring-rose-500/40'
-          : isBestFit
-          ? 'bg-[#121a1a] border-emerald-500/40 hover:border-emerald-400/70'
           : hasMonopolyWarning
           ? 'bg-[#1a1215] border-rose-900/70 hover:border-rose-500/60'
           : 'bg-[#141419] border-white/[0.08] hover:border-white/25 hover:bg-[#18181f]'
@@ -152,11 +150,6 @@ export const DraftCard: React.FC<DraftCardProps> = ({
             </span>
           )}
 
-          {isBestFit && (
-            <span className="hidden lg:flex absolute top-2 left-2 items-center gap-1 rounded-full bg-emerald-400 px-2 py-0.5 text-[10px] font-black text-black shadow">
-              <Sparkles className="w-3 h-3" aria-hidden="true" /> Best fit
-            </span>
-          )}
         </div>
 
         <div className="min-w-0 flex-1 flex flex-col gap-1">
@@ -189,14 +182,6 @@ export const DraftCard: React.FC<DraftCardProps> = ({
             <span className="flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-200" title="Energy">
               <Flame className="w-3 h-3 text-rose-400" aria-hidden="true" /> {song.energy}%
             </span>
-            {!isMystery && synergy ? (
-              <span className={`rounded-full px-2 py-0.5 ${synergy >= 85 ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/[0.06] text-zinc-200'}`} title="How well it fits this spot">
-                {synergy}% fit
-              </span>
-            ) : null}
-            {isBestFit && (
-              <span className="lg:hidden rounded-full bg-emerald-400 px-2 py-0.5 text-black">Best fit</span>
-            )}
             {hasMonopolyWarning && (
               <span className="flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-300" title="You already have a song by this artist. Another costs points.">
                 <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Same artist
@@ -246,8 +231,6 @@ export const DraftCard: React.FC<DraftCardProps> = ({
               ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
               : hasMonopolyWarning
               ? 'bg-rose-600 hover:bg-rose-500 text-white'
-              : isBestFit
-              ? 'bg-emerald-400 hover:bg-emerald-300 text-black'
               : 'bg-white hover:bg-zinc-200 text-black'
           }`}
         >

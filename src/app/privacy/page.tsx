@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { CONTACT_URL, LEGAL_UPDATED, LegalPage } from '@/components/legal/LegalPage';
+import { counterCode } from '@/lib/playCounter';
 
 export const metadata: Metadata = {
   title: 'Privacy',
@@ -9,12 +10,18 @@ export const metadata: Metadata = {
 // This page describes the web game as published on GitHub Pages (the static
 // build: no server, no accounts, no AI calls). If a server version with
 // sign-in or AI scoring ever goes live, this page has to be updated first.
+// The play counter is set when the site is built, so this page says exactly
+// what the published game does: one version with the counter, one without.
 export default function PrivacyPage() {
+  const counterOn = counterCode() !== null;
   return (
     <LegalPage title="Privacy" updated={LEGAL_UPDATED}>
       <p>
-        First Week is a free album-draft game. The web version has no accounts, no ads and no
-        analytics. It doesn&apos;t ask for your email or any other contact details.
+        First Week is a free album-draft game. The web version has no accounts and no ads
+        {counterOn
+          ? ', and its only analytics is a simple, cookie-free play counter (described below).'
+          : ' and no analytics.'}{' '}
+        It doesn&apos;t ask for your email or any other contact details.
       </p>
 
       <h2>What stays on your device</h2>
@@ -31,9 +38,11 @@ export default function PrivacyPage() {
 
       <h2>What you share</h2>
       <p>
-        When you tap Share, Copy or Send the challenge, the game makes a link with the
+        When you tap Send the challenge or Copy text, the game makes a link with the
         game&apos;s song pool, your first-week number and the name you chose, if you set one.
-        It goes only where you send it. Anyone with the link can see that name and number.
+        Send the challenge can also attach a story image of your album: its covers, tracklist,
+        number and that name. The image is made on your device. Both go only where you send
+        them, and anyone you send them to can see that name and number.
       </p>
 
       <h2>Other services the game loads</h2>
@@ -64,8 +73,32 @@ export default function PrivacyPage() {
         Links to Apple Music, Spotify or YouTube open those sites, and their policies apply there.
       </p>
 
+      {counterOn && (
+        <>
+          <h2>Play counter</h2>
+          <p>
+            To see how many people play, the game counts a few moments: opening the site, starting
+            a game, finishing one, opening a challenge link and sending one. Each count goes to{' '}
+            <a href="https://www.goatcounter.com/help/privacy" rel="noopener noreferrer">GoatCounter</a>,
+            a privacy-friendly counting service, as a tiny image request.
+          </p>
+          <p>
+            A count says only which moment happened and, for a visit, the site you came from (its
+            address, not the full link). It never includes your name, your songs, your scores or
+            your challenge links, and it doesn&apos;t use cookies or anything saved on your device.
+            Like any web request, it shows GoatCounter your IP address and browser type, which it
+            uses to count visits and work out your country. GoatCounter says it doesn&apos;t store
+            IP addresses. If your browser sends a Do Not Track or Global Privacy Control signal, the
+            game doesn&apos;t count you at all.
+          </p>
+        </>
+      )}
+
       <h2>Cookies</h2>
-      <p>The game itself doesn&apos;t set cookies. YouTube or Spotify may, if you use their players.</p>
+      <p>
+        The game itself doesn&apos;t set cookies{counterOn ? ', and neither does its play counter' : ''}.
+        YouTube or Spotify may, if you use their players.
+      </p>
 
       <h2>Children</h2>
       <p>
