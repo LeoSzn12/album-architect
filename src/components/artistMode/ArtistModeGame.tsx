@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, Flame, Loader2, Pause, Play, Search, Share2, Shuffle, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ARTIST_CATALOGS, getArtistCatalog } from '@/data/artistCatalogs';
+import { withoutMissingSongs } from '@/lib/artistMode/songCheck';
+import { checkUnsureSongs, knownMissing } from '@/lib/artistMode/songVerify';
 import {
   artistChallengeHeadline,
   buildArtistChallengeUrl,
@@ -134,6 +136,19 @@ export function ArtistModeGame() {
 
   const drafting = Boolean(match && !result);
 
+  // While you pick an artist, quietly check that artist's unsure songs against
+  // Apple and Deezer. Songs neither store can find are left out of your next match.
+  useEffect(() => {
+    if (match) return;
+    const catalog = getArtistCatalog(artistId);
+    if (!catalog) return;
+    let cancelled = false;
+    void checkUnsureSongs(catalog.songs, () => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [artistId, match]);
+
   // Leaving the page mid-draft loses the draft, so the browser asks first.
   useEffect(() => {
     if (!drafting) return;
@@ -154,7 +169,7 @@ export function ArtistModeGame() {
 
   const start = () => {
     const catalog = getArtistCatalog(artistId);
-    if (catalog) begin(startMatch(catalog, level, new Date(), newSeed()));
+    if (catalog) begin(startMatch(withoutMissingSongs(catalog, knownMissing()), level, new Date(), newSeed()));
   };
 
   /** Rematch: a computer game keeps the artist and level with a new seed; a challenge replays the same album to beat. */

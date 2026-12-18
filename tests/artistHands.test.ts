@@ -12,12 +12,14 @@ import {
 } from '../src/lib/artistMode/artistChallenge.ts';
 import { ARTIST_BUDGET, ARTIST_ROLES, HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from '../src/lib/artistMode/rules.ts';
 import { simulateArtistAlbum } from '../src/lib/artistMode/scoring.ts';
+import { MIN_SONGS_PER_SLOT, judgeSongCheck, withoutMissingSongs } from '../src/lib/artistMode/songCheck.ts';
 import {
   budgetLeft,
   canAfford,
   canReshuffle,
   canTake,
   canUseWildcard,
+  chooseLeadSingle,
   finishMatch,
   handSongs,
   isDraftDone,
@@ -219,4 +221,70 @@ test('every hand shows 3 recommended songs plus the rest of the hand', () => {
     assert.equal(recs.length, 3, `${catalog.name} has ${recs.length} recommended songs`);
     for (const rec of recs) assert.ok(match.hand.includes(rec.song.id), `${rec.song.title} is not in the hand`);
   }
+});
+
+test('unsure songs are marked, and none of the expected hits is unsure', () => {
+  const unsure = ARTIST_CATALOGS.flatMap((catalog) => catalog.songs.filter((song) => song.unsure));
+  assert.equal(unsure.length, 125);
+  for (const catalog of ARTIST_CATALOGS) {
+    for (const title of EXPECTED_HITS[catalog.id] ?? []) {
+      const song = catalog.songs.find((entry) => slug(entry.title) === slug(title));
+      assert.ok(song && !song.unsure, `${catalog.name}: ${title} should be a sure song`);
+    }
+  }
+});
+
+test('the song check only calls a song missing when both stores answered', () => {
+  assert.equal(judgeSongCheck('Slow Jamz', 'Kanye West', [{ title: 'Slow Jamz (feat. Kanye West & Jamie Foxx)', artist: 'Twista' }], null), 'unknown');
+  assert.equal(judgeSongCheck('Slow Jamz', 'Kanye West', [{ title: 'Slow Jamz', artist: 'Kanye West, Twista & Jamie Foxx' }], null), 'found');
+  assert.equal(judgeSongCheck('Made Up Song', 'Kanye West', [{ title: 'Stronger', artist: 'Kanye West' }], []), 'missing');
+  assert.equal(judgeSongCheck('Made Up Song', 'Kanye West', null, []), 'unknown');
+  assert.equal(judgeSongCheck('Made Up Song', 'Kanye West', [], null), 'unknown');
+  assert.equal(judgeSongCheck('All the Stars', 'SZA', [], [{ title: 'All The Stars (with SZA)', artist: 'Kendrick Lamar, SZA' }]), 'found');
+});
+
+test('songs no store can find are left out of hands, suggestions and the Wildcard', () => {
+  const sza = getArtistCatalog('sza')!;
+  const unsure = sza.songs.filter((song) => song.unsure).map((song) => song.id);
+  const sure = sza.songs.find((song) => !song.unsure)!.id;
+  const board = withoutMissingSongs(sza, [...unsure, sure]);
+  assert.ok(board.songs.some((song) => song.id === sure), 'a sure song is never hidden');
+  assert.ok(board.hidden && board.hidden.length > 0);
+  const hiddenIds = new Set(board.hidden!.map((index) => sza.songs[index].id));
+  for (const role of ARTIST_ROLES) assert.ok(board.songs.filter((song) => song.roles.includes(role.id)).length >= MIN_SONGS_PER_SLOT);
+  let match = startMatch(board, 'normal', DATE, 'hidden');
+  for (let round = 0; round < ARTIST_ROLES.length && !isDraftDone(match); round += 1) {
+    for (const id of match.hand) assert.ok(!hiddenIds.has(id), 'a hidden song was dealt');
+    for (const song of wildcardSongs(match)) assert.ok(!hiddenIds.has(song.id), 'a hidden song is in the Wildcard list');
+    match = playerPick(match, suggestions(match)[0].song.id);
+  }
+});
+
+test('a challenge link carries the hidden songs, so the friend gets the same board', () => {
+  const sza = getArtistCatalog('sza')!;
+  const unsure = sza.songs.filter((song) => song.unsure).slice(0, 3).map((song) => song.id);
+  const board = withoutMissingSongs(sza, unsure);
+  let match = startMatch(board, 'hard', DATE, 'hidden-link');
+  while (!isDraftDone(match)) match = playerPick(match, suggestions(match)[0].song.id);
+  match = chooseLeadSingle(match, match.player[0].song.id);
+  const result = finishMatch(match)!;
+  const challenge = challengeFromMatch(match, result, 'Ana')!;
+  assert.deepEqual(challenge.hidden, board.hidden);
+  const code = encodeArtistChallenge(challenge);
+  assert.match(code, /\.x[0-9a-z-]+$/);
+  const decoded = decodeArtistChallenge(code, 'Ana');
+  assert.ok(decoded.ok);
+  if (!decoded.ok) return;
+  const resolved = resolveArtistChallenge(decoded.value, ARTIST_CATALOGS);
+  assert.ok(resolved.ok);
+  if (!resolved.ok) return;
+  assert.equal(resolved.value.catalog.songs.length, board.songs.length);
+  assert.ok(resolved.value.replayable);
+  assert.equal(resolved.value.units, Math.round(result.player.units));
+  // A link that hides a sure song is refused.
+  const sureIndex = sza.songs.findIndex((song) => !song.unsure);
+  const forged = decodeArtistChallenge(code.replace(/\.x[0-9a-z-]+$/, `.x${sureIndex.toString(36)}`), 'Ana');
+  assert.ok(forged.ok);
+  if (!forged.ok) return;
+  assert.ok(!resolveArtistChallenge(forged.value, ARTIST_CATALOGS).ok);
 });

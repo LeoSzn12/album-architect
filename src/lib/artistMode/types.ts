@@ -18,6 +18,8 @@ export interface ArtistSong {
   isAlbumOpener: boolean;
   isAlbumCloser: boolean;
   isSingle: boolean;
+  /** Written from memory and not checked yet; hidden in play if no store can find it. */
+  unsure?: boolean;
   features: string[];
 }
 
@@ -27,6 +29,8 @@ export interface ArtistCatalog {
   /** Game number: base first-week units before album quality. */
   demand: number;
   songs: ArtistSong[];
+  /** Positions in the full song list of songs left out because no store could find them. */
+  hidden?: number[];
 }
 
 export interface ArtistPick {

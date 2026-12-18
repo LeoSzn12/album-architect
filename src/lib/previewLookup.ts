@@ -34,7 +34,7 @@ function artistMatches(candidate?: string, target?: string): boolean {
 let jsonpCounter = 0;
 
 /** Loads a JSONP url and resolves with whatever the callback receives, or null after 5 s. */
-function jsonp<T>(buildUrl: (callback: string) => string): Promise<T | null> {
+export function jsonp<T>(buildUrl: (callback: string) => string): Promise<T | null> {
   return new Promise((resolve) => {
     if (typeof document === 'undefined') { resolve(null); return; }
     const name = `__firstWeekJsonp${Date.now()}_${jsonpCounter++}`;

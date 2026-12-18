@@ -38,6 +38,7 @@ import {
   type CpuLevel,
   type PickOptions,
 } from './session.ts';
+import { catalogWithHidden } from './songCheck.ts';
 import type { ArtistCatalog, ArtistPick } from './types.ts';
 
 export const ARTIST_CHALLENGE_VERSION = 1;
@@ -71,6 +72,11 @@ export interface ArtistChallenge {
    * the sender used neither (and in links made before they existed).
    */
   extras?: { reshuffles: number; wildcard: boolean }[];
+  /**
+   * Unsure songs the sender's device couldn't find in any store and left out,
+   * as positions in the artist's full song list, so the friend plays the same board.
+   */
+  hidden?: number[];
 }
 
 export type ArtistChallengeProblem =
@@ -115,6 +121,7 @@ export function isValidWeekKey(value: string): boolean {
 // ── Link format ──
 // c = 1.<artistId>.<weekKey>.<matchSeed>.<level e|n|h>.<lead index 0-6>.<units>.<slug>_<slug>_..._<slug>[.<extras>]
 // extras (only when used) = one code per round joined by "-": reshuffle count, then "w" for the Wildcard. e.g. 0-1-0w-0-0-0-0
+// hidden (only when songs were left out) = "x" then song positions in base 36 joined by "-". e.g. x1k-2b
 // by = sender name (cleaned), kept apart so the main game's name rules apply.
 // Only [a-z0-9-._] go in c, so URLSearchParams leaves it readable.
 
@@ -131,10 +138,20 @@ export function encodeArtistChallenge(challenge: ArtistChallenge): string {
     Math.max(0, Math.round(challenge.claimedUnits)),
     slugs.join('_'),
     ...(hasExtras(challenge.extras) ? [challenge.extras!.map((entry) => `${entry.reshuffles}${entry.wildcard ? 'w' : ''}`).join('-')] : []),
+    ...(challenge.hidden?.length ? [`x${challenge.hidden.map((index) => index.toString(36)).join('-')}`] : []),
   ].join('.');
 }
 
 const hasExtras = (extras: ArtistChallenge['extras']) => Boolean(extras?.some((entry) => entry.reshuffles > 0 || entry.wildcard));
+
+function decodeHidden(value: string | undefined): number[] | null | undefined {
+  if (value === undefined) return undefined;
+  const codes = value.slice(1).split('-');
+  if (codes.length > 40 || codes.some((code) => !/^[0-9a-z]{1,3}$/.test(code))) return null;
+  const indexes = codes.map((code) => parseInt(code, 36));
+  if (new Set(indexes).size !== indexes.length) return null;
+  return indexes;
+}
 
 function decodeExtras(value: string | undefined): ArtistChallenge['extras'] | null | undefined {
   if (value === undefined) return undefined;
@@ -154,10 +171,16 @@ export function decodeArtistChallenge(value: string | null | undefined, by?: str
   const version = parts[0];
   if (!/^\d{1,3}$/.test(version ?? '')) return { ok: false, problem: 'malformed' };
   if (Number(version) > ARTIST_CHALLENGE_VERSION) return { ok: false, problem: 'newer-version' };
-  if (Number(version) !== ARTIST_CHALLENGE_VERSION || (parts.length !== 8 && parts.length !== 9)) return { ok: false, problem: 'malformed' };
-  const [, artistId, weekKey, matchSeed, levelCode, leadIndex, units, slugList, extrasCode] = parts;
-  const extras = decodeExtras(extrasCode);
+  if (Number(version) !== ARTIST_CHALLENGE_VERSION || parts.length < 8 || parts.length > 10) return { ok: false, problem: 'malformed' };
+  const [, artistId, weekKey, matchSeed, levelCode, leadIndex, units, slugList, ...optional] = parts;
+  // Optional parts, in order: extras, then hidden songs (starts with "x").
+  const hiddenCode = optional.at(-1)?.startsWith('x') ? optional.at(-1) : undefined;
+  const extrasParts = hiddenCode === undefined ? optional : optional.slice(0, -1);
+  if (extrasParts.length > 1) return { ok: false, problem: 'malformed' };
+  const extras = decodeExtras(extrasParts[0]);
   if (extras === null) return { ok: false, problem: 'malformed' };
+  const hidden = decodeHidden(hiddenCode);
+  if (hidden === null) return { ok: false, problem: 'malformed' };
   if (!artistId || artistId.length > 40 || !SLUG.test(artistId)) return { ok: false, problem: 'malformed' };
   if (!isValidWeekKey(weekKey)) return { ok: false, problem: 'malformed' };
   if (!SEED.test(matchSeed)) return { ok: false, problem: 'malformed' };
@@ -184,6 +207,7 @@ export function decodeArtistChallenge(value: string | null | undefined, by?: str
       claimedUnits: Number(units),
       ...(from ? { from } : {}),
       ...(hasExtras(extras) ? { extras } : {}),
+      ...(hidden?.length ? { hidden } : {}),
     },
   };
 }
@@ -257,6 +281,7 @@ export function challengeFromMatch(
     claimedUnits: Math.round(result.player.units),
     ...(name ? { from: name } : {}),
     ...(hasExtras(extras) ? { extras } : {}),
+    ...(match.catalog.hidden?.length ? { hidden: [...match.catalog.hidden] } : {}),
   };
 }
 
@@ -285,8 +310,11 @@ function replaysCleanly(catalog: ArtistCatalog, challenge: ArtistChallenge): boo
 }
 
 export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: ArtistCatalog[]): Parsed<ResolvedArtistChallenge> {
-  const catalog = catalogs.find((entry) => entry.id === challenge.artistId);
-  if (!catalog) return { ok: false, problem: 'unknown-artist' };
+  const fullCatalog = catalogs.find((entry) => entry.id === challenge.artistId);
+  if (!fullCatalog) return { ok: false, problem: 'unknown-artist' };
+  // The sender's board: the same unsure songs left out as on their device.
+  const catalog = catalogWithHidden(fullCatalog, challenge.hidden);
+  if (!catalog) return { ok: false, problem: 'malformed' };
   if (new Set(challenge.songIds).size !== challenge.songIds.length) return { ok: false, problem: 'duplicate-song' };
   const songs = challenge.songIds.map((id) => catalog.songs.find((song) => song.id === id));
   if (songs.some((song) => !song)) return { ok: false, problem: 'unknown-song' };
