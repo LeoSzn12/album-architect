@@ -30,9 +30,11 @@ export function recommendForRole(
   budgetLeft: number,
   roundsLeftAfterThis: number,
 ): ArtistRecommendation[] {
-  const cap = maxAffordable(budgetLeft, roundsLeftAfterThis);
+  const cap = maxAffordable(budgetLeft, roundsLeftAfterThis, available);
   const pool = available.filter((song) => songPrice(song) <= cap && song.roles.includes(role));
-  const fallback = available.filter((song) => songPrice(song) <= cap);
+  const cheapest = available.length ? Math.min(...available.map(songPrice)) : 0;
+  // Never leave a round with nothing to suggest: if nothing fits the plan, offer the cheapest songs.
+  const fallback = available.filter((song) => songPrice(song) <= Math.max(cap, cheapest));
   // A deep cut round never suggests a hit, whatever its tags say.
   const fitsRound = (songs: ArtistSong[]) => (role === 'deep' ? songs.filter((song) => song.fame <= 70) : songs);
   const candidates = fitsRound(pool).length >= 3 ? fitsRound(pool) : fitsRound(fallback).length > 0 ? fitsRound(fallback) : fallback;

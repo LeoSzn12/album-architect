@@ -53,7 +53,18 @@ export function roleFit(song: ArtistSong, roleId: ArtistRoleId): number {
   return Math.max(0, Math.min(10, fit));
 }
 
-/** Most money a pick can cost and still leave $1 for every round after it. */
-export function maxAffordable(budgetLeft: number, roundsLeftAfterThis: number): number {
-  return budgetLeft - roundsLeftAfterThis;
+/**
+ * Most money a pick can cost and still leave enough for every round after it.
+ * With the songs still on the board, it plans for the worst case: the other
+ * side takes the cheapest songs first, so you can still fill every slot.
+ * That way nobody ever runs out of songs they can pay for.
+ */
+export function maxAffordable(budgetLeft: number, roundsLeftAfterThis: number, available?: ArtistSong[]): number {
+  if (!available || roundsLeftAfterThis === 0) return budgetLeft - roundsLeftAfterThis;
+  const prices = available.map(songPrice).sort((a, b) => a - b);
+  // Skip this pick and the other side's picks still to come, then price the slots you still need.
+  const skip = roundsLeftAfterThis + 1;
+  let reserve = 0;
+  for (let i = 0; i < roundsLeftAfterThis; i += 1) reserve += prices[skip + i] ?? prices[prices.length - 1] ?? 1;
+  return budgetLeft - Math.max(roundsLeftAfterThis, reserve);
 }
