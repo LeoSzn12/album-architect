@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, Flame, Loader2, Megaphone, Pause, Play, Search, Share2, Shuffle, Smartphone, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { CalendarDays, ChevronLeft, Loader2, Pause, Play, Search, Share2, Shuffle, Smartphone, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ARTIST_CATALOGS, getArtistCatalog } from '@/data/artistCatalogs';
 import { withoutMissingSongs } from '@/lib/artistMode/songCheck';
@@ -97,6 +97,8 @@ import {
 import { countPlay } from '@/lib/playCounter';
 import { siteBaseUrl } from '@/lib/siteUrl';
 import { useDraftStore } from '@/store/useDraftStore';
+import { ROLE_ICON, barWidth, hypeIcon, initialsOf, marketIcon, shortReason } from '@/lib/artistMode/visuals';
+import { useCover } from './useCover';
 import { useSnippet, type SnippetStatus } from './useSnippet';
 
 const LEVELS: { id: CpuLevel; label: string; detail: string }[] = [
@@ -125,13 +127,12 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
-/** How a pick suits its slot, said in words after the pick. The number itself stays hidden. */
+/** How a pick suits its slot, said in a word or two after the pick. The number itself stays hidden. */
 function fitWords(song: ArtistSong, role: ArtistRoleId): { text: string; tone: string } {
   const fit = roleFit(song, role);
-  const name = roleById(role).name;
-  if (fit >= 6.5) return { text: `Great ${name} fit`, tone: 'text-emerald-300' };
-  if (fit >= 4) return { text: `Decent ${name} fit`, tone: 'text-amber-200' };
-  return { text: `A stretch for ${name}`, tone: 'text-rose-300' };
+  if (fit >= 6.5) return { text: '✅ Great fit', tone: 'text-emerald-300' };
+  if (fit >= 4) return { text: '👍 OK fit', tone: 'text-amber-200' };
+  return { text: '⚠️ A stretch', tone: 'text-rose-300' };
 }
 
 function useSound() {
@@ -494,11 +495,8 @@ function Setup({
         <h1 id="artist-title" className="text-3xl font-black leading-tight text-white sm:text-4xl">
           One artist. Seven songs. <span className="text-rose-400">${ARTIST_BUDGET} to spend.</span>
         </h1>
-        <p className="text-[15px] leading-6 text-zinc-300">
-          {party
-            ? "Draft albums from one artist's songs with friends on this phone, passing it after each pick. Big hits cost more, so nobody gets them all."
-            : "Draft an album from one artist's songs against the computer. Big hits cost more, so you can't have them all."}{' '}
-          Whoever sells more in the first week wins.
+        <p className="text-[15px] font-bold leading-6 text-zinc-300">
+          {party ? '📱 Draft with friends on one phone.' : '🤖 Draft against the computer.'} 🏆 Most first-week sales wins.
         </p>
       </header>
 
@@ -606,7 +604,7 @@ function Setup({
               />
             </label>
           ))}
-          <p className="text-xs text-zinc-400">Picks go in snake order: whoever picks last in a round picks first in the next.</p>
+          <p className="text-xs text-zinc-400">🐍 Snake order: last to pick in a round picks first next round.</p>
         </fieldset>
       ) : (
       <fieldset>
@@ -630,20 +628,20 @@ function Setup({
       </fieldset>
       )}
 
-      <ol className="flex flex-col gap-1.5 text-sm text-zinc-400">
-        <li>
-          1. Each round fills one slot, from Intro to Outro.{' '}
-          {party ? 'Players take turns and pass the phone after every pick, so nobody sees your hand.' : 'You and the computer take turns.'}
+      <ul className="grid grid-cols-2 gap-2 text-[13px] font-bold leading-5 text-zinc-200" aria-label="How it works">
+        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+          <span className="text-xl" aria-hidden="true">🎬</span> 7 rounds, Intro to Outro
         </li>
-        <li>2. You&apos;re dealt {HAND_SIZE} songs a round: 3 recommended for the slot and {HAND_SIZE - 3} more. Reshuffle for ${RESHUFFLE_FEE}, or play your once-per-draft Wildcard for ${WILDCARD_FEE} to take any song.</li>
-        <li>3. Every song has a price, from $1 to $5.</li>
-        <li>
-          4.{' '}
-          {party
-            ? 'Each album gets the lead single that sells most for it, then everyone sees their first-week sales side by side.'
-            : 'Pick your lead single, drop the album and see your first-week sales.'}
+        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+          <span className="text-xl" aria-hidden="true">🃏</span> {HAND_SIZE} songs a round
         </li>
-      </ol>
+        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+          <span className="text-xl" aria-hidden="true">💵</span> Hits cost more ($1 to $5)
+        </li>
+        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+          <span className="text-xl" aria-hidden="true">{party ? '🔄' : '⭐'}</span> {party ? 'Pass the phone each pick' : 'Pick a lead single, drop it'}
+        </li>
+      </ul>
 
       <PromoTip />
 
@@ -669,16 +667,13 @@ function ChallengeIntro({ challenge, onStart, onDecline }: { challenge: Resolved
         <h1 id="challenge-title" className="text-3xl font-black leading-tight text-white">
           {challenge.rivalName} sold {units(challenge.units)} with a {challenge.catalog.name} album.
         </h1>
-        <p className="text-[15px] leading-6 text-zinc-300">
-          Same artist, same week, same ${ARTIST_BUDGET}. Their 7 songs are off the board, and you&apos;ll see each one at the turn
-          they took it. Outsell them.
-        </p>
+        <p className="text-[15px] font-bold leading-6 text-zinc-300">🎯 Same artist, same ${ARTIST_BUDGET}. Their 7 songs are off the board. Outsell them.</p>
         {!challenge.claimMatches && (
           <p className="text-xs text-zinc-400">Their album was rescored on this device for this version of the game.</p>
         )}
       </header>
       <p className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
-        <strong>{market.name}.</strong> {market.description}
+        {marketIcon(market.id)} <strong>{market.name}.</strong> {market.description}
       </p>
       <button
         type="button"
@@ -698,7 +693,7 @@ function ChallengeIntro({ challenge, onStart, onDecline }: { challenge: Resolved
   );
 }
 
-function PlayButton({ song, snippet }: { song: ArtistSong; snippet: ReturnType<typeof useSnippet> }) {
+function PlayButton({ song, snippet, small = false }: { song: ArtistSong; snippet: ReturnType<typeof useSnippet>; small?: boolean }) {
   const status: SnippetStatus = snippet.current.id === song.id ? snippet.current.status : 'idle';
   const label =
     status === 'playing' ? `Stop ${song.title}` : status === 'none' ? `No preview for ${song.title}` : `Play a preview of ${song.title}`;
@@ -708,16 +703,16 @@ function PlayButton({ song, snippet }: { song: ArtistSong; snippet: ReturnType<t
       aria-label={label}
       title={status === 'none' ? 'No preview found' : undefined}
       onClick={() => snippet.toggle(song.id, song.title, song.artist)}
-      className={`flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border text-white transition ${
-        status === 'playing' ? 'border-rose-400/60 bg-rose-400/20' : 'border-white/10 bg-white/[0.05] hover:bg-white/10'
-      }`}
+      className={`flex flex-shrink-0 items-center justify-center rounded-full border text-white backdrop-blur transition ${
+        small ? 'h-10 w-10' : 'h-11 w-11'
+      } ${status === 'playing' ? 'border-rose-300 bg-rose-500/80' : small ? 'border-white/20 bg-black/55 hover:bg-black/75' : 'border-white/10 bg-white/[0.05] hover:bg-white/10'}`}
     >
       {status === 'loading' ? (
         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
       ) : status === 'playing' ? (
         <Pause className="h-4 w-4" aria-hidden="true" />
       ) : status === 'none' ? (
-        <VolumeX className="h-4 w-4 text-zinc-500" aria-hidden="true" />
+        <VolumeX className="h-4 w-4 text-zinc-400" aria-hidden="true" />
       ) : (
         <Play className="h-4 w-4" aria-hidden="true" />
       )}
@@ -725,68 +720,89 @@ function PlayButton({ song, snippet }: { song: ArtistSong; snippet: ReturnType<t
   );
 }
 
-function SongRow({
+/** The song's album cover, or the album's letters on a color tile while it loads or if no cover is found. */
+function SongCover({ song, className = '' }: { song: ArtistSong; className?: string }) {
+  const url = useCover(song);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [from, to] = tileColorsFor(song.album);
+  return (
+    <span
+      aria-hidden="true"
+      className={`relative block flex-shrink-0 overflow-hidden ${className}`}
+      style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
+    >
+      <span className="absolute inset-0 flex items-center justify-center text-base font-black text-white/80">{initialsOf(song.album)}</span>
+      {url && failed !== url && (
+        <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} className="absolute inset-0 h-full w-full object-cover" />
+      )}
+    </span>
+  );
+}
+
+/** One song in the hand: tap the card to pick it, tap the round button on the cover to hear it. */
+function SongCard({
   song,
-  label,
+  reason,
   affordable,
   disabled,
   onPick,
   snippet,
-  highlight,
   rides,
   fee = 0,
 }: {
   song: ArtistSong;
-  label?: string;
+  /** Why it's suggested, for the songs recommended for this slot. */
+  reason?: string;
   affordable: boolean;
   disabled: boolean;
   onPick: () => void;
   snippet: ReturnType<typeof useSnippet>;
-  highlight?: boolean;
   rides: boolean;
   /** Added cost of taking it this way (the Wildcard). */
   fee?: number;
 }) {
   const price = songPrice(song);
-  const cost = fee ? `$${price} + $${fee}` : `$${price}`;
+  const ready = affordable && !disabled;
   return (
-    <li
-      className={`flex scroll-mt-40 items-center gap-3 rounded-2xl border px-3 py-2.5 ${
-        highlight ? 'border-rose-400/40 bg-rose-400/[0.07]' : 'border-white/[0.08] bg-white/[0.02]'
-      }`}
-    >
-      <PlayButton song={song} snippet={snippet} />
-      <div className={`min-w-0 flex-1 ${affordable ? '' : 'opacity-50'}`}>
-        {label && <p className="text-[11px] font-bold uppercase tracking-wide text-rose-300">{label}</p>}
-        <p className="line-clamp-2 text-[15px] font-bold leading-5 text-white">{song.title}</p>
-        <p className="truncate text-xs text-zinc-400">
-          {song.album} · {song.year}
-          {song.features.length > 0 ? ` · with ${song.features.join(', ')}` : ''}
-        </p>
-        {(song.isSingle || rides) && (
-          <p className="mt-1 flex flex-wrap gap-1.5">
-            {song.isSingle && <span className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold text-zinc-300">Single</span>}
-            {rides && (
-              <span className="flex items-center gap-1 rounded-full bg-amber-300/10 px-2 py-0.5 text-[10px] font-bold text-amber-200">
-                <Flame className="h-3 w-3" aria-hidden="true" /> Hot this week
-              </span>
-            )}
-          </p>
-        )}
-      </div>
+    <li className="relative scroll-mt-40">
       <button
         type="button"
         disabled={!affordable || disabled}
         onClick={onPick}
         aria-label={
           affordable
-            ? `Pick ${song.title} for $${price + fee}${fee ? `, including the $${fee} Wildcard` : ''}`
+            ? `Pick ${song.title} for $${price + fee}${fee ? `, including the $${fee} Wildcard` : ''}${reason ? `. ${reason}` : ''}`
             : `${song.title} costs $${price}, more than you can spend this round`
         }
-        className="min-h-11 min-w-[5.25rem] flex-shrink-0 rounded-full bg-white px-3 text-sm font-black tabular-nums text-black transition hover:bg-zinc-200 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-500"
+        className={`flex h-full w-full flex-col rounded-2xl border p-1.5 text-left transition ${
+          reason ? 'border-amber-300/60 bg-amber-300/[0.08]' : 'border-white/[0.08] bg-white/[0.03]'
+        } ${ready ? 'hover:border-white/50 active:scale-[0.96]' : ''} ${affordable ? '' : 'opacity-40'} disabled:cursor-not-allowed`}
       >
-        {affordable ? `Pick · ${cost}` : `$${price} · Over`}
+        <span className="relative block">
+          <SongCover song={song} className="aspect-square w-full rounded-xl" />
+          <span
+            className={`absolute bottom-1 right-1 rounded-full px-2 py-0.5 text-sm font-black tabular-nums shadow ${
+              affordable ? 'bg-white text-black' : 'bg-black/70 text-zinc-300'
+            }`}
+          >
+            ${price + fee}
+          </span>
+          {rides && (
+            <span className="absolute bottom-1 left-1 rounded-full bg-black/60 px-1.5 py-0.5 text-xs" title="Hot this week">
+              🔥
+            </span>
+          )}
+        </span>
+        <span className="mt-1.5 line-clamp-2 px-0.5 text-[13px] font-black leading-tight text-white">{song.title}</span>
+        {reason ? (
+          <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-amber-200">{shortReason(reason)}</span>
+        ) : song.isSingle ? (
+          <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-zinc-400">📀 Single</span>
+        ) : null}
       </button>
+      <span className="absolute right-2.5 top-2.5">
+        <PlayButton song={song} snippet={snippet} small />
+      </span>
     </li>
   );
 }
@@ -811,10 +827,20 @@ function albumRows(match: ArtistMatch, party?: PartyMatch): AlbumRow[] {
   ];
 }
 
-/** Seven slots per album: filled, the one up now, and still open. */
+/** Seven slots per album, under one row of slot pictures: filled, the one up now, and still open. */
 function DraftStrip({ rows, round }: { rows: AlbumRow[]; round: number }) {
   return (
     <div className="mt-2 flex flex-col gap-1">
+      <div className="flex items-center gap-2" aria-hidden="true">
+        <span className="w-16 flex-shrink-0" />
+        <div className="grid flex-1 grid-cols-7 gap-1 text-center text-sm leading-none">
+          {ARTIST_ROLES.map((role, index) => (
+            <span key={role.id} className={index === round ? '' : index < round ? 'opacity-60' : 'opacity-30'}>
+              {ROLE_ICON[role.id]}
+            </span>
+          ))}
+        </div>
+      </div>
       {rows.map((row) => (
         <div key={row.label} className="flex items-center gap-2">
           <span className={`w-16 flex-shrink-0 truncate text-[10px] font-bold uppercase tracking-wide ${row.current ? 'text-white' : 'text-zinc-400'}`}>
@@ -910,26 +936,25 @@ function DraftRound({
     match.rivalJustTook.length > 0
       ? `${match.cpu.name} ${match.rivalJustTook.map(rivalMove).join(', then ')}.`
       : '';
+  const handSongs = [...recs.map((rec) => ({ song: rec.song, reason: rec.label })), ...rest.map((song) => ({ song, reason: undefined }))];
 
   return (
-    <section ref={sectionRef} aria-labelledby="round-title" className="flex scroll-mt-2 flex-col gap-4">
+    <section ref={sectionRef} aria-labelledby="round-title" className="flex scroll-mt-2 flex-col gap-3">
       <header className="sticky top-0 z-10 -mx-4 border-b border-white/[0.06] bg-[#08080c]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-xs font-bold text-zinc-400">
               {turnName ? <span className="text-white">{turnName}&apos;s pick · </span> : null}
-              {match.catalog.name} · Round {match.round + 1} of {ARTIST_ROLES.length}
+              {match.catalog.name} · {match.round + 1}/{ARTIST_ROLES.length}
             </p>
-            <h1 id="round-title" className="text-2xl font-black text-white">
+            <h1 id="round-title" className="flex items-center gap-2 text-2xl font-black text-white">
+              <span aria-hidden="true">{ROLE_ICON[role.id]}</span>
               {role.name}
             </h1>
           </div>
           <div className="text-right">
             <p className={`text-2xl font-black tabular-nums ${tight ? 'text-amber-300' : 'text-white'}`}>${money}</p>
-            <p className="text-[11px] text-zinc-400">Max ${cap} this round</p>
-            <p className="flex items-center justify-end gap-1 text-[11px] font-bold text-emerald-300">
-              <Megaphone className="h-3 w-3" aria-hidden="true" /> Unspent = promo
-            </p>
+            <p className="text-[11px] font-bold text-zinc-400">Max ${cap} now</p>
           </div>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
@@ -940,77 +965,76 @@ function DraftRound({
         </div>
         <DraftStrip rows={rows} round={match.round} />
         <p className="mt-2 truncate text-[11px] font-bold text-amber-200">
-          <Flame className="mr-1 inline h-3 w-3" aria-hidden="true" />
+          <span aria-hidden="true">{marketIcon(match.market.id)} </span>
           {match.market.name}
           {toBeat ? <span className="text-rose-300"> · {toBeat.name}: {units(toBeat.units)} to beat</span> : null}
         </p>
       </header>
 
-      {match.round === 0 && (
-        <p className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
-          <strong>{match.market.name}.</strong> {match.market.description} Songs marked hot this week get a lift.
-        </p>
-      )}
       {match.round === 0 && match.reshuffles === 0 && (
-        <p className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3 text-sm leading-6 text-zinc-300">
-          Each round you&apos;re dealt {HAND_SIZE} songs: 3 recommended for the slot and {HAND_SIZE - 3} more. Don&apos;t like them? <strong className="text-white">Reshuffle</strong> for $
-          {RESHUFFLE_FEE}, or once per draft play your <strong className="text-white">Wildcard</strong> for ${WILDCARD_FEE} to take any
-          song left. Both come out of your ${ARTIST_BUDGET}. Whatever you don&apos;t spend at the end goes into promo and adds first-week
-          sales.
-        </p>
+        <ul className="grid grid-cols-2 gap-1.5 text-xs font-bold text-zinc-200" aria-label="How to play">
+          <li className="col-span-2 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-amber-100">
+            {marketIcon(match.market.id)} {match.market.description} 🔥 songs get a lift.
+          </li>
+          <li className="rounded-xl bg-white/[0.04] px-3 py-2">👆 Tap a song to pick it</li>
+          <li className="rounded-xl bg-white/[0.04] px-3 py-2">▶️ Tap play to hear it</li>
+          <li className="rounded-xl bg-white/[0.04] px-3 py-2">🟨 Gold = suggested</li>
+          <li className="rounded-xl bg-white/[0.04] px-3 py-2">📣 Leftover $ = promo</li>
+        </ul>
       )}
 
-      <div aria-live="polite" className="flex flex-col gap-2">
+      <div aria-live="polite" className="flex flex-col gap-1.5">
         {lastPick && fit && (
-          <p key={`mine-${lastPick.song.id}`} className="animate-fade-in rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-zinc-200">
-            You took <strong className="text-white">{lastPick.song.title}</strong>
-            {lastPick.wildcard ? ' with your Wildcard' : ''}. <span className={`font-bold ${fit.tone}`}>{fit.text}.</span>
+          <p key={`mine-${lastPick.song.id}`} className="flex animate-fade-in items-center gap-2 rounded-xl bg-white/[0.04] px-2 py-1.5 text-sm text-zinc-200">
+            <SongCover song={lastPick.song} className="h-8 w-8 rounded-md" />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="sr-only">You took </span>
+              <strong className="text-white">{lastPick.song.title}</strong>
+              {lastPick.wildcard ? ' ✨' : ''}
+            </span>
+            <span className={`flex-shrink-0 font-bold ${fit.tone}`}>{fit.text}</span>
           </p>
         )}
         {busy && tookLine ? (
-          <p className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-4 py-3 text-sm text-zinc-400">
+          <p className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-sm text-zinc-400">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {match.cpu.name} is picking…
           </p>
         ) : (
           tookLine && (
-            <p key={tookLine} className="animate-fade-in rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-zinc-300">
-              {tookLine}
-            </p>
+            <div key={tookLine} className="flex animate-fade-in items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-2 py-1.5 text-sm text-zinc-300">
+              <span className="sr-only">{tookLine}</span>
+              <span aria-hidden="true" className="flex-shrink-0 pl-1">🤖</span>
+              <ul aria-hidden="true" className="flex min-w-0 flex-1 flex-col gap-1">
+                {match.rivalJustTook.map((taken) => (
+                  <li key={taken.song.id} className="flex min-w-0 items-center gap-2">
+                    <SongCover song={taken.song} className="h-7 w-7 rounded-md" />
+                    <span className="min-w-0 flex-1 truncate text-zinc-200">
+                      {taken.reshuffles ? '🔀 ' : ''}
+                      {taken.wildcard ? '✨ ' : ''}
+                      {taken.song.title}
+                    </span>
+                    <span className="flex-shrink-0 text-xs font-bold text-zinc-400">
+                      {ROLE_ICON[taken.role]} ${songPrice(taken.song)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )
         )}
       </div>
 
       <div>
-        <h2 className="mb-2 text-sm font-bold text-zinc-300">
-          Your hand · {HAND_SIZE} songs{match.reshuffles > 0 ? ` · reshuffled ${match.reshuffles === 1 ? 'once' : `${match.reshuffles} times`}` : ''}
+        <h2 className="sr-only">
+          Your hand: {HAND_SIZE} songs, {recs.length} suggested for this slot
+          {match.reshuffles > 0 ? `, reshuffled ${match.reshuffles === 1 ? 'once' : `${match.reshuffles} times`}` : ''}
         </h2>
-        <div key={match.hand.join(',')} className="flex animate-fade-in flex-col gap-2">
-          {recs.length > 0 && <h3 className="text-xs font-bold uppercase tracking-wide text-amber-200">Recommended for this slot</h3>}
-          <ul className="flex flex-col gap-2">
-          {recs.map((rec) => (
-            <SongRow
-              key={rec.song.id}
-              song={rec.song}
-              label={rec.label}
-              affordable={canAfford(match, rec.song)}
-              disabled={busy}
-              onPick={() => pick(rec.song)}
-              snippet={snippet}
-              rides={ridesMarket(match.market, match.catalog, rec.song)}
-              highlight
-            />
-          ))}
-          </ul>
-          {rest.length > 0 && (
-            <h3 className="mt-2 text-xs font-bold uppercase tracking-wide text-zinc-400">
-              {rest.length} more in your hand
-            </h3>
-          )}
-          <ul className="flex flex-col gap-2">
-          {rest.map((song) => (
-            <SongRow
+        <ul key={match.hand.join(',')} className="grid animate-fade-in grid-cols-3 gap-2 sm:grid-cols-4">
+          {handSongs.map(({ song, reason }) => (
+            <SongCard
               key={song.id}
               song={song}
+              reason={reason}
               affordable={canAfford(match, song)}
               disabled={busy}
               onPick={() => pick(song)}
@@ -1018,8 +1042,7 @@ function DraftRound({
               rides={ridesMarket(match.market, match.catalog, song)}
             />
           ))}
-          </ul>
-        </div>
+        </ul>
       </div>
 
       <div className="grid grid-cols-2 gap-2">
@@ -1031,9 +1054,9 @@ function DraftRound({
           className="flex min-h-12 flex-col items-center justify-center rounded-2xl border border-white/15 px-3 py-2 text-sm font-black text-white transition hover:border-white/40 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <span className="flex items-center gap-1.5">
-            <Shuffle className="h-4 w-4" aria-hidden="true" /> Reshuffle · ${RESHUFFLE_FEE}
+            <Shuffle className="h-4 w-4" aria-hidden="true" /> New hand · ${RESHUFFLE_FEE}
           </span>
-          <span className="text-[11px] font-bold text-zinc-400">{reshuffleOpen ? `${HAND_SIZE} new songs` : 'Not enough money'}</span>
+          <span className="text-[11px] font-bold text-zinc-400">{reshuffleOpen ? `${HAND_SIZE} new songs` : 'Not enough $'}</span>
         </button>
         <button
           type="button"
@@ -1054,18 +1077,15 @@ function DraftRound({
           <span className="flex items-center gap-1.5">
             <Sparkles className="h-4 w-4" aria-hidden="true" /> Wildcard · ${WILDCARD_FEE}
           </span>
-          <span className="text-[11px] font-bold text-zinc-400">{wildcardGone ? 'Used' : wildcardOpen ? 'Any song · once' : 'Not enough money'}</span>
+          <span className="text-[11px] font-bold text-zinc-400">{wildcardGone ? 'Used' : wildcardOpen ? 'Any song · once' : 'Not enough $'}</span>
         </button>
       </div>
 
       {wildOpen && wildcardOpen && (
         <div className="animate-fade-in rounded-2xl border border-amber-300/30 bg-amber-300/[0.04] p-3">
           <label htmlFor="wildcard-search" className="text-sm font-bold text-amber-100">
-            Wildcard: pick any {match.catalog.name} song still on the board
+            ✨ Any {match.catalog.name} song left · ${WILDCARD_FEE} + its price · once
           </label>
-          <p className="mt-0.5 text-xs text-zinc-400">
-            Costs ${WILDCARD_FEE} on top of the song. Once per draft. Songs you can&apos;t afford with the fee aren&apos;t listed.
-          </p>
           <div className="relative mt-2">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" aria-hidden="true" />
             <input
@@ -1081,9 +1101,9 @@ function DraftRound({
           {wildMatches.length === 0 ? (
             <p className="mt-3 text-sm text-zinc-400">{query ? 'No song left matches that.' : 'No songs left you can afford with the Wildcard.'}</p>
           ) : (
-            <ul className="mt-3 flex flex-col gap-2">
+            <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
               {wildMatches.map((song) => (
-                <SongRow
+                <SongCard
                   key={song.id}
                   song={song}
                   affordable
@@ -1119,7 +1139,7 @@ function AlbumSoFar({ rows }: { rows: AlbumRow[] }) {
       <table className={`mt-2 w-full table-fixed ${many ? 'text-xs' : 'text-sm'}`}>
         <thead>
           <tr className="text-left text-[11px] uppercase tracking-wide text-zinc-400">
-            <th className={`${many ? 'w-16' : 'w-24'} pb-1 font-bold`}>Slot</th>
+            <th className={`${many ? 'w-8' : 'w-28'} pb-1 font-bold`}>Slot</th>
             {rows.map((row) => (
               <th key={row.label} className="truncate pb-1 pr-2 font-bold">
                 {row.label}
@@ -1130,7 +1150,10 @@ function AlbumSoFar({ rows }: { rows: AlbumRow[] }) {
         <tbody>
           {ARTIST_ROLES.map((role) => (
             <tr key={role.id} className="align-top">
-              <td className="truncate py-0.5 pr-1 text-zinc-400">{role.name}</td>
+              <td className="truncate py-0.5 pr-1 text-zinc-400">
+                <span aria-hidden="true">{ROLE_ICON[role.id]} </span>
+                <span className={many ? 'sr-only' : ''}>{role.name}</span>
+              </td>
               {rows.map((row) => {
                 const pick = row.picks.find((entry) => entry.role === role.id);
                 return (
@@ -1167,15 +1190,13 @@ function LeadSinglePick({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <section aria-labelledby="lead-title" className="flex flex-col gap-4">
+    <section aria-labelledby="lead-title" className="flex flex-col gap-3">
       <header>
         <h1 id="lead-title" className="text-2xl font-black text-white">
-          Pick your lead single
+          ⭐ Pick your lead single
         </h1>
-        <p className="mt-1 text-sm leading-6 text-zinc-400">
-          A lead single sells most when people already know it and it has energy. It counts fully only if you drafted it for the
-          Lead single slot. Anywhere else, a hit helps less and a miss hurts more.
-          {left > 0 ? ` Your $${left} left over goes into promotion.` : ''}
+        <p className="mt-1 text-sm font-bold text-zinc-400">
+          Best bet: a known hit you drafted as {ROLE_ICON.lead} Lead single.{left > 0 ? ` 📣 $${left} left goes to promo.` : ''}
         </p>
       </header>
       <fieldset>
@@ -1184,10 +1205,9 @@ function LeadSinglePick({
           {match.player.map((pick) => {
             const checked = match.leadSingleId === pick.song.id;
             return (
-              <li key={pick.song.id} className="flex items-center gap-3">
-                <PlayButton song={pick.song} snippet={snippet} />
+              <li key={pick.song.id} className="flex items-center gap-2">
                 <label
-                  className={`flex min-h-14 flex-1 cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2 ${
+                  className={`flex min-h-16 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 ${
                     checked ? 'border-rose-400/70 bg-rose-400/10' : 'border-white/[0.08] bg-white/[0.02]'
                   }`}
                 >
@@ -1196,16 +1216,27 @@ function LeadSinglePick({
                     name="lead-single"
                     checked={checked}
                     onChange={() => setMatch(chooseLeadSingle(match, pick.song.id))}
-                    className="h-4 w-4 accent-rose-400"
+                    aria-label={`${pick.song.title}, drafted as ${roleById(pick.role).name}${pick.song.isSingle ? ', was a single' : ''}`}
+                    className="sr-only"
                   />
-                  <span className="min-w-0">
+                  <SongCover song={pick.song} className="h-12 w-12 rounded-lg" />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-bold text-white">{pick.song.title}</span>
-                    <span className="block text-xs text-zinc-400">
-                      Drafted as {roleById(pick.role).name}
-                      {pick.song.isSingle ? ' · Was a single' : ''}
+                    <span className="block text-xs font-bold text-zinc-400">
+                      {ROLE_ICON[pick.role]} {roleById(pick.role).name}
+                      {pick.song.isSingle ? ' · 📀 Single' : ''}
                     </span>
                   </span>
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full border-2 text-xs ${
+                      checked ? 'border-rose-400 bg-rose-400 text-black' : 'border-white/25'
+                    }`}
+                  >
+                    {checked ? '⭐' : ''}
+                  </span>
                 </label>
+                <PlayButton song={pick.song} snippet={snippet} />
               </li>
             );
           })}
@@ -1229,9 +1260,22 @@ function Receipt({ title, picks, total, reasons }: { title: string; picks: Artis
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-bold text-zinc-300">{title}</h2>
+        <h3 className="text-sm font-bold text-zinc-300">{title}</h3>
         <p className="text-lg font-black tabular-nums text-white">{units(total)}</p>
       </div>
+      <ol className="mt-2 grid grid-cols-7 gap-1" aria-label="Tracklist">
+        {picks.map((pick) => (
+          <li key={pick.song.id} className="flex flex-col items-center gap-0.5" title={`${roleById(pick.role).name}: ${pick.song.title}`}>
+            <SongCover song={pick.song} className="aspect-square w-full rounded-md" />
+            <span className="text-xs leading-none" aria-hidden="true">
+              {ROLE_ICON[pick.role]}
+            </span>
+            <span className="sr-only">
+              {roleById(pick.role).name}: {pick.song.title}
+            </span>
+          </li>
+        ))}
+      </ol>
       <ul className="mt-2 flex flex-col gap-1 text-[13px]">
         {reasons.map((reason) => (
           <li key={reason.label} className="flex justify-between gap-3">
@@ -1243,17 +1287,44 @@ function Receipt({ title, picks, total, reasons }: { title: string; picks: Artis
           </li>
         ))}
       </ul>
-      <details className="mt-2">
-        <summary className="cursor-pointer text-xs font-bold text-zinc-400">Tracklist</summary>
-        <ol className="mt-1 flex flex-col gap-0.5 text-xs text-zinc-400">
-          {picks.map((pick) => (
-            <li key={pick.song.id}>
-              {roleById(pick.role).name}: <span className="text-zinc-200">{pick.song.title}</span>
-            </li>
-          ))}
-        </ol>
-      </details>
     </div>
+  );
+}
+
+/** Your album as seven covers, each with its slot picture; the lead single gets a star. */
+function AlbumCovers({ picks, leadSingleId }: { picks: ArtistPick[]; leadSingleId: string | null }) {
+  return (
+    <ol className="grid grid-cols-7 gap-1.5" aria-label="Your tracklist">
+      {picks.map((pick) => (
+        <li key={pick.song.id} className="flex flex-col items-center gap-1">
+          <span className="relative block w-full">
+            <SongCover song={pick.song} className={`aspect-square w-full rounded-lg ${pick.song.id === leadSingleId ? 'ring-2 ring-amber-300' : ''}`} />
+            {pick.song.id === leadSingleId && (
+              <span className="absolute -right-1 -top-1 text-xs" aria-hidden="true">
+                ⭐
+              </span>
+            )}
+          </span>
+          <span className="text-sm leading-none" aria-hidden="true">
+            {ROLE_ICON[pick.role]}
+          </span>
+          <span className="sr-only">
+            {roleById(pick.role).name}: {pick.song.title}
+            {pick.song.id === leadSingleId ? ' (lead single)' : ''}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Each album's covers and sales receipt, folded away so the results screen stays short. */
+function Receipts({ children }: { children: ReactNode }) {
+  return (
+    <details className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
+      <summary className="cursor-pointer text-sm font-bold text-zinc-300">🧾 Tracklists and how each album added up</summary>
+      <div className="mt-3 flex flex-col gap-2">{children}</div>
+    </details>
   );
 }
 
@@ -1400,21 +1471,23 @@ function Results({
         <p className="text-2xl" aria-label="How each song suited its slot">
           {artistSquares(match.player)}
         </p>
-        <p className="text-xs text-zinc-400">
-          Album score {result.player.grade.toFixed(1)} vs {result.rival.grade.toFixed(1)} · {match.market.name}
+        <p className="text-xs font-bold text-zinc-400">
+          ⭐ Album score {result.player.grade.toFixed(1)} vs {result.rival.grade.toFixed(1)}
         </p>
         {daily && (
           <p className="text-xs font-bold text-rose-200">
-            Your best today: {units(Math.max(daily.best, result.player.units))}
-            {daily.streak > 1 ? ` · ${daily.streak}-day streak` : ''} · Share it so friends can try to beat it
+            🏅 Best today: {units(Math.max(daily.best, result.player.units))}
+            {daily.streak > 1 ? ` · 🔥 ${daily.streak}-day streak` : ''}
           </p>
         )}
       </header>
 
+      <AlbumCovers picks={match.player} leadSingleId={match.leadSingleId} />
+
       <ScoreBreakdown
         columns={[
-          { name: 'You', parts: result.player.parts, total: result.player.units },
-          { name: rivalName, parts: result.rival.parts, total: result.rival.units },
+          { name: 'You', tone: 'bg-rose-400', parts: result.player.parts, total: result.player.units },
+          { name: rivalName, tone: 'bg-zinc-400', parts: result.rival.parts, total: result.rival.units },
         ]}
       />
 
@@ -1460,8 +1533,10 @@ function Results({
         {challenge ? 'Play the computer' : 'Change artist or level'}
       </button>
 
-      <Receipt title="Your album" picks={match.player} total={result.player.units} reasons={result.player.reasons} />
-      <Receipt title={`${rivalName}'s album`} picks={match.rival} total={result.rival.units} reasons={result.rival.reasons} />
+      <Receipts>
+        <Receipt title="Your album" picks={match.player} total={result.player.units} reasons={result.player.reasons} />
+        <Receipt title={`${rivalName}'s album`} picks={match.rival} total={result.rival.units} reasons={result.rival.reasons} />
+      </Receipts>
     </section>
   );
 }
@@ -1469,27 +1544,27 @@ function Results({
 /** Before the draft: unspent money is not wasted. */
 function PromoTip() {
   return (
-    <p className="flex gap-2 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] px-4 py-3 text-sm leading-6 text-emerald-100">
-      <Megaphone className="mt-1 h-4 w-4 flex-shrink-0" aria-hidden="true" />
+    <p className="flex items-center gap-2 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.06] px-3 py-2.5 text-[13px] font-bold text-emerald-100">
+      <span className="text-xl" aria-hidden="true">📣</span>
       <span>
-        <strong>Money you don&apos;t spend isn&apos;t wasted.</strong> It goes into promo and adds first-week sales: about{' '}
-        {units(PROMO_UNITS_PER_DOLLAR)} per dollar for the first ${PROMO_FULL_DOLLARS}, half that after. So a cheap song that fits can
-        beat a pricey hit.
+        Money you don&apos;t spend becomes promo: about +{units(PROMO_UNITS_PER_DOLLAR)} sales per $1 (first ${PROMO_FULL_DOLLARS}).
       </span>
     </p>
   );
 }
 
-const BREAKDOWN_ROWS: { key: keyof ArtistScoreParts | 'hype'; label: string; why: string }[] = [
-  { key: 'songs', label: 'Hit songs', why: 'hit songs' },
-  { key: 'fit', label: 'Slot fit', why: 'slot fit' },
-  { key: 'promo', label: 'Promo', why: 'promo' },
-  { key: 'rest', label: 'Fans, market, luck', why: 'fans, the market and luck' },
-  { key: 'hype', label: 'Hype card', why: 'the hype card' },
+const BREAKDOWN_ROWS: { key: keyof ArtistScoreParts | 'hype'; label: string; icon: string; why: string }[] = [
+  { key: 'songs', label: 'Hit songs', icon: '🎤', why: 'hit songs' },
+  { key: 'fit', label: 'Slot fit', icon: '🧩', why: 'slot fit' },
+  { key: 'promo', label: 'Promo', icon: '📣', why: 'promo' },
+  { key: 'rest', label: 'Fans & luck', icon: '🎲', why: 'fans, the market and luck' },
+  { key: 'hype', label: 'Hype card', icon: '🃏', why: 'the hype card' },
 ];
 
 interface BreakdownColumn {
   name: string;
+  /** Bar color, the same as this album's bar in the race above. */
+  tone: string;
   parts: ArtistScoreParts;
   /** Units from a hype card, if this game had them. */
   hype?: number;
@@ -1525,55 +1600,62 @@ function breakdownWhy(columns: BreakdownColumn[]): string | null {
   return `${owner} biggest edge over ${other} was ${best.why} (+${shortUnits(gap)} on that row).`;
 }
 
-/** Where each album's sales came from, side by side. */
+/** Where each album's sales came from, as bars side by side. */
 function ScoreBreakdown({ columns }: { columns: BreakdownColumn[] }) {
   const sorted = [...columns].sort((a, b) => b.total - a.total);
   const rows = BREAKDOWN_ROWS.filter((row) => row.key !== 'hype' || sorted.some((column) => column.hype !== undefined));
   const why = breakdownWhy(sorted);
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
-      <h2 className="text-sm font-bold text-zinc-300">Score breakdown</h2>
+      <h2 className="text-sm font-bold text-zinc-300">Where the sales came from</h2>
       {why && <p className="mt-1 text-sm font-bold text-white">{why}</p>}
-      <table className={`mt-2 w-full table-fixed tabular-nums ${sorted.length > 2 ? 'text-xs' : 'text-sm'}`}>
-        <thead>
-          <tr className="text-left text-[11px] uppercase tracking-wide text-zinc-400">
-            <th className="w-[38%] pb-1 font-bold">From</th>
-            {sorted.map((column) => (
-              <th key={column.name} className="truncate pb-1 pr-1 text-right font-bold">
-                {column.name}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const values = sorted.map((column) => partValue(column, row.key));
-            const top = Math.max(...values);
-            return (
-              <tr key={row.key}>
-                <td className="truncate py-0.5 pr-1 text-zinc-400">{row.label}</td>
-                {values.map((value, index) => (
-                  <td
-                    key={sorted[index].name}
-                    className={`py-0.5 pr-1 text-right ${value === top && values.some((other) => other !== top) ? 'font-bold text-white' : value < 0 ? 'text-rose-300' : 'text-zinc-300'}`}
-                  >
-                    {value > 0 && row.key === 'hype' ? '+' : ''}
-                    {shortUnits(value)}
-                  </td>
+      <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold text-zinc-400" aria-hidden="true">
+        {sorted.map((column) => (
+          <span key={column.name} className="flex items-center gap-1">
+            <span className={`h-2 w-2 rounded-full ${column.tone}`} />
+            {column.name}
+          </span>
+        ))}
+      </p>
+      <ul className="mt-2 flex flex-col gap-2 text-xs tabular-nums">
+        {rows.map((row) => {
+          const values = sorted.map((column) => partValue(column, row.key));
+          return (
+            <li key={row.key} className="grid grid-cols-[34%_1fr] items-start gap-2">
+              <span className="font-bold text-zinc-300">
+                <span aria-hidden="true">{row.icon} </span>
+                {row.label}
+              </span>
+              <span className="flex flex-col gap-0.5">
+                {values.map((value, at) => (
+                  <span key={sorted[at].name} className="flex items-center gap-1.5">
+                    <span className="sr-only">{sorted[at].name}: </span>
+                    <span aria-hidden="true" className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/[0.06]">
+                      <span className={`block h-full rounded-full ${sorted[at].tone}`} style={{ width: `${barWidth(value, values)}%` }} />
+                    </span>
+                    <span className={`w-11 flex-shrink-0 text-right ${value < 0 ? 'text-rose-300' : 'text-zinc-300'}`}>
+                      {value > 0 && row.key === 'hype' ? '+' : ''}
+                      {shortUnits(value)}
+                    </span>
+                  </span>
                 ))}
-              </tr>
-            );
-          })}
-          <tr className="border-t border-white/10">
-            <td className="pt-1 font-bold text-zinc-300">Total</td>
+              </span>
+            </li>
+          );
+        })}
+        <li className="grid grid-cols-[34%_1fr] items-center gap-2 border-t border-white/10 pt-1.5">
+          <span className="font-bold text-zinc-300">Total</span>
+          <span className="flex flex-wrap justify-end gap-x-3 font-black text-white">
             {sorted.map((column) => (
-              <td key={column.name} className="pt-1 pr-1 text-right font-black text-white">
+              <span key={column.name} className="flex items-center gap-1">
+                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${column.tone}`} />
+                <span className="sr-only">{column.name}: </span>
                 {shortUnits(column.total)}
-              </td>
+              </span>
             ))}
-          </tr>
-        </tbody>
-      </table>
+          </span>
+        </li>
+      </ul>
     </div>
   );
 }
@@ -1593,22 +1675,31 @@ function HandOff({ party, onReady }: { party: PartyMatch; onReady: () => void })
           <Smartphone className="h-8 w-8" aria-hidden="true" />
         </span>
         <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-          {party.catalog.name} · Round {party.round + 1} of {ARTIST_ROLES.length} · {role.name}
+          {party.catalog.name} · {party.round + 1}/{ARTIST_ROLES.length} · {ROLE_ICON[role.id]} {role.name}
         </p>
         <h1 id="handoff-title" className="text-3xl font-black leading-tight text-white">
           {first ? `${name} picks first` : `Pass the phone to ${name}`}
         </h1>
-        <p className="text-sm text-zinc-400">
-          Everyone else, look away. {name} has ${money} left, and whatever&apos;s unspent at the end goes into promo.
-        </p>
+        <p className="text-sm font-bold text-zinc-400">🙈 Everyone else, look away · 💵 ${money} left</p>
       </div>
       {moves.length > 0 && (
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
           <h2 className="text-sm font-bold text-zinc-300">{party.players[seat]?.picks.length ? `Since ${name}'s last pick` : 'Picked so far'}</h2>
-          <ul className="mt-1 flex flex-col gap-1 text-sm text-zinc-300">
+          <ul className="mt-2 flex flex-col gap-1.5 text-sm text-zinc-300">
             {moves.map((move, index) => (
-              <li key={`${move.pick.song.id}-${index}`}>
-                <span className="font-bold text-white">{party.players[move.player]?.name}</span> {rivalMove(move.pick)}
+              <li key={`${move.pick.song.id}-${index}`} className="flex min-w-0 items-center gap-2">
+                <span className={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${SEAT_TONES[move.player]}`} aria-hidden="true" />
+                <SongCover song={move.pick.song} className="h-8 w-8 rounded-md" />
+                <span className="sr-only">
+                  {party.players[move.player]?.name} {rivalMove(move.pick)}
+                </span>
+                <span aria-hidden="true" className="min-w-0 flex-1 truncate">
+                  <span className="font-bold text-white">{party.players[move.player]?.name}</span> · {move.pick.wildcard ? '✨ ' : ''}
+                  {move.pick.song.title}
+                </span>
+                <span aria-hidden="true" className="flex-shrink-0 text-xs font-bold text-zinc-400">
+                  {ROLE_ICON[move.pick.role]} ${songPrice(move.pick.song)}
+                </span>
               </li>
             ))}
           </ul>
@@ -1648,10 +1739,7 @@ function PartyDrop({ party, soundOn, onDrop }: { party: PartyMatch; soundOn: boo
         <h1 id="drop-title" className="text-2xl font-black text-white">
           All {party.players.length} albums are drafted
         </h1>
-        <p className="mt-1 text-sm leading-6 text-zinc-400">
-          Put the phone where everyone can see it. Before release week, each player flips a hype card. It can help or hurt, but only a
-          little, so the better album still usually wins. Each album&apos;s lead single is the song that sells most for it.
-        </p>
+        <p className="mt-1 text-sm font-bold text-zinc-400">📱 Phone in the middle. 🃏 Everyone flips a hype card: a small boost or hit.</p>
       </header>
       <ul className="flex flex-col gap-2" aria-live="polite">
         {party.players.map((player, index) => {
@@ -1665,14 +1753,20 @@ function PartyDrop({ party, soundOn, onDrop }: { party: PartyMatch; soundOn: boo
                     card.share > 0 ? 'border-emerald-300/40 bg-emerald-300/[0.06]' : card.share < 0 ? 'border-rose-400/40 bg-rose-400/[0.06]' : 'border-white/15 bg-white/[0.03]'
                   }`}
                 >
-                  <p className="flex items-baseline justify-between gap-3">
-                    <span className="text-sm font-bold text-zinc-300">{player.name}</span>
-                    <span className={`text-lg font-black ${card.share > 0 ? 'text-emerald-300' : card.share < 0 ? 'text-rose-300' : 'text-zinc-300'}`}>
+                  <p className="flex items-center gap-3">
+                    <span className="text-3xl" aria-hidden="true">
+                      {hypeIcon(card.id)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-xs font-bold text-zinc-400">{player.name}</span>
+                      <span className="block truncate text-[15px] font-black text-white" title={card.text}>
+                        {card.name}
+                      </span>
+                    </span>
+                    <span className={`text-xl font-black ${card.share > 0 ? 'text-emerald-300' : card.share < 0 ? 'text-rose-300' : 'text-zinc-300'}`}>
                       {hypeShareText(card)}
                     </span>
                   </p>
-                  <p className="text-[15px] font-black text-white">{card.name}</p>
-                  <p className="text-xs text-zinc-400">{card.text}</p>
                 </div>
               ) : (
                 <button
@@ -1683,7 +1777,7 @@ function PartyDrop({ party, soundOn, onDrop }: { party: PartyMatch; soundOn: boo
                   <span className={`h-3 w-3 flex-shrink-0 rounded-full ${SEAT_TONES[index]}`} aria-hidden="true" />
                   <span className="flex-1 text-[15px] font-black text-white">{player.name}</span>
                   <span className="flex items-center gap-1 text-sm font-bold text-amber-200">
-                    <Sparkles className="h-4 w-4" aria-hidden="true" /> Flip hype card
+                    <span aria-hidden="true">🃏</span> Flip
                   </span>
                 </button>
               )}
@@ -1763,8 +1857,8 @@ function PartyResults({
                 <div className={`h-full rounded-full ${SEAT_TONES[entry.player]}`} style={{ width: `${(value / top) * 100}%` }} />
               </div>
               <p className="truncate text-[11px] text-zinc-400">
-                {entry.hype.name} {hypeShareText(entry.hype)}
-                {lead ? ` · Lead single: ${lead.song.title}` : ''}
+                {hypeIcon(entry.hype.id)} {entry.hype.name} {hypeShareText(entry.hype)}
+                {lead ? ` · ⭐ ${lead.song.title}` : ''}
               </p>
             </div>
           );
@@ -1785,6 +1879,7 @@ function PartyResults({
       <ScoreBreakdown
         columns={standings.map((entry) => ({
           name: entry.name,
+          tone: SEAT_TONES[entry.player],
           parts: entry.result.parts,
           hype: entry.result.units - entry.beforeHype,
           total: entry.result.units,
@@ -1806,15 +1901,17 @@ function PartyResults({
         Change artist or players
       </button>
 
-      {standings.map((entry) => (
-        <Receipt
-          key={entry.player}
-          title={`${entry.name}'s album`}
-          picks={party.players[entry.player]?.picks ?? []}
-          total={entry.result.units}
-          reasons={entry.result.reasons}
-        />
-      ))}
+      <Receipts>
+        {standings.map((entry) => (
+          <Receipt
+            key={entry.player}
+            title={`${entry.name}'s album`}
+            picks={party.players[entry.player]?.picks ?? []}
+            total={entry.result.units}
+            reasons={entry.result.reasons}
+          />
+        ))}
+      </Receipts>
     </section>
   );
 }
