@@ -27,7 +27,9 @@ import {
   artistSquares,
   formatArtistShareText,
   renderArtistShareImage,
+  saveArtistImage,
   shareArtistResult,
+  shareVerdict,
   tileColorsFor,
 } from '@/lib/artistMode/artistShare';
 import {
@@ -1412,6 +1414,8 @@ function Results({
     }),
     [match, result, rivalName, challenge, name, link, daily],
   );
+  const verdict = useMemo(() => shareVerdict(shareInput), [shareInput]);
+  const [saveState, setSaveState] = useState<'idle' | 'saved' | 'failed'>('idle');
 
   // A short wait so typing a name doesn't redraw the image on every key.
   useEffect(() => {
@@ -1428,6 +1432,12 @@ function Results({
       clearTimeout(wait);
     };
   }, [shareInput]);
+
+  const saveImage = async () => {
+    if (!image) return;
+    const outcome = await saveArtistImage(image, artistShareFileName(match.catalog.name));
+    setSaveState(outcome === 'saved' ? 'saved' : outcome === 'failed' ? 'failed' : 'idle');
+  };
 
   const share = async () => {
     const outcome = await shareArtistResult(formatArtistShareText(shareInput), image, artistShareFileName(match.catalog.name));
@@ -1484,7 +1494,38 @@ function Results({
         )}
       </header>
 
-      <AlbumCovers picks={match.player} leadSingleId={match.leadSingleId} />
+      <div
+        className={`flex flex-col items-center gap-2 rounded-3xl border border-amber-300/30 bg-gradient-to-b from-amber-300/[0.12] to-rose-500/[0.06] p-4 text-center transition-opacity duration-300 ${
+          landed ? 'opacity-100' : 'opacity-0'
+        }`}
+        aria-label={`Verdict: ${verdict.caption}. ${verdict.roast}`}
+      >
+        <p className="text-5xl leading-none" aria-hidden="true">
+          {verdict.emoji}
+        </p>
+        <p className="text-3xl font-black uppercase leading-tight tracking-tight text-white" aria-hidden="true">
+          {verdict.caption}
+        </p>
+        <p className="text-sm font-bold text-amber-200" aria-hidden="true">
+          {verdict.roast}
+        </p>
+        <div className="mt-1 w-full">
+          <AlbumCovers picks={match.player} leadSingleId={match.leadSingleId} />
+        </div>
+        <button
+          type="button"
+          onClick={saveImage}
+          disabled={!image}
+          className="mt-1 flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition hover:bg-zinc-200 active:scale-95 disabled:bg-white/20 disabled:text-zinc-400"
+        >
+          <span aria-hidden="true">📸</span> {saveState === 'saved' ? 'Saved' : 'Save image'}
+        </button>
+        {saveState === 'failed' && (
+          <p role="status" className="text-xs text-zinc-400">
+            Couldn&apos;t save here. Try Challenge a friend instead.
+          </p>
+        )}
+      </div>
 
       <ScoreBreakdown
         columns={[
