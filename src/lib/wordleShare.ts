@@ -80,7 +80,7 @@ export function buildWordleShareData(
     streakDays,
     slotsBreakdown,
     challengeCode: draftSeed,
-    shareUrl: siteBaseUrl() || 'https://leoszn12.github.io/album-architect',
+    shareUrl: siteBaseUrl() || 'https://firstweek.ankitpatel.si',
   };
 }
 

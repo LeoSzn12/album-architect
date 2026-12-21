@@ -1,7 +1,9 @@
 name: Publish First Week on GitHub Pages
 
 # Free web link with no secrets: builds the static game and publishes it to
-# GitHub Pages (https://leoszn12.github.io/album-architect/).
+# GitHub Pages at its own address, https://firstweek.ankitpatel.si/.
+# The repository's Pages setting holds that custom domain, and GitHub sends
+# the old https://leoszn12.github.io/album-architect/ links on to it.
 on:
   push:
     branches: [claude/project-thread-wexxks]
@@ -31,14 +33,15 @@ jobs:
       - run: npm ci
       - name: Build the static game
         env:
-          NEXT_BASE_PATH: /album-architect
-          NEXT_PUBLIC_SITE_URL: https://leoszn12.github.io/album-architect
+          # Served from the domain's root, so no base path.
+          NEXT_BASE_PATH: ''
+          NEXT_PUBLIC_SITE_URL: https://firstweek.ankitpatel.si
           # Cookie-free play counter (GoatCounter). Off while the repository
           # variable GOATCOUNTER_CODE is unset; the privacy page follows it.
           NEXT_PUBLIC_GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
         run: bash scripts/build-static.sh
       - name: Check link previews, tab icon and legal pages
-        run: node scripts/check-static-head.mjs out https://leoszn12.github.io/album-architect /album-architect
+        run: node scripts/check-static-head.mjs out https://firstweek.ankitpatel.si ''
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
