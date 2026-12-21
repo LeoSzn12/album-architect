@@ -8,12 +8,6 @@ export type SnippetStatus = 'idle' | 'loading' | 'playing' | 'none';
 /** Preview addresses already looked up this visit, so a second tap plays at once and never looks up again. */
 const previewCache = new Map<string, string | null>();
 
-/** Saves a preview found some other way (a cover lookup), so tapping play starts at once. */
-export function rememberPreview(id: string, previewUrl: string | null) {
-  // A miss is not saved: the lookup may only have timed out.
-  if (previewUrl) previewCache.set(id, previewUrl);
-}
-
 /** A tiny silent sound, played muted inside the tap so the phone lets the real preview start after the lookup. */
 const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQgAAAAAAAAAAAAAAA==';
 
