@@ -11,7 +11,7 @@
  */
 import { createSeededRandom } from '../seededRandom.ts';
 import { CPU_LEVELS, affordableSongs, bestPlannedPick, chooseSong, type ArtistStrategyId } from './draft.ts';
-import { canStillFinish, dealHand } from './hand.ts';
+import { canStillFinish, dealHand, hasFreshHand } from './hand.ts';
 import { dealMarket, type ArtistMarket } from './market.ts';
 import { recommendForRole, type ArtistRecommendation } from './recommend.ts';
 import { ARTIST_BUDGET, ARTIST_ROLES, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from './rules.ts';
@@ -172,7 +172,7 @@ export function handSongs(match: ArtistMatch): ArtistSong[] {
 export function canReshuffle(match: ArtistMatch): boolean {
   if (isDraftDone(match)) return false;
   const seen = new Set(match.dealt);
-  if (!match.available.some((song) => !seen.has(song.id))) return false;
+  if (!hasFreshHand(match.available, seen, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE)) return false;
   return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE);
 }
 

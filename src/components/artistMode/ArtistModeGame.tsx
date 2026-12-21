@@ -327,8 +327,13 @@ export function ArtistModeGame() {
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
         <nav className="flex items-center justify-between">
           {playing ? (
-            <button type="button" onClick={askToLeave} className="flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white">
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" /> Change artist
+            <button
+              type="button"
+              onClick={askToLeave}
+              aria-label="Home: back to the artist list"
+              className="flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 px-3 text-sm font-bold text-zinc-200 hover:border-white/30 hover:text-white"
+            >
+              <span aria-hidden="true">🏠</span> Home
             </button>
           ) : (
             <Link href="/" className="flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white">
@@ -382,6 +387,7 @@ export function ArtistModeGame() {
             soundOn={sound.enabled}
             toBeat={null}
             party={party}
+            onHome={askToLeave}
           />
         )}
         {party && isPartyDone(party) && !standings && <PartyDrop party={party} soundOn={sound.enabled} onDrop={dropParty} />}
@@ -402,6 +408,7 @@ export function ArtistModeGame() {
             snippet={snippet}
             soundOn={sound.enabled}
             toBeat={challenge ? { name: challenge.rivalName, units: challenge.units } : null}
+            onHome={askToLeave}
           />
         )}
         {match && isDraftDone(match) && !result && (
@@ -874,6 +881,7 @@ function DraftRound({
   soundOn,
   toBeat,
   party,
+  onHome,
 }: {
   match: ArtistMatch;
   onPick: (songId: string, options?: PickOptions) => void;
@@ -883,6 +891,8 @@ function DraftRound({
   toBeat: { name: string; units: number } | null;
   /** Pass the phone: whose turn it is and everyone's albums. */
   party?: PartyMatch;
+  /** Back to the artist list, after a check that the draft can be dropped. */
+  onHome: () => void;
 }) {
   const rows = albumRows(match, party);
   const turnName = party ? party.players[currentPlayer(party)]?.name : null;
@@ -947,9 +957,19 @@ function DraftRound({
       <header className="sticky top-0 z-10 -mx-4 border-b border-white/[0.06] bg-[#08080c]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-xs font-bold text-zinc-400">
-              {turnName ? <span className="text-white">{turnName}&apos;s pick · </span> : null}
-              {match.catalog.name} · {match.round + 1}/{ARTIST_ROLES.length}
+            <p className="flex min-w-0 items-center gap-2 text-xs font-bold text-zinc-400">
+              <button
+                type="button"
+                onClick={onHome}
+                aria-label="Home: back to the artist list"
+                className="-my-2 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-white/10 text-base hover:border-white/30"
+              >
+                <span aria-hidden="true">🏠</span>
+              </button>
+              <span className="truncate">
+                {turnName ? <span className="text-white">{turnName}&apos;s pick · </span> : null}
+                {match.catalog.name} · {match.round + 1}/{ARTIST_ROLES.length}
+              </span>
             </p>
             <h1 id="round-title" className="flex items-center gap-2 text-2xl font-black text-white">
               <span aria-hidden="true">{ROLE_ICON[role.id]}</span>
@@ -971,6 +991,7 @@ function DraftRound({
         <p className="mt-2 truncate text-[11px] font-bold text-amber-200">
           <span aria-hidden="true">{marketIcon(match.market.id)} </span>
           {match.market.name}
+          <span className="text-zinc-400"> · 🎵 {match.available.length} songs left</span>
           {toBeat ? <span className="text-rose-300"> · {toBeat.name}: {units(toBeat.units)} to beat</span> : null}
         </p>
       </header>
@@ -984,6 +1005,7 @@ function DraftRound({
           <li className="rounded-xl bg-white/[0.04] px-3 py-2">▶️ Tap play to hear it</li>
           <li className="rounded-xl bg-white/[0.04] px-3 py-2">🟨 Gold = suggested</li>
           <li className="rounded-xl bg-white/[0.04] px-3 py-2">📣 Leftover $ = promo</li>
+          <li className="col-span-2 rounded-xl bg-white/[0.04] px-3 py-2">🚫 Once anyone picks a song, it&apos;s gone for everyone</li>
         </ul>
       )}
 

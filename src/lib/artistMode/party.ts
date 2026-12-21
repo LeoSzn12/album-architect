@@ -11,7 +11,7 @@
  * The screens reuse the computer-match helpers through `partyView`, which
  * shows the current player's side of the match as an ordinary ArtistMatch.
  */
-import { canStillFinish, dealHand } from './hand.ts';
+import { canStillFinish, dealHand, hasFreshHand } from './hand.ts';
 import { dealMarket } from './market.ts';
 import { dealHypeCards, hypeUnits, type HypeCard } from './hype.ts';
 import { ARTIST_ROLES, RESHUFFLE_FEE } from './rules.ts';
@@ -202,7 +202,7 @@ export function canPartyReshuffle(party: PartyMatch): boolean {
   if (isPartyDone(party) || party.handoff) return false;
   const view = partyView(party);
   const seen = new Set(party.dealt);
-  if (!party.available.some((song) => !seen.has(song.id))) return false;
+  if (!hasFreshHand(party.available, seen, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE)) return false;
   return canStillFinish(party.available, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE);
 }
 

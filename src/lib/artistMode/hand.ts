@@ -58,3 +58,17 @@ export function canStillFinish(available: ArtistSong[], budgetLeft: number, roun
   const cheapest = Math.min(...available.map(songPrice));
   return maxAffordable(budgetLeft - fee, roundsLeftAfterThis, available) >= cheapest;
 }
+
+/**
+ * True when a paid redeal can show a whole new hand: enough songs not dealt
+ * yet this round, and at least two of them (or one, if only one is left) the
+ * player can still pay for after the fee. Otherwise the redeal isn't offered,
+ * so paying for a new hand never brings back songs already seen.
+ */
+export function hasFreshHand(available: ArtistSong[], seen: Set<string>, budgetLeft: number, roundsLeftAfterThis: number, fee: number): boolean {
+  const fresh = available.filter((song) => !seen.has(song.id));
+  if (fresh.length < HAND_SIZE) return false;
+  const payable = affordableSongs(available, budgetLeft - fee, roundsLeftAfterThis);
+  const freshIds = new Set(fresh.map((song) => song.id));
+  return payable.filter((song) => freshIds.has(song.id)).length >= Math.min(2, payable.length);
+}
