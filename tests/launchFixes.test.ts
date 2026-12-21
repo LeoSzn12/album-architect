@@ -104,7 +104,7 @@ describe('3. Link previews', () => {
 
   test('the live build sets the site address and checks the page head before publishing', () => {
     const pages = read('.github/workflows/pages.yml');
-    assert.match(pages, /NEXT_PUBLIC_SITE_URL: https:\/\/leoszn12\.github\.io\/album-architect/);
+    assert.match(pages, /NEXT_PUBLIC_SITE_URL: https:\/\/firstweek\.ankitpatel\.si/);
     assert.match(pages, /check-static-head\.mjs/);
     const layout = read('src/app/layout.tsx');
     assert.match(layout, /previewUrls\(/);
