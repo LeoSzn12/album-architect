@@ -98,6 +98,7 @@ import { countPlay } from '@/lib/playCounter';
 import { siteBaseUrl } from '@/lib/siteUrl';
 import { useDraftStore } from '@/store/useDraftStore';
 import { ROLE_ICON, barWidth, hypeIcon, initialsOf, marketIcon, shortReason } from '@/lib/artistMode/visuals';
+import { albumQuery } from '@/lib/artistMode/albumCover';
 import { useCover } from './useCover';
 import { useSnippet, type SnippetStatus } from './useSnippet';
 
@@ -724,14 +725,15 @@ function PlayButton({ song, snippet, small = false }: { song: ArtistSong; snippe
 function SongCover({ song, className = '' }: { song: ArtistSong; className?: string }) {
   const url = useCover(song);
   const [failed, setFailed] = useState<string | null>(null);
-  const [from, to] = tileColorsFor(song.album);
+  const album = albumQuery(song).title;
+  const [from, to] = tileColorsFor(album);
   return (
     <span
       aria-hidden="true"
       className={`relative block flex-shrink-0 overflow-hidden ${className}`}
       style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
     >
-      <span className="absolute inset-0 flex items-center justify-center text-base font-black text-white/80">{initialsOf(song.album)}</span>
+      <span className="absolute inset-0 flex items-center justify-center text-base font-black text-white/80">{initialsOf(album)}</span>
       {url && failed !== url && (
         <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} className="absolute inset-0 h-full w-full object-cover" />
       )}
