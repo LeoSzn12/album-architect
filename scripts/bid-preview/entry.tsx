@@ -13,7 +13,8 @@ function Preview() {
     <BiddingWar
       catalogs={CATALOGS}
       sound={{ enabled, toggle: () => setEnabled((on) => !on) }}
-      home={<span className="text-[13px] font-bold text-zinc-300">Draft. Real covers and song clips are off here.</span>}
+      siteUrl={() => null}
+      home={<span className="text-[13px] font-bold text-zinc-300">Draft of the bidding war</span>}
     />
   );
 }

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Volume2, VolumeX } from 'lucide-react';
 import { useSnippet } from '@/components/artistMode/useSnippet';
 import { albumQuery } from '@/lib/artistMode/albumCover';
-import { tileColorsFor } from '@/lib/artistMode/artistShare';
+import { shareArtistResult } from '@/lib/artistMode/artistShare';
 import { partyNames, PARTY_NAME_MAX } from '@/lib/artistMode/party';
 import type { ArtistCatalog, ArtistSong } from '@/lib/artistMode/types';
 import { ROLE_ICON, initialsOf } from '@/lib/artistMode/visuals';
@@ -14,12 +14,14 @@ import {
   BID_MAX_PLAYERS,
   BID_MIN_PLAYERS,
   BID_SLOTS,
+  albumSales,
   canRaise,
   hammer,
   isFull,
   isOver,
   isUncontested,
   nominate,
+  openSlots,
   openingFor,
   place,
   raise,
@@ -36,8 +38,11 @@ import {
   type BidMatch,
   type BidSlotId,
 } from '@/lib/biddingWar/auction';
+import { countPlay } from '@/lib/playCounter';
 import { bidLimit, chooseNomination, chooseSlot, crushes, thinkingTime, type BidLevel } from '@/lib/biddingWar/rival';
-import { Sleeve } from './Sleeve';
+import { bidChallengeUrl, readBidChallenge, type BidChallenge } from '@/lib/biddingWar/challenge';
+import { SONG_CLIPS, maskedTitle } from '@/lib/biddingWar/media';
+import { INKS, Sleeve } from './Sleeve';
 
 type Mode = 'computer' | 'table';
 type Phase = 'board' | 'lot' | 'sold' | 'place' | 'reveal';
@@ -49,7 +54,17 @@ interface Play {
   phase: Phase;
   sold: BidLot | null;
   first: number;
+  /** The number a friend sent, when this is their board. */
+  toBeat: BidChallenge | null;
 }
+
+/** A wash of the bidder's color behind the song. */
+const GLOW = [
+  'bg-radial-[at_50%_30%] from-rose-500/45 to-transparent to-70%',
+  'bg-radial-[at_50%_30%] from-sky-500/45 to-transparent to-70%',
+  'bg-radial-[at_50%_30%] from-amber-400/40 to-transparent to-70%',
+  'bg-radial-[at_50%_30%] from-emerald-500/45 to-transparent to-70%',
+];
 
 const LEVELS: { id: BidLevel; label: string; name: string }[] = [
   { id: 'easy', label: 'Easy', name: 'Crate Digger' },
@@ -71,6 +86,7 @@ const SOLD_MS = 1300;
 const REVEAL_MS = 1500;
 
 const CPU = 1;
+const cpuName = (level: BidLevel) => LEVELS.find((entry) => entry.id === level)!.name;
 const newSeed = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 const thousands = (value: number) => `${Math.round(value / 1000).toLocaleString('en-US')}K`;
 const slotName = (id: BidSlotId) => BID_SLOTS.find((slot) => slot.id === id)!.name;
@@ -92,24 +108,47 @@ export interface BiddingWarProps {
   sound: { enabled: boolean; toggle: () => void };
   /** The way out, on the first screen. */
   home?: ReactNode;
+  /** The site's address for challenge links, or null where links can't open the game. */
+  siteUrl: () => string | null;
 }
 
 /** Bidding war: one song at a time, everyone wants it, the last bid takes it. */
-export function BiddingWar({ catalogs, sound, home }: BiddingWarProps) {
+export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) {
   const [artistId, setArtistId] = useState(catalogs[0].id);
   const [mode, setMode] = useState<Mode>('computer');
   const [level, setLevel] = useState<BidLevel>('normal');
   const [names, setNames] = useState<string[]>(['', '']);
   const [play, setPlay] = useState<Play | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [challenge, setChallenge] = useState<BidChallenge | null>(null);
   const snippet = useSnippet();
+
+  // A friend's result comes in the link.
+  useEffect(() => {
+    const found = readBidChallenge(window.location.search, catalogs);
+    if (found) queueMicrotask(() => setChallenge(found));
+  }, [catalogs]);
+
+  const accept = (from: BidChallenge) => {
+    setLeaving(false);
+    setPlay({
+      match: startBidMatch(from.catalog, ['You', cpuName(from.level)], from.seed, from.first),
+      mode: 'computer',
+      level: from.level,
+      phase: 'board',
+      sold: null,
+      first: from.first,
+      toBeat: from,
+    });
+    window.scrollTo({ top: 0 });
+  };
 
   const start = (first: number) => {
     const catalog = catalogs.find((entry) => entry.id === artistId) ?? catalogs[0];
-    const seats = mode === 'table' ? partyNames(names) : ['You', LEVELS.find((entry) => entry.id === level)!.name];
+    const seats = mode === 'table' ? partyNames(names) : ['You', cpuName(level)];
     snippet.stop();
     setLeaving(false);
-    setPlay({ match: startBidMatch(catalog, seats, newSeed(), first), mode, level, phase: 'board', sold: null, first });
+    setPlay({ match: startBidMatch(catalog, seats, newSeed(), first), mode, level, phase: 'board', sold: null, first, toBeat: null });
     window.scrollTo({ top: 0 });
   };
 
@@ -153,7 +192,8 @@ export function BiddingWar({ catalogs, sound, home }: BiddingWarProps) {
             </button>
           </span>
         </nav>
-        {!play && (
+        {!play && challenge && <Challenged challenge={challenge} onStart={() => accept(challenge)} onSkip={() => setChallenge(null)} />}
+        {!play && !challenge && (
           <Setup
             catalogs={catalogs}
             artistId={artistId}
@@ -169,7 +209,13 @@ export function BiddingWar({ catalogs, sound, home }: BiddingWarProps) {
         )}
         {play && play.phase !== 'reveal' && <Auction play={play} setPlay={setPlay} snippet={snippet} soundOn={sound.enabled} />}
         {play && play.phase === 'reveal' && (
-          <Reveal play={play} soundOn={sound.enabled} onAgain={() => start((play.first + 1) % play.match.seats.length)} onChange={leave} />
+          <Reveal
+            play={play}
+            soundOn={sound.enabled}
+            siteUrl={siteUrl}
+            onAgain={() => (play.toBeat ? accept(play.toBeat) : start((play.first + 1) % play.match.seats.length))}
+            onChange={() => { setChallenge(null); leave(); }}
+          />
         )}
       </div>
     </main>
@@ -222,8 +268,8 @@ function Setup({
       </header>
 
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pick an artist">
-        {catalogs.map((catalog) => {
-          const [a, b] = tileColorsFor(catalog.name);
+        {catalogs.map((catalog, index) => {
+          const [ground, shape, ink] = INKS[index % INKS.length];
           const on = catalog.id === artistId;
           return (
             <button
@@ -231,10 +277,10 @@ function Setup({
               type="button"
               aria-pressed={on}
               onClick={() => setArtistId(catalog.id)}
-              className={`relative flex min-h-16 items-end overflow-hidden rounded-2xl border-2 p-2 text-left text-sm font-black leading-tight text-white ${on ? 'border-white' : 'border-transparent'}`}
-              style={{ backgroundImage: `linear-gradient(135deg, ${a}, ${b})` }}
+              className={`relative flex min-h-16 items-end overflow-hidden rounded-2xl border-2 p-2 text-left text-sm font-black leading-tight ${on ? 'border-white' : 'border-transparent opacity-75'}`}
+              style={{ background: ground, color: ink }}
             >
-              <span aria-hidden="true" className="absolute -right-1 -top-3 text-5xl text-white/15">{initialsOf(catalog.name)}</span>
+              <span aria-hidden="true" className="absolute -right-1 -top-2 text-4xl opacity-60" style={{ color: shape }}>{initialsOf(catalog.name)}</span>
               <span className="relative">{catalog.name}</span>
             </button>
           );
@@ -289,7 +335,23 @@ function Setup({
   );
 }
 
+/** Opened from a friend's link. */
+function Challenged({ challenge, onStart, onSkip }: { challenge: BidChallenge; onStart: () => void; onSkip: () => void }) {
+  return (
+    <section aria-labelledby="beat-title" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
+      <p className="text-6xl" aria-hidden="true">💸</p>
+      <h1 id="beat-title" className="text-4xl font-black leading-none text-white">Beat {challenge.name}</h1>
+      <p className="text-6xl font-black leading-none tabular-nums text-amber-200">{thousands(challenge.units)}</p>
+      <p className="text-base font-bold text-zinc-200">{challenge.catalog.name}. Same songs, same rival.</p>
+      <button type="button" onClick={onStart} className="mt-4 min-h-14 w-full rounded-full bg-rose-400 text-lg font-black text-black active:scale-[0.98]">Start the bidding</button>
+      <button type="button" onClick={onSkip} className="min-h-12 w-full rounded-full border border-white/15 text-base font-bold text-zinc-200">Pick another artist</button>
+    </section>
+  );
+}
+
 /* ---------- The auction ---------- */
+
+const lookOf = (match: BidMatch, song: ArtistSong) => match.board.findIndex((entry) => entry.id === song.id);
 
 function Seats({ match, active }: { match: BidMatch; active: number | null }) {
   return (
@@ -306,7 +368,7 @@ function Seats({ match, active }: { match: BidMatch; active: number | null }) {
               return (
                 <span key={slot.id} className="relative block aspect-square">
                   {win ? (
-                    <Sleeve song={win.song} className="h-full w-full rounded-md" />
+                    <Sleeve song={win.song} look={lookOf(match, win.song)} className="h-full w-full rounded-md" />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center rounded-md border border-dashed border-white/25 text-sm" aria-hidden="true">{ROLE_ICON[slot.id]}</span>
                   )}
@@ -339,10 +401,10 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
   const hurry = vsCpu && isFull(match.seats[0]);
   const change = useCallback((next: (play: Play) => Play) => setPlay((current) => (current ? next(current) : current)), [setPlay]);
 
-  // The clip plays when a song goes up. Phones allow it because the player has already tapped.
+  // With clips on, one plays when a song goes up. Phones allow it because the player has already tapped.
   const { toggle, stop } = snippet;
   const hear = (song: ArtistSong) => {
-    if (soundOn) void toggle(song.id, song.title, song.artist, [albumQuery(song).owner, ...song.features]);
+    if (SONG_CLIPS && soundOn) void toggle(song.id, song.title, song.artist, [albumQuery(song).owner, ...song.features]);
   };
   const hearRef = useRef(hear);
   useEffect(() => {
@@ -399,12 +461,12 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
       <>
         <Seats match={match} active={seat} />
         <section className="flex flex-1 flex-col items-center justify-center gap-4 text-center" role="status">
-          <span className="relative block w-[62%] max-w-64">
-            <Sleeve song={song} titled className="aspect-square w-full rounded-3xl" />
+          <span className="relative block w-[min(72vw,40dvh,20rem)]">
+            <Sleeve song={song} look={lookOf(match, song)} titled className="aspect-square w-full rounded-3xl" />
             <span className={`bid-stamp absolute inset-x-0 top-1/3 mx-auto w-fit rounded-xl px-5 py-1 text-5xl font-black text-black ${SEATS[seat].fill}`}>SOLD</span>
           </span>
-          <p className="text-2xl font-black leading-tight text-white">{song.title}</p>
-          <p className={`text-3xl font-black ${SEATS[seat].text}`}>
+          <p className="text-lg font-bold leading-tight text-zinc-100">{song.title}</p>
+          <p className={`text-4xl font-black ${SEATS[seat].text}`}>
             {match.seats[seat].name} · ${play.sold.price}
           </p>
           <p className="min-h-6 text-base font-bold text-zinc-200">{slot && `${ROLE_ICON[slot]} ${slotName(slot)}`}</p>
@@ -420,7 +482,7 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
       <>
         <Seats match={match} active={seat} />
         <section className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-          <Sleeve song={song} titled className="aspect-square w-40 rounded-3xl" />
+          <Sleeve song={song} look={lookOf(match, song)} titled className="aspect-square w-[min(56vw,30dvh)] rounded-3xl" />
           <h2 className="text-2xl font-black leading-tight text-white">
             {vsCpu ? 'Where does it go?' : `${match.seats[seat].name}, where does it go?`}
           </h2>
@@ -454,8 +516,8 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
         <h2 id="board-title" className="text-xl font-black leading-tight text-white" role="status">
           {cpuTurn ? `${match.seats[CPU].name} is choosing…` : vsCpu ? 'Put a song up' : <><span className={SEATS[match.turn].text}>{match.seats[match.turn].name}</span>, put a song up</>}
         </h2>
-        <ul className={`grid gap-x-2 gap-y-2 ${match.board.length > 20 ? 'grid-cols-5' : 'grid-cols-4'}`}>
-          {match.board.map((song) => {
+        <ul className="grid grid-cols-4 gap-1.5">
+          {match.board.map((song, look) => {
             const hidden = song.id === match.mysteryId && left.has(song.id);
             const sale = match.sales.find((entry) => entry.songId === song.id);
             const name = hidden ? 'Mystery song' : song.title;
@@ -469,14 +531,13 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
                   className="block w-full text-left active:scale-[0.96]"
                 >
                   <span className={`relative block rounded-xl border-2 ${sale ? SEATS[sale.holder].ring : 'border-transparent'}`}>
-                    <Sleeve song={song} hidden={hidden} className={`aspect-square w-full rounded-[10px] ${sale ? 'opacity-30' : ''}`} />
+                    <Sleeve song={song} look={look} hidden={hidden} titled className={`aspect-square w-full rounded-[10px] ${sale ? 'opacity-25' : ''}`} />
                     {sale ? (
-                      <span className={`absolute inset-0 flex items-center justify-center text-2xl font-black ${SEATS[sale.holder].text}`}>${sale.price}</span>
+                      <span className={`absolute inset-0 flex items-center justify-center text-3xl font-black ${SEATS[sale.holder].text}`}>${sale.price}</span>
                     ) : (
-                      <SlotIcons song={song} className="absolute bottom-1 left-1 rounded-full bg-black/70 px-1.5 py-0.5 text-xs leading-none" />
+                      <SlotIcons song={song} className="absolute left-1 top-1 rounded-full bg-black/75 px-1.5 py-1 text-sm leading-none" />
                     )}
                   </span>
-                  <span className={`mt-1 line-clamp-2 min-h-8 text-[13px] font-bold leading-4 ${sale ? 'text-zinc-500' : 'text-zinc-100'}`}>{name}</span>
                 </button>
               </li>
             );
@@ -514,6 +575,7 @@ function Lot({
 }) {
   const song = songOf(match, lot.songId);
   const hidden = song.id === match.mysteryId;
+  const table = !vsCpu;
   const bidKey = lot.price * 10 + lot.holder;
   const [call, setCall] = useState({ key: -1, step: 0 });
   const [line, setLine] = useState<{ key: number; text: string }>({ key: -1, text: '' });
@@ -537,12 +599,12 @@ function Lot({
   useEffect(() => {
     if (!visible) return;
     const timers = [
-      setTimeout(() => setCall({ key: bidKey, step: 1 }), clock * 0.5),
-      setTimeout(() => setCall({ key: bidKey, step: 2 }), clock * 0.75),
+      setTimeout(() => { playHoverSound(soundOn); setCall({ key: bidKey, step: 1 }); }, clock * 0.5),
+      setTimeout(() => { playHoverSound(soundOn); setCall({ key: bidKey, step: 2 }); }, clock * 0.75),
       setTimeout(sell, clock),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [bidKey, clock, visible, sell]);
+  }, [bidKey, clock, visible, sell, soundOn]);
 
   // The computer answers a bid, or lets it go. The closer to its limit, the longer it takes.
   useEffect(() => {
@@ -567,14 +629,16 @@ function Lot({
 
   return (
     <>
-      <Seats match={match} active={lot.holder} />
-      <section className="flex flex-1 flex-col items-center gap-2 text-center" aria-label={hidden ? 'Mystery song up for bids' : `${song.title} up for bids`}>
-        <p className={`min-h-9 rounded-full px-4 py-1.5 text-base font-black ${said ? 'bg-sky-400 text-black' : 'invisible'}`} role="status">{said || '.'}</p>
-        <span className="relative block w-[min(52vw,30dvh,15rem)]">
-          <Sleeve song={song} hidden={hidden} className="bid-drop aspect-square w-full rounded-3xl shadow-2xl shadow-rose-500/20" />
-          <SlotIcons song={song} className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black px-3 py-1 text-xl leading-none" />
+      {!table && <Seats match={match} active={lot.holder} />}
+      <section className={`flex flex-1 flex-col items-center gap-2 rounded-3xl text-center ${GLOW[lot.holder]}`} aria-label={hidden ? 'Mystery song up for bids' : `${song.title} up for bids`}>
+        {!table && <p className={`mt-2 min-h-9 rounded-full px-4 py-1.5 text-base font-black ${said ? 'bg-sky-400 text-black' : 'invisible'}`} role="status">{said || '.'}</p>}
+        <span className={`relative block ${table ? 'mt-3 w-[min(72vw,36dvh,20rem)]' : 'w-[min(66vw,34dvh,19rem)]'}`}>
+          <Sleeve song={song} look={lookOf(match, song)} hidden={hidden} titled={!hidden} className="bid-drop aspect-square w-full rounded-3xl shadow-2xl shadow-rose-500/20" />
+          <SlotIcons song={song} className="absolute -right-2 -top-2 rounded-full bg-black px-3 py-1.5 text-2xl leading-none" />
         </span>
-        <p className="mt-2 line-clamp-2 text-xl font-black leading-tight text-white">{hidden ? `Name that song · ${song.year}` : song.title}</p>
+        <p className={`line-clamp-2 font-black leading-tight text-white ${hidden ? 'text-2xl tracking-widest' : 'text-base'}`} aria-label={hidden ? 'Name that song' : undefined}>
+          {hidden ? maskedTitle(song.title, lot.raises) : `${song.title} · ${song.year}`}
+        </p>
         <div className="flex flex-col items-center" role="status">
           <p key={lot.price} className={`bid-pop text-6xl font-black leading-none tabular-nums ${SEATS[lot.holder].text}`}>${lot.price}</p>
           <p className="mt-1 text-base font-bold text-zinc-100">
@@ -611,16 +675,22 @@ function Lot({
           <div className="grid w-full grid-cols-2 gap-2">
             {match.seats.map((seat, index) => {
               const can = canRaise(match, index);
+              const holding = lot.holder === index;
               return (
                 <button
                   key={index}
                   type="button"
                   disabled={!can}
+                  aria-label={can ? `${seat.name}: bid $${lot.price + 1}` : `${seat.name}: ${holding ? 'winning' : 'out'}`}
                   onClick={() => { playHoverSound(soundOn); bid(index, lot.price + 1); }}
-                  className={`min-h-20 rounded-3xl border-2 px-2 font-black active:scale-[0.97] ${can ? `${SEATS[index].fill} border-transparent text-black` : lot.holder === index ? `${SEATS[index].ring} ${SEATS[index].text}` : 'border-white/10 text-zinc-400'}`}
+                  className={`min-h-24 rounded-3xl border-4 px-3 py-1 font-black active:scale-[0.97] ${can ? `${SEATS[index].fill} border-transparent text-black` : holding ? `${SEATS[index].ring} ${SEATS[index].text}` : 'border-white/10 text-zinc-400'}`}
                 >
-                  <span className="block truncate text-sm">{seat.name}</span>
-                  <span className="block text-2xl leading-tight">{can ? `$${lot.price + 1}` : lot.holder === index ? 'Winning' : 'Out'}</span>
+                  <span className="flex items-baseline justify-between gap-1 text-sm">
+                    <span className="truncate">{seat.name}</span>
+                    <span className="tabular-nums">${seat.cash} left</span>
+                  </span>
+                  <span className="block text-3xl leading-tight">{can ? `$${lot.price + 1}` : holding ? 'Winning' : 'Out'}</span>
+                  <span className="block min-h-5 text-sm leading-5" aria-hidden="true">{openSlots(seat).map((slot) => ROLE_ICON[slot]).join('')}</span>
                 </button>
               );
             })}
@@ -638,7 +708,7 @@ function Lot({
  * sales week from the plan would take this screen's place: it needs only the
  * finished match, and songSales already says what each song brings.
  */
-function Reveal({ play, soundOn, onAgain, onChange }: { play: Play; soundOn: boolean; onAgain: () => void; onChange: () => void }) {
+function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; soundOn: boolean; siteUrl: () => string | null; onAgain: () => void; onChange: () => void }) {
   const { match } = play;
   const vsCpu = play.mode === 'computer';
   const [shown, setShown] = useState(0);
@@ -670,6 +740,22 @@ function Reveal({ play, soundOn, onAgain, onChange }: { play: Play; soundOn: boo
       playAirhornSound(soundOn);
     }
   }, [done, vsCpu, winners, soundOn]);
+
+  const { toBeat } = play;
+  const mine = albumSales(match.seats[0]);
+  const [name, setName] = useState('');
+  const [sent, setSent] = useState<string | null>(null);
+  const challenge = async () => {
+    const base = siteUrl();
+    const link = base ? bidChallengeUrl(base, match, play.level, play.first, name) : null;
+    if (!link) {
+      setSent('Challenge links work once this is on the site.');
+      return;
+    }
+    const outcome = await shareArtistResult(`I sold ${thousands(mine)} in a ${match.catalog.name} bidding war. Same songs, same rival. Beat it: ${link}`, null, '');
+    if (outcome === 'shared' || outcome === 'copied') countPlay('challenge-sent');
+    setSent(outcome === 'copied' ? 'Copied. Paste it in your group chat.' : outcome === 'failed' ? link : null);
+  };
 
   const headline = winners.length > 1 ? 'Dead heat' : vsCpu ? (winners[0].seat === 0 ? 'You win' : `${winners[0].name} wins`) : `${winners[0].name} wins`;
   const columns = { gridTemplateColumns: `1.75rem repeat(${match.seats.length}, minmax(0, 1fr))` };
@@ -706,13 +792,13 @@ function Reveal({ play, soundOn, onAgain, onChange }: { play: Play; soundOn: boo
                 const win = seat.album[slot.id];
                 const wonRow = on && values[index] === Math.max(...values);
                 return (
-                  <span key={index} className={`flex items-center gap-2 rounded-xl border-2 p-1 ${on ? 'bid-pop' : 'opacity-25'} ${wonRow ? SEATS[index].ring : 'border-transparent'} ${match.seats.length > 2 ? 'flex-col text-center' : ''}`}>
-                    {win && <Sleeve song={win.song} className="aspect-square w-12 flex-shrink-0 rounded-lg" />}
+                  <span key={index} className={`flex gap-2 self-start rounded-xl border-2 p-1 ${on ? 'bid-pop' : 'opacity-25'} ${wonRow ? SEATS[index].ring : 'border-transparent'} ${match.seats.length > 2 ? 'flex-col items-center text-center' : 'items-center'}`}>
+                    {win && <Sleeve song={win.song} look={lookOf(match, win.song)} className="aspect-square w-12 flex-shrink-0 rounded-lg" />}
                     <span className="w-full min-w-0">
                       <span className="block truncate text-[13px] font-bold text-zinc-200">{win?.song.title}</span>
                       <span className="block text-lg font-black leading-tight tabular-nums text-white">
                         {on ? thousands(values[index]) : '?'}
-                        {on && win && !suits(win.song, slot.id) && <span className="ml-1 text-[13px] font-bold text-zinc-300">off slot</span>}
+                        {on && win && !suits(win.song, slot.id) && <span className={`text-[13px] font-bold text-zinc-300 ${match.seats.length > 2 ? 'block' : 'ml-1'}`}>off slot</span>}
                       </span>
                     </span>
                   </span>
@@ -725,6 +811,11 @@ function Reveal({ play, soundOn, onAgain, onChange }: { play: Play; soundOn: boo
 
       {done ? (
         <>
+          {toBeat && (
+            <p className="rounded-2xl bg-amber-300 p-3 text-center text-lg font-black text-black" role="status">
+              {mine > toBeat.units ? `You beat ${toBeat.name} by ${thousands(mine - toBeat.units)}` : mine === toBeat.units ? `You tied ${toBeat.name}` : `${toBeat.name} still leads by ${thousands(toBeat.units - mine)}`}
+            </p>
+          )}
           {points && (
             <ul className="grid grid-cols-2 gap-2 text-center text-sm font-bold text-zinc-100">
               <li className="rounded-2xl bg-white/[0.06] p-3">
@@ -737,6 +828,23 @@ function Reveal({ play, soundOn, onAgain, onChange }: { play: Play; soundOn: boo
               )}
             </ul>
           )}
+          {vsCpu && (
+            <div className="flex gap-2">
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">Your name, for the challenge</span>
+                <input
+                  value={name}
+                  maxLength={16}
+                  placeholder="Your name"
+                  autoComplete="off"
+                  onChange={(event) => setName(event.target.value)}
+                  className="min-h-14 w-full rounded-full border border-white/15 bg-white/[0.05] px-5 text-base font-bold text-white placeholder:text-zinc-400"
+                />
+              </label>
+              <button type="button" onClick={() => void challenge()} className="min-h-14 flex-shrink-0 rounded-full bg-white px-5 text-base font-black text-black active:scale-[0.98]">Challenge a friend</button>
+            </div>
+          )}
+          {sent && <p role="status" className="break-all text-center text-sm font-bold text-zinc-200">{sent}</p>}
           <button type="button" onClick={onAgain} className="mt-auto min-h-14 rounded-full bg-rose-400 text-lg font-black text-black active:scale-[0.98]">Run it back</button>
           <button type="button" onClick={onChange} className="min-h-12 rounded-full border border-white/15 text-base font-bold text-zinc-200">Change artist</button>
         </>

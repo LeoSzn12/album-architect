@@ -25,7 +25,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
         const list = board(page);
         await list.nth(turns % (await list.count())).click({ timeout: 1500 }).catch(() => {});
       } else if (friends) {
-        const pads = page.getByRole('button', { name: /\$\d+$/ }).and(page.locator(':enabled'));
+        const pads = page.getByRole('button', { name: /: bid \$\d+$/ }).and(page.locator(':enabled'));
         const count = await pads.count();
         if (count) {
           const text = (await pads.first().textContent({ timeout: 500 }).catch(() => '')) ?? '';
@@ -61,6 +61,18 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await p.page.getByRole('button', { name: 'Drake' }).click();
       await go.click();
       await playMatch(p.page, 'bid-cpu');
+      await p.page.getByPlaceholder('Your name').fill('Maya');
+      await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
+      await p.page.getByText('Copied').waitFor();
+      const link = ((await p.page.evaluate(() => window.__copied ?? '')).match(/https?:\/\/\S+/) ?? [''])[0];
+      const friend = await phone();
+      await friend.page.goto(link);
+      await friend.page.getByRole('heading', { name: 'Beat Maya' }).waitFor();
+      await shot(friend.page, 'bid-challenge');
+      await friend.page.getByRole('button', { name: 'Start the bidding' }).click();
+      await playMatch(friend.page, 'bid-friend', { cap: 7 });
+      check(/Maya/.test((await friend.page.getByRole('status').allTextContents()).join(' ')), 'bidding war challenge: the result names the friend to beat');
+      await finish(friend, 'bidding war challenge');
       await again(p.page).click();
       await board(p.page).or(bidOn(p.page)).first().waitFor();
       await finish(p, 'bidding war');

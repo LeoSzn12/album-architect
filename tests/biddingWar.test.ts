@@ -28,6 +28,8 @@ import {
   talkingPoints,
   type BidMatch,
 } from '../src/lib/biddingWar/auction.ts';
+import { bidChallengeUrl, readBidChallenge } from '../src/lib/biddingWar/challenge.ts';
+import { maskedTitle, sleeveTitle } from '../src/lib/biddingWar/media.ts';
 import { bidLimit, chooseNomination, chooseSlot, fairPrice, type BidLevel } from '../src/lib/biddingWar/rival.ts';
 
 const CATALOGS = ARTIST_CATALOGS.map(playableCatalog);
@@ -154,5 +156,38 @@ describe('bidding war balance', () => {
     const hard = winRate('by-feel', 'hard');
     assert.ok(easy > 0.35 && easy < 0.65, `by feel against easy: ${easy}`);
     assert.ok(hard < easy - 0.1, `by feel against hard: ${hard}`);
+  });
+});
+
+describe('bidding war challenge link', () => {
+  const match = playOut('link-seed', ['normal', 'normal'], CATALOGS[2], 1);
+  const link = bidChallengeUrl('https://game.test', match, 'hard', 1, ' Maya <b>')!;
+
+  it('brings back the same board, rival and number', () => {
+    const read = readBidChallenge(new URL(link).search, CATALOGS)!;
+    assert.equal(read.units, albumSales(match.seats[0]));
+    assert.deepEqual([read.level, read.first, read.name], ['hard', 1, 'Maya b']);
+    assert.deepEqual(startBidMatch(read.catalog, ['', ''], read.seed).board.map((song) => song.id), match.board.map((song) => song.id));
+  });
+
+  it('turns down damaged links', () => {
+    const value = new URL(link).searchParams.get('b')!;
+    const [version, artist, level, first, seed] = value.split('.');
+    const bad = ['', 'x', value + '.1', value.replace('hard', 'boss'), value.replace(artist, 'nobody'), [version, artist, level, first, seed, '00123'].join('.'), [version, artist, level, first, seed, 'zzzzz'].join('.'), [version, artist, level, '7', seed, '01234'].join('.')];
+    for (const entry of bad) assert.equal(readBidChallenge(`?${new URLSearchParams({ b: entry })}`, CATALOGS), null, entry);
+  });
+});
+
+describe('mystery song', () => {
+  it('turns over a letter with each bid and never gives the whole name away', () => {
+    assert.equal(maskedTitle("God's Plan", 0), "G__'_ P___");
+    const count = (text: string) => [...text].filter((char) => char === '_').length;
+    assert.equal(count(maskedTitle("God's Plan", 2)), count(maskedTitle("God's Plan", 0)) - 2);
+    assert.equal(count(maskedTitle("God's Plan", 99)), 1);
+  });
+
+  it('shortens long titles for a sleeve', () => {
+    assert.equal(sleeveTitle('Pound Cake / Paris Morton Music 2'), 'Pound Cake');
+    assert.equal(sleeveTitle('(No One Knows Me) Like the Piano'), '(No One Knows Me) Like the Piano');
   });
 });
