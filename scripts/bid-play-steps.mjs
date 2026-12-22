@@ -65,7 +65,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
       await p.page.getByText('Copied').waitFor();
       const link = ((await p.page.evaluate(() => window.__copied ?? '')).match(/https?:\/\/\S+/) ?? [''])[0];
-      const friend = await phone();
+      const friend = await phone({ width: 375, height: 640 });
       await friend.page.goto(link);
       await friend.page.getByRole('heading', { name: 'Beat Maya' }).waitFor();
       await shot(friend.page, 'bid-challenge');

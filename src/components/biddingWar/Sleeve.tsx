@@ -54,6 +54,7 @@ export function Sleeve({ song, look, hidden = false, titled = false, className =
   const art = ART[(look * 5 + Math.floor(look / INKS.length)) % ART.length];
   const title = sleeveTitle(song.title);
   const size = title.length > 22 ? 10.5 : title.length > 13 ? 12.5 : title.length > 8 ? 15 : 19;
+  const longWord = title.split(' ').some((word) => word.length >= 9);
   return (
     <span aria-hidden="true" className={`relative block overflow-hidden ${className}`} style={{ background: ground, containerType: 'inline-size' }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
@@ -62,14 +63,13 @@ export function Sleeve({ song, look, hidden = false, titled = false, className =
         ) : (
           <g transform={titled ? undefined : 'translate(0 17)'}>{art(ground, shape)}</g>
         )}
-        {titled && <rect y="62" width="100" height="38" fill={ground} />}
       </svg>
       {titled && (
         <span
-          className="absolute inset-x-[7%] bottom-[6%] line-clamp-3 text-left font-black leading-[1.02] tracking-tight [overflow-wrap:anywhere]"
-          style={{ color: ink, fontSize: `max(13px, ${hidden ? 15 : size}cqw)` }}
+          className="absolute inset-x-0 bottom-0 px-[7%] pb-[6%] pt-[3%] text-left font-black leading-[1.02] tracking-tight [overflow-wrap:anywhere]"
+          style={{ color: ink, background: ground, minHeight: '38cqw', display: 'flex', alignItems: 'flex-end', fontSize: `max(${longWord ? 12 : 13}px, ${hidden ? 15 : size}cqw)` }}
         >
-          {hidden ? 'Mystery' : title}
+          <span className="line-clamp-3">{hidden ? 'Mystery' : title}</span>
         </span>
       )}
       {REAL_COVERS && !hidden && <RealCover song={song} />}

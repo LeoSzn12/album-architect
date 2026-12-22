@@ -126,10 +126,13 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
   // A friend's result comes in the link.
   useEffect(() => {
     const found = readBidChallenge(window.location.search, catalogs);
-    if (found) queueMicrotask(() => setChallenge(found));
+    if (!found) return;
+    countPlay('challenge-opened');
+    queueMicrotask(() => setChallenge(found));
   }, [catalogs]);
 
   const accept = (from: BidChallenge) => {
+    countPlay('game-started');
     setLeaving(false);
     setPlay({
       match: startBidMatch(from.catalog, ['You', cpuName(from.level)], from.seed, from.first),
@@ -148,6 +151,7 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
     const seats = mode === 'table' ? partyNames(names) : ['You', cpuName(level)];
     snippet.stop();
     setLeaving(false);
+    countPlay('game-started');
     setPlay({ match: startBidMatch(catalog, seats, newSeed(), first), mode, level, phase: 'board', sold: null, first, toBeat: null });
     window.scrollTo({ top: 0 });
   };
@@ -169,7 +173,7 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
   };
 
   return (
-    <main className="min-h-dvh bg-[#08080c] text-zinc-200">
+    <main className="min-h-dvh touch-manipulation select-none bg-[#08080c] text-zinc-200 [&_button]:touch-manipulation">
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3 px-3 pb-4 pt-3">
         <nav className="flex min-h-11 items-center justify-between">
           {play ? (
@@ -637,7 +641,7 @@ function Lot({
       {!table && <Seats match={match} active={lot.holder} />}
       <section className={`flex flex-1 flex-col items-center gap-2 rounded-3xl text-center ${GLOW[lot.holder]}`} aria-label={hidden ? 'Mystery song up for bids' : `${song.title} up for bids`}>
         {!table && <p className={`mt-2 min-h-9 rounded-full px-4 py-1.5 text-base font-black ${said ? 'bg-sky-400 text-black' : 'invisible'}`} role="status">{said || '.'}</p>}
-        <span className={`relative block ${table ? 'mt-3 w-[min(72vw,36dvh,20rem)]' : 'w-[min(66vw,34dvh,19rem)]'}`}>
+        <span className={`relative block ${table ? 'mt-3 w-[min(72vw,30dvh,20rem)]' : 'w-[min(66vw,31dvh,19rem)]'}`}>
           <Sleeve song={song} look={lookOf(match, song)} hidden={hidden} titled={!hidden} className="bid-drop aspect-square w-full rounded-3xl shadow-2xl shadow-rose-500/20" />
           <SlotIcons song={song} className="absolute -right-2 -top-2 rounded-full bg-black px-3 py-1.5 text-2xl leading-none" />
         </span>
@@ -739,6 +743,7 @@ function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; sou
   useEffect(() => {
     if (!done || cheered.current) return;
     cheered.current = true;
+    countPlay('game-finished');
     if (vsCpu && winners[0].seat === CPU) playCrowdGaspSound(soundOn);
     else {
       playCrowdCheerSound(soundOn);
