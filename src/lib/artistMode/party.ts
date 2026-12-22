@@ -202,7 +202,7 @@ export function canPartyReshuffle(party: PartyMatch): boolean {
   if (isPartyDone(party) || party.handoff) return false;
   const view = partyView(party);
   const seen = new Set(party.dealt);
-  if (!hasFreshHand(party.available, seen, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE)) return false;
+  if (!hasFreshHand(party.available, seen, ARTIST_ROLES[party.round].id, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE)) return false;
   return canStillFinish(party.available, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE);
 }
 

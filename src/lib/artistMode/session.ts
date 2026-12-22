@@ -14,7 +14,7 @@ import { CPU_LEVELS, affordableSongs, bestPlannedPick, chooseSong, type ArtistSt
 import { canStillFinish, dealHand, hasFreshHand } from './hand.ts';
 import { dealMarket, type ArtistMarket } from './market.ts';
 import { recommendForRole, type ArtistRecommendation } from './recommend.ts';
-import { ARTIST_BUDGET, ARTIST_ROLES, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from './rules.ts';
+import { ARTIST_BUDGET, ARTIST_ROLES, CPU_HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from './rules.ts';
 import { bestLeadSingle, simulateArtistAlbum, type ArtistAlbumResult } from './scoring.ts';
 import type { ArtistCatalog, ArtistPick, ArtistSong } from './types.ts';
 
@@ -105,6 +105,7 @@ function rivalPick(match: ArtistMatch): ArtistMatch {
       roundsLeftAfterThis: roundsLeft,
       seed: `${match.matchSeed}::cpu-hand::${match.round}::${redeals}`,
       avoid,
+      size: CPU_HAND_SIZE,
     });
   let reshuffles = 0;
   let hand = deal(0, new Set());
@@ -168,11 +169,17 @@ export function handSongs(match: ArtistMatch): ArtistSong[] {
   return match.hand.map((id) => byId.get(id)).filter((song): song is ArtistSong => Boolean(song));
 }
 
+/** Why a new hand isn't offered: the money, or nothing new left for this slot. */
+export function reshuffleBlock(match: ArtistMatch): 'money' | 'songs' | null {
+  if (canReshuffle(match)) return null;
+  return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE) ? 'songs' : 'money';
+}
+
 /** You can redeal if paying the fee still leaves enough to finish the album, and there are new songs to deal. */
 export function canReshuffle(match: ArtistMatch): boolean {
   if (isDraftDone(match)) return false;
   const seen = new Set(match.dealt);
-  if (!hasFreshHand(match.available, seen, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE)) return false;
+  if (!hasFreshHand(match.available, seen, ARTIST_ROLES[match.round].id, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE)) return false;
   return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE);
 }
 

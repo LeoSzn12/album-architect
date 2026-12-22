@@ -16,10 +16,7 @@
  *
  * Tamper resistance: the friend's device never trusts the units in the link.
  * It looks every song up in its own catalog, checks the album is 7 different
- * songs within the $22 budget, and rescores it locally. It also replays the
- * sender's draft against the computer from the same seed and level to see
- * whether the album could really have been drafted (a soft check, because a
- * catalog update can change the computer's picks for an older link).
+ * songs within the $22 budget, and rescores it locally.
  */
 import { cleanChallengerName } from '../firstWeek/weekOneChallenge.ts';
 import { formatUnits } from '../firstWeek/ladder.ts';
@@ -28,9 +25,7 @@ import { ARTIST_BUDGET, ARTIST_ROLES, totalSpent } from './rules.ts';
 import { simulateArtistAlbum, type ArtistAlbumResult } from './scoring.ts';
 import {
   isDraftDone,
-  playerPick,
   redealHand,
-  reshuffle,
   startMatch,
   takeAndAdvance,
   type ArtistMatch,
@@ -101,8 +96,6 @@ export interface ResolvedArtistChallenge {
   units: number;
   /** False when the link's units differ from the rescore (edited link, or a game update changed scoring). */
   claimMatches: boolean;
-  /** True when the sender's picks replay cleanly against the computer from the same seed. */
-  replayable: boolean;
   /** Who the friend is playing: the sender's name or "your friend". */
   rivalName: string;
 }
@@ -165,7 +158,8 @@ function decodeExtras(value: string | undefined): ArtistChallenge['extras'] | nu
 /** Reads the c and by values. Checks the shape only; resolveArtistChallenge checks the songs. */
 export function decodeArtistChallenge(value: string | null | undefined, by?: string | null): Parsed<ArtistChallenge> {
   if (value === null || value === undefined || value.trim() === '') return { ok: false, problem: 'missing' };
-  const raw = value.trim();
+  // Chat apps sometimes glue the end of a sentence onto the link.
+  const raw = value.trim().replace(/[).,;:!?'"\]>]+$/, '');
   if (raw.length > MAX_LINK_LENGTH) return { ok: false, problem: 'malformed' };
   const parts = raw.split('.');
   const version = parts[0];
@@ -293,22 +287,6 @@ export function matchForWeek(catalog: ArtistCatalog, level: CpuLevel, weekKey: s
   return { ...match, weekKey, market: dealMarket(catalog, weekKey, matchSeed) };
 }
 
-function replaysCleanly(catalog: ArtistCatalog, challenge: ArtistChallenge): boolean {
-  let match = matchForWeek(catalog, challenge.level, challenge.weekKey, challenge.matchSeed);
-  for (const [round, songId] of challenge.songIds.entries()) {
-    const extra = challenge.extras?.[round];
-    for (let i = 0; i < (extra?.reshuffles ?? 0); i += 1) {
-      const before = match.reshuffles;
-      match = reshuffle(match);
-      if (match.reshuffles !== before + 1) return false;
-    }
-    const before = match.player.length;
-    match = playerPick(match, songId, { wildcard: Boolean(extra?.wildcard) });
-    if (match.player.length !== before + 1) return false;
-  }
-  return isDraftDone(match);
-}
-
 export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: ArtistCatalog[]): Parsed<ResolvedArtistChallenge> {
   const fullCatalog = catalogs.find((entry) => entry.id === challenge.artistId);
   if (!fullCatalog) return { ok: false, problem: 'unknown-artist' };
@@ -345,8 +323,8 @@ export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: Art
       rescored,
       units: rescored.units,
       claimMatches: rescored.units === challenge.claimedUnits,
-      replayable: replaysCleanly(catalog, challenge),
-      rivalName: challenge.from ?? 'Your friend',
+      // "You" would read as the player on their own results screen.
+      rivalName: challenge.from && challenge.from.toLowerCase() !== 'you' ? challenge.from : 'Your friend',
     },
   };
 }

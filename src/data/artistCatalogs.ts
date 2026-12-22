@@ -8,7 +8,8 @@
  *   title | album | year | fame | acclaim | energy | roles | flags | features
  * roles: i intro, l lead single, b banger, f feature, s slow / R&B, d deep cut, o outro
  * flags: O real album opener, C real album closer, S released as a single,
- *   U unsure (written from memory and not yet checked; the game hides it if Apple and Deezer can't find it)
+ *   U was unsure once: older challenge links may leave these songs out, so the mark stays
+ *   X never dealt: we couldn't confirm the song exists
  */
 import type { ArtistCatalog, ArtistRoleId, ArtistSong } from '../lib/artistMode/types.ts';
 
@@ -50,6 +51,7 @@ function parseRows(artistId: string, artist: string, rows: string): ArtistSong[]
         isAlbumCloser: flags.includes('C'),
         isSingle: flags.includes('S'),
         unsure: flags.includes('U'),
+        ...(flags.includes('X') ? { withheld: true } : {}),
         features: features ? features.split(',').map((name) => name.trim()).filter(Boolean) : [],
       };
     });
@@ -252,6 +254,8 @@ Karaoke | Thank Me Later | 2010 | 52 | 70 | 35 | i,s,d
 Buried Alive Interlude | Take Care | 2011 | 52 | 78 | 40 | d,f |  | Kendrick Lamar
 The Remorse | Certified Lover Boy | 2021 | 50 | 72 | 35 | o,d | C
 Redemption | Views | 2016 | 45 | 68 | 30 | s,d
+Wants and Needs | Scary Hours 2 | 2021 | 72 | 72 | 77 | b,f | S | Lil Baby
+Girls Want Girls | Certified Lover Boy | 2021 | 70 | 58 | 60 | f,s | S | Lil Baby
 `);
 
 const KENDRICK = parseRows('kendrick-lamar', 'Kendrick Lamar', `
@@ -326,7 +330,7 @@ Hood Politics | To Pimp a Butterfly | 2015 | 58 | 88 | 62 | d
 Complexion (A Zulu Love) | To Pimp a Butterfly | 2015 | 58 | 88 | 45 | s,d,f |  | Rapsody
 Silent Hill | Mr. Morale & the Big Steppers | 2022 | 58 | 66 | 62 | f |  | Kodak Black
 peekaboo | GNX | 2024 | 58 | 70 | 80 | b,f |  | AzChike
-The Hillbillies | The Hillbillies | 2022 | 58 | 72 | 70 | f | S,U | Baby Keem
+The Hillbillies | The Hillbillies | 2023 | 58 | 72 | 70 | f | S,U | Baby Keem
 The Recipe | good kid, m.A.A.d city | 2012 | 56 | 72 | 60 | f | S | Dr. Dre
 FEEL. | DAMN. | 2017 | 55 | 86 | 55 | d
 Institutionalized | To Pimp a Butterfly | 2015 | 55 | 84 | 50 | d,f |  | Bilal, Anna Wise, Snoop Dogg
@@ -449,6 +453,7 @@ Raindrops (Insane) | Heroes & Villains (Metro Boomin) | 2022 | 55 | 70 | 55 | s,
 Type Shit | We Don't Trust You (Future & Metro Boomin) | 2024 | 70 | 72 | 85 | b,f |  | Future, Metro Boomin, Playboi Carti
 ZEZE | Dying to Live (Kodak Black) | 2018 | 80 | 65 | 72 | l,f | S | Kodak Black, Offset
 Dark Knight Dummo | Dark Knight Dummo (Trippie Redd) | 2017 | 68 | 64 | 82 | b,f | S,U | Trippie Redd
+Trance | Heroes & Villains (Metro Boomin) | 2022 | 74 | 74 | 58 | f,s |  | Metro Boomin, Young Thug
 `);
 
 const J_COLE = parseRows('j-cole', 'J. Cole', `
@@ -580,7 +585,7 @@ Cold Wind Blows | Recovery | 2010 | 50 | 82 | 82 | i,d | O
 Going Through Changes | Recovery | 2010 | 55 | 88 | 60 | s,d |
 Not Afraid | Recovery | 2010 | 92 | 82 | 80 | l,b | S
 No Love | Recovery | 2010 | 72 | 80 | 85 | b,f | S | Lil Wayne
-Space Bound | Recovery | 2010 | 60 | 88 | 50 | s,d |
+Space Bound | Recovery | 2010 | 60 | 88 | 50 | s,d | S
 Cinderella Man | Recovery | 2010 | 50 | 80 | 85 | b |
 Love the Way You Lie | Recovery | 2010 | 98 | 85 | 62 | l,s,f | S | Rihanna
 You're Never Over | Recovery | 2010 | 40 | 82 | 65 | o,d |
@@ -716,7 +721,7 @@ Diamonds from Sierra Leone (Remix) | Late Registration (Kanye West) | 2005 | 74 
 Excuse Me Miss | The Blueprint 2: The Gift & the Curse | 2002 | 72 | 70 | 55 | l,s,f | S | Pharrell
 Ain't No Ni**a | Reasonable Doubt | 1996 | 72 | 78 | 70 | l,f | S | Foxy Brown
 Tom Ford | Magna Carta Holy Grail | 2013 | 72 | 72 | 82 | b,l | S
-God Did | God Did (DJ Khaled) | 2022 | 72 | 85 | 65 | f,i | O | DJ Khaled, Rick Ross, Lil Wayne, John Legend, Fridayy
+God Did | God Did (DJ Khaled) | 2022 | 72 | 85 | 65 | f,i | S | DJ Khaled, Rick Ross, Lil Wayne, John Legend, Fridayy
 Money Ain't a Thang | Life in 1472 (Jermaine Dupri) | 1998 | 68 | 70 | 80 | b,f | S | Jermaine Dupri
 Mr. Carter | Tha Carter III (Lil Wayne) | 2008 | 68 | 80 | 60 | f,d | S | Lil Wayne
 Picasso Baby | Magna Carta Holy Grail | 2013 | 68 | 72 | 78 | b,l | S
@@ -926,11 +931,11 @@ Sweet November | Z | 2014 | 38 | 68 | 30 | s,d
 Get Behind Me (Interlude) | SOS Deluxe: Lana | 2024 | 35 | 64 | 30 | d,s | U
 Awkward | Ctrl (Deluxe) | 2022 | 35 | 64 | 40 | d,s | U
 Tread Carefully | Ctrl (Deluxe) | 2022 | 35 | 64 | 35 | d,s,o | U
-Ice.Moon | Z | 2014 | 34 | 68 | 35 | i,d | U
-Twenty Fourteen | Z | 2014 | 34 | 70 | 30 | i,d | U
+Ice.Moon | S | 2013 | 34 | 68 | 35 | i,d | U
+Twenty Fourteen | Z | 2014 | 34 | 70 | 30 | i,d | U,X
 Hiiijack | Z | 2014 | 32 | 64 | 40 | d | U
 Green Mile | Z | 2014 | 32 | 66 | 30 | d | U
-Sobriety | Z | 2014 | 32 | 66 | 35 | d | U
+Sobriety | Sobriety | 2014 | 32 | 66 | 35 | d | U
 Omega | Z | 2014 | 30 | 65 | 25 | d,o | U
 Shattered Ring | Z | 2014 | 30 | 65 | 30 | s,d | U
 `);
@@ -1158,7 +1163,7 @@ One Thing at a Time | One Thing at a Time | 2023 | 70 | 75 | 82 | i,b |
 Thinkin' Bout Me | One Thing at a Time | 2023 | 82 | 78 | 78 | l,b | S
 Everything I Love | One Thing at a Time | 2023 | 80 | 78 | 84 | l,b | S
 Man Made a Bar | One Thing at a Time | 2023 | 65 | 78 | 58 | f,s | S | Eric Church
-Cowgirls | One Thing at a Time | 2023 | 50 | 75 | 72 | f | | Ernest
+Cowgirls | One Thing at a Time | 2023 | 66 | 75 | 72 | f,l | S | Ernest
 '98 Braves | One Thing at a Time | 2023 | 55 | 85 | 62 | d |
 Tennessee Fan | One Thing at a Time | 2023 | 50 | 75 | 86 | b,d |
 Ain't That Some | One Thing at a Time | 2023 | 50 | 75 | 90 | b |

@@ -35,6 +35,8 @@ export interface ArtistShareInput {
   label?: string | null;
   /** The meme-style verdict; worked out from the result when left out. */
   verdict?: AlbumVerdict | null;
+  /** Pass the phone: the winner's name, whose album this is. */
+  owner?: string | null;
 }
 
 /** The verdict to show, from the input or worked out from the result. */
@@ -99,6 +101,17 @@ export function formatArtistShareText(input: ArtistShareInput): string {
   return lines.join('\n');
 }
 
+/** Pass-the-phone results for the group chat: everyone's sales in order, then where to play. */
+export function formatPartyShareText(input: { artistName: string; standings: { name: string; place: number; units: number }[]; url: string | null }): string {
+  const medal = ['🥇', '🥈', '🥉'];
+  return [
+    `📀 First Week · ${input.artistName} draft`,
+    ...input.standings.map((entry) => `${medal[entry.place - 1] ?? '▫️'} ${entry.name}: ${formatUnits(entry.units)}`),
+    ...(input.url ? ['', `Run it back: ${input.url}`] : []),
+    notAffiliatedLine(input.artistName),
+  ].join('\n');
+}
+
 export interface ArtistStoryText {
   brand: string;
   title: string;
@@ -123,18 +136,18 @@ export function artistStoryText(input: ArtistShareInput): ArtistStoryText {
   const from = cleanChallengerName(input.from);
   return {
     brand: 'FIRST WEEK · ARTIST MODE',
-    title: `My ${input.artistName} album`,
+    title: `${input.owner ? `${input.owner}'s` : 'My'} ${input.artistName} album`,
     units,
     unitsCaption: 'units in week one',
-    headline: versusLine(input.units, input.versus) ?? 'Seven songs on a $22 budget',
+    headline: (input.owner && input.versus ? `Beat ${input.versus.name} by ${formatUnits(Math.abs(input.units - input.versus.units))}` : versusLine(input.units, input.versus)) ?? 'Seven songs on a $22 budget',
     squares: artistSquares(input.picks),
     tracks: input.picks.map((pick) => ({
       slot: roleById(pick.role).name,
       title: pick.song.title,
       lead: pick.song.id === input.leadSingleId,
     })),
-    beat: `Beat ${from ? `${from}'s` : 'my'} ${units}`,
-    footer: `Same artist. Same week. Can you outsell me?`,
+    beat: input.owner ? `${input.owner} takes the week` : `Beat ${from ? `${from}'s` : 'my'} ${units}`,
+    footer: input.owner ? 'Think you can outsell them?' : 'Same artist. Same week. Can you outsell me?',
     disclaimer: notAffiliatedLine(input.artistName),
     tile: ['MY', input.artistName.toUpperCase(), 'ALBUM'],
     verdict: shareVerdict(input),

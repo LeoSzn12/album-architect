@@ -6,7 +6,7 @@
  */
 import { createSeededRandom } from '../seededRandom.ts';
 import { affordableSongs } from './draft.ts';
-import { HAND_SIZE, maxAffordable, roleFit, songPrice } from './rules.ts';
+import { HAND_SIZE, maxAffordable, roleById, roleFit, songPrice } from './rules.ts';
 import type { ArtistRoleId, ArtistSong } from './types.ts';
 
 export interface DealInput {
@@ -17,24 +17,47 @@ export interface DealInput {
   seed: string;
   /** Songs already dealt this round; a redeal shows new ones first. */
   avoid?: Set<string>;
+  /** Songs in the hand. The computer is dealt fewer than the player. */
+  size?: number;
 }
 
-export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, seed, avoid = new Set() }: DealInput): ArtistSong[] {
-  const random = createSeededRandom(seed);
+/** At least this many unseen songs for the slot before a paid redeal is offered. */
+export const MIN_FRESH_FOR_SLOT = 2;
+
+/**
+ * How many of a hand's songs suit the slot. Small slots (an artist has 6 to 12
+ * intros) keep some back, so the first round isn't the same hand every game
+ * and a redeal still has new ones to show.
+ */
+export function slotShare(taggedLeft: number, size = HAND_SIZE): number {
+  return Math.min(size - 1, taggedLeft, Math.max(4, Math.ceil(taggedLeft * 0.6)));
+}
+
+export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, seed, avoid = new Set(), size = HAND_SIZE }: DealInput): ArtistSong[] {
+  const target = roleById(role).targetEnergy;
   // Weighted shuffle: a song with fame 90 comes up about twice as often as one with fame 0.
-  const key = new Map(available.map((song) => [song.id, random() ** (1 / (1 + song.fame / 90))]));
-  const order = (songs: ArtistSong[]) =>
-    [...songs].sort((a, b) => Number(avoid.has(a.id)) - Number(avoid.has(b.id)) || key.get(b.id)! - key.get(a.id)! || a.id.localeCompare(b.id));
-  const tagged = order(available.filter((song) => song.roles.includes(role)));
-  const others = order(available.filter((song) => !song.roles.includes(role)));
-  // Mostly songs tagged for this slot, plus one wild card from the rest.
+  // Each song's roll comes from its own id, so one song more or less on the board
+  // never changes the rest of the hand.
+  const key = new Map<string, number>();
+  const nearKey = new Map<string, number>();
+  for (const song of available) {
+    const roll = createSeededRandom(`${seed}::${song.id}`)();
+    key.set(song.id, roll ** (1 / (1 + song.fame / 90)));
+    // Songs from other slots: ones close to this slot's energy come up more often.
+    const near = 1 + 3 * Math.max(0, 1 - Math.abs(song.energy - target) / 30);
+    nearKey.set(song.id, roll ** (1 / ((1 + song.fame / 90) * near)));
+  }
+  const order = (songs: ArtistSong[], by: Map<string, number>) => [...songs].sort((a, b) => by.get(b.id)! - by.get(a.id)! || (a.id < b.id ? -1 : 1));
+  const tagged = order(available.filter((song) => song.roles.includes(role)), key);
+  const others = order(available.filter((song) => !song.roles.includes(role)), nearKey);
+  // Songs tagged for this slot (see slotShare), then the closest of the rest.
   // After a reshuffle, songs not seen yet this round come first, even from
   // other slots, so paying for a new hand really shows new songs.
   const fresh = (songs: ArtistSong[]) => songs.filter((song) => !avoid.has(song.id));
   const seen = (songs: ArtistSong[]) => songs.filter((song) => avoid.has(song.id));
-  const hand = fresh(tagged).slice(0, HAND_SIZE - 1);
+  const hand = fresh(tagged).slice(0, slotShare(fresh(tagged).length, size));
   for (const song of [...fresh(others), ...fresh(tagged), ...seen(tagged), ...seen(others)]) {
-    if (hand.length >= HAND_SIZE) break;
+    if (hand.length >= size) break;
     if (!hand.includes(song)) hand.push(song);
   }
   const payable = affordableSongs(available, budgetLeft, roundsLeftAfterThis);
@@ -61,13 +84,22 @@ export function canStillFinish(available: ArtistSong[], budgetLeft: number, roun
 
 /**
  * True when a paid redeal can show a whole new hand: enough songs not dealt
- * yet this round, and at least two of them (or one, if only one is left) the
- * player can still pay for after the fee. Otherwise the redeal isn't offered,
- * so paying for a new hand never brings back songs already seen.
+ * yet this round, some of them for this slot, and at least two (or one, if
+ * only one is left) the player can still pay for after the fee. Otherwise the
+ * redeal isn't offered, so nobody pays for songs they've seen or a hand with
+ * nothing for the slot.
  */
-export function hasFreshHand(available: ArtistSong[], seen: Set<string>, budgetLeft: number, roundsLeftAfterThis: number, fee: number): boolean {
+export function hasFreshHand(
+  available: ArtistSong[],
+  seen: Set<string>,
+  role: ArtistRoleId,
+  budgetLeft: number,
+  roundsLeftAfterThis: number,
+  fee: number,
+): boolean {
   const fresh = available.filter((song) => !seen.has(song.id));
   if (fresh.length < HAND_SIZE) return false;
+  if (fresh.filter((song) => song.roles.includes(role)).length < MIN_FRESH_FOR_SLOT) return false;
   const payable = affordableSongs(available, budgetLeft - fee, roundsLeftAfterThis);
   const freshIds = new Set(fresh.map((song) => song.id));
   return payable.filter((song) => freshIds.has(song.id)).length >= Math.min(2, payable.length);

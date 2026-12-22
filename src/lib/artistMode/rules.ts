@@ -22,6 +22,8 @@ export const ARTIST_BUDGET = 22;
 
 /** Songs dealt to you each round. You pick from these, or pay to change them. */
 export const HAND_SIZE = 12;
+/** Songs dealt to the computer. Fewer than you get, so more choice for you doesn't make it stronger. */
+export const CPU_HAND_SIZE = 8;
 /** Redeal this round's hand. Comes out of the same $22 as the songs. */
 export const RESHUFFLE_FEE = 3;
 /** Once per draft: pick any song still on the board, for this fee plus the song's price. */

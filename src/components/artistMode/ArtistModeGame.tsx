@@ -1,12 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, ChevronLeft, Loader2, Pause, Play, Search, Share2, Shuffle, Smartphone, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
-import { ConfirmModal } from '@/components/ConfirmModal';
 import { ARTIST_CATALOGS, getArtistCatalog } from '@/data/artistCatalogs';
-import { withoutMissingSongs } from '@/lib/artistMode/songCheck';
-import { checkUnsureSongs, knownMissing } from '@/lib/artistMode/songVerify';
+import { playableCatalog } from '@/lib/artistMode/songCheck';
+import { loadSavedDraft, resumeDraft, saveParty, saveSolo, storeDraft, type ResumedDraft } from '@/lib/artistMode/savedDraft';
 import {
   artistChallengeHeadline,
   buildArtistChallengeUrl,
@@ -26,6 +25,7 @@ import {
   artistShareFileName,
   artistSquares,
   formatArtistShareText,
+  formatPartyShareText,
   renderArtistShareImage,
   saveArtistImage,
   shareArtistResult,
@@ -77,6 +77,7 @@ import {
   playerPick,
   priceCap,
   reshuffle,
+  reshuffleBlock,
   songsForRound,
   startMatch,
   suggestions,
@@ -89,6 +90,7 @@ import {
 } from '@/lib/artistMode/session';
 import { PROMO_FULL_DOLLARS, PROMO_UNITS_PER_DOLLAR, type ArtistScoreParts } from '@/lib/artistMode/scoring';
 import type { ArtistPick, ArtistRoleId, ArtistSong } from '@/lib/artistMode/types';
+import { albumVerdict, type AlbumVerdict } from '@/lib/artistMode/verdict';
 import {
   playAirhornSound,
   playCrowdCheerSound,
@@ -112,6 +114,8 @@ const LEVELS: { id: CpuLevel; label: string; detail: string }[] = [
 
 /** How long the computer "thinks" after your pick, so you see its answer land. */
 const RIVAL_BEAT_MS = 650;
+/** A new hand ignores taps this long, so a double tap on the last screen never drafts a song. */
+const SETTLE_MS = 400;
 /** How many Wildcard search results show at once. */
 const WILDCARD_RESULTS = 12;
 
@@ -144,6 +148,20 @@ function useSound() {
   return { enabled, toggle };
 }
 
+function SoundButton({ sound }: { sound: ReturnType<typeof useSound> }) {
+  return (
+    <button
+      type="button"
+      onClick={sound.toggle}
+      aria-pressed={sound.enabled}
+      aria-label={sound.enabled ? 'Turn sound effects off' : 'Turn sound effects on'}
+      className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full text-zinc-400 hover:text-white"
+    >
+      {sound.enabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+    </button>
+  );
+}
+
 /** Artist mode: draft 7 songs from one artist on a $22 budget, then see who sells more in week one. */
 export function ArtistModeGame() {
   const [artistId, setArtistId] = useState(ARTIST_CATALOGS[0].id);
@@ -152,7 +170,8 @@ export function ArtistModeGame() {
   const [result, setResult] = useState<ArtistMatchResult | null>(null);
   const [challenge, setChallenge] = useState<ResolvedArtistChallenge | null>(null);
   const [challengeNotice, setChallengeNotice] = useState<string | null>(null);
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  /** A draft left on this device, offered on the first screen. */
+  const [saved, setSaved] = useState<ResumedDraft | null>(null);
   const [mode, setMode] = useState<GameMode>('computer');
   const [names, setNames] = useState<string[]>(['', '']);
   const [party, setParty] = useState<PartyMatch | null>(null);
@@ -168,16 +187,18 @@ export function ArtistModeGame() {
     queueMicrotask(() => {
       setToday(dailyKey(new Date()));
       setDailyRecord(loadDailyRecord());
+      const draft = loadSavedDraft();
+      const resumed = draft ? resumeDraft(draft, ARTIST_CATALOGS) : null;
+      if (draft && !resumed) storeDraft(null);
+      setSaved(resumed);
     });
   }, []);
   const sound = useSound();
 
-  // A friend's challenge comes in the link. Read it once, then take it out of the address
-  // so a reload never drops you back into someone else's challenge.
+  // A friend's challenge comes in the link. It stays in the address until you start it or
+  // turn it down, so a reload or "Open in Safari" keeps it.
   useEffect(() => {
     const loaded = loadArtistChallenge(window.location.search, ARTIST_CATALOGS);
-    const cleaned = stripArtistChallengeParams(window.location.href);
-    if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
     if (!loaded) return;
     queueMicrotask(() => {
       if (!loaded.ok) {
@@ -191,38 +212,97 @@ export function ArtistModeGame() {
     });
   }, []);
 
-  const drafting = Boolean(match && !result) || Boolean(party && !standings);
   const playing = Boolean(match || party);
+  /** Choosing a song: that screen has its own Home and sound buttons. */
+  const picking = Boolean(match && !isDraftDone(match)) || Boolean(party && !isPartyDone(party) && !party.handoff);
 
-  // While you pick an artist, quietly check that artist's unsure songs against
-  // Apple and Deezer. Songs neither store can find are left out of your next match.
+  // Every move is kept on this device, so a reload, a call or the Back button never loses a draft.
   useEffect(() => {
-    if (playing) return;
-    const catalog = getArtistCatalog(artistId);
-    if (!catalog) return;
-    let cancelled = false;
-    void checkUnsureSongs(catalog.songs, () => cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [artistId, playing]);
+    if (match && !result) storeDraft(saveSolo(match, challenge, daily, Date.now()));
+    else if (party && !standings) storeDraft(saveParty(party, Date.now()));
+  }, [match, result, party, standings, challenge, daily]);
 
-  // Leaving the page mid-draft loses the draft, so the browser asks first.
+  const goHome = useCallback(() => {
+    snippet.stop();
+    // Leaving mid-draft keeps it: the first screen offers to carry on.
+    setSaved(
+      match && !result
+        ? { kind: 'solo', match, challenge, daily }
+        : party && !standings
+          ? { kind: 'party', party: { ...party, handoff: !isPartyDone(party) } }
+          : null,
+    );
+    setMatch(null);
+    setResult(null);
+    setParty(null);
+    setStandings(null);
+    setDaily(null);
+    setChallenge(null);
+    setChallengeNotice(null);
+    window.scrollTo({ top: 0 });
+  }, [match, result, party, standings, challenge, daily, snippet]);
+
+  // The phone's Back button goes back to the artist list instead of out of the game.
+  const onBack = useRef(goHome);
   useEffect(() => {
-    if (!drafting) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
+    onBack.current = goHome;
+  }, [goHome]);
+  const inHistory = useRef(false);
+  useEffect(() => {
+    const back = () => {
+      if (!inHistory.current) return;
+      inHistory.current = false;
+      onBack.current();
     };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [drafting]);
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+  const leave = () => {
+    if (inHistory.current) window.history.back();
+    else goHome();
+  };
+
+  /** Common to every way into a draft: the challenge link leaves the address, and Back leads here. */
+  const enter = () => {
+    snippet.stop();
+    setSaved(null);
+    const cleaned = stripArtistChallengeParams(window.location.href);
+    if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
+    if (!inHistory.current) {
+      window.history.pushState(window.history.state, '', window.location.href);
+      inHistory.current = true;
+    }
+    window.scrollTo({ top: 0 });
+  };
+
+  const resume = () => {
+    if (!saved) return;
+    enter();
+    setResult(null);
+    setStandings(null);
+    if (saved.kind === 'party') {
+      setMode('party');
+      setParty(saved.party);
+      return;
+    }
+    setChallenge(saved.challenge);
+    setDaily(saved.daily);
+    setArtistId(saved.match.catalog.id);
+    setMatch(saved.match);
+  };
+
+  const declineChallenge = () => {
+    const cleaned = stripArtistChallengeParams(window.location.href);
+    if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
+    setChallenge(null);
+    setChallengeNotice(null);
+  };
 
   const begin = (next: ArtistMatch) => {
-    snippet.stop();
+    enter();
     setResult(null);
     setMatch(next);
     countPlay('game-started');
-    window.scrollTo({ top: 0 });
   };
 
   const startDaily = () => {
@@ -231,24 +311,23 @@ export function ArtistModeGame() {
     setToday(key);
     setDaily(key);
     setArtistId(catalog.id);
-    begin(startMatch(withoutMissingSongs(catalog, knownMissing()), 'normal', new Date(), dailySeed(key)));
+    begin(startMatch(playableCatalog(catalog), 'normal', new Date(), dailySeed(key)));
   };
 
   const start = () => {
     const catalog = getArtistCatalog(artistId);
     if (!catalog) return;
     setDaily(null);
-    const ready = withoutMissingSongs(catalog, knownMissing());
+    const ready = playableCatalog(catalog);
     if (mode === 'party') beginParty(startParty(ready, names, new Date(), newSeed()));
     else begin(startMatch(ready, level, new Date(), newSeed()));
   };
 
   const beginParty = (next: PartyMatch) => {
-    snippet.stop();
+    enter();
     setStandings(null);
     setParty(next);
     countPlay('game-started');
-    window.scrollTo({ top: 0 });
   };
 
   const partyMove = (songId: string, options: PickOptions = {}) => {
@@ -265,6 +344,7 @@ export function ArtistModeGame() {
     const scored = finishParty(party);
     if (!scored) return;
     snippet.stop();
+    storeDraft(null);
     setStandings(scored);
     countPlay('game-finished');
     window.scrollTo({ top: 0 });
@@ -294,25 +374,12 @@ export function ArtistModeGame() {
 
   const redeal = () => setMatch((current) => (current ? reshuffle(current) : current));
 
-  const leave = () => {
-    snippet.stop();
-    setConfirmLeave(false);
-    setMatch(null);
-    setResult(null);
-    setParty(null);
-    setStandings(null);
-    setDaily(null);
-    setChallenge(null);
-    setChallengeNotice(null);
-  };
-
-  const askToLeave = () => (drafting ? setConfirmLeave(true) : leave());
-
   const drop = () => {
     if (!match) return;
     snippet.stop();
     const finished = challenge ? finishChallenge(match, challenge) : finishMatch(match);
     setResult(finished);
+    if (finished) storeDraft(null);
     if (daily && finished) {
       const next = recordDaily(dailyRecord, daily, finished.player.units);
       setDailyRecord(next);
@@ -325,11 +392,11 @@ export function ArtistModeGame() {
   return (
     <main className="min-h-screen bg-[#08080c] px-4 pb-28 pt-5 text-zinc-200 sm:px-6">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
-        <nav className="flex items-center justify-between">
+        {!picking && <nav className="flex items-center justify-between">
           {playing ? (
             <button
               type="button"
-              onClick={askToLeave}
+              onClick={leave}
               aria-label="Home: back to the artist list"
               className="flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 px-3 text-sm font-bold text-zinc-200 hover:border-white/30 hover:text-white"
             >
@@ -342,24 +409,16 @@ export function ArtistModeGame() {
           )}
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-widest text-rose-400">Artist mode · Beta</span>
-            <button
-              type="button"
-              onClick={sound.toggle}
-              aria-pressed={sound.enabled}
-              aria-label={sound.enabled ? 'Turn sound effects off' : 'Turn sound effects on'}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-400 hover:text-white"
-            >
-              {sound.enabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
-            </button>
+            <SoundButton sound={sound} />
           </div>
-        </nav>
+        </nav>}
 
         {challengeNotice && !playing && (
           <p role="status" className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] px-4 py-3 text-sm text-amber-100">
             {challengeNotice}
           </p>
         )}
-        {!playing && challenge && <ChallengeIntro challenge={challenge} onStart={() => begin(startChallengeMatch(challenge))} onDecline={leave} />}
+        {!playing && challenge && <ChallengeIntro challenge={challenge} onStart={() => begin(startChallengeMatch(challenge))} onDecline={declineChallenge} />}
         {!playing && !challenge && (
           <Setup
             artistId={artistId}
@@ -374,6 +433,8 @@ export function ArtistModeGame() {
             today={today}
             dailyRecord={dailyRecord}
             onDaily={startDaily}
+            saved={saved}
+            onResume={resume}
           />
         )}
         {party && !isPartyDone(party) && party.handoff && <HandOff party={party} onReady={showHand} />}
@@ -384,10 +445,10 @@ export function ArtistModeGame() {
             onPick={partyMove}
             onReshuffle={() => setParty((current) => (current ? partyReshuffle(current) : current))}
             snippet={snippet}
-            soundOn={sound.enabled}
+            sound={sound}
             toBeat={null}
             party={party}
-            onHome={askToLeave}
+            onHome={leave}
           />
         )}
         {party && isPartyDone(party) && !standings && <PartyDrop party={party} soundOn={sound.enabled} onDrop={dropParty} />}
@@ -406,9 +467,9 @@ export function ArtistModeGame() {
             onPick={pickSong}
             onReshuffle={redeal}
             snippet={snippet}
-            soundOn={sound.enabled}
+            sound={sound}
             toBeat={challenge ? { name: challenge.rivalName, units: challenge.units } : null}
-            onHome={askToLeave}
+            onHome={leave}
           />
         )}
         {match && isDraftDone(match) && !result && (
@@ -432,16 +493,6 @@ export function ArtistModeGame() {
           affiliated with any artist or label.
         </p>
       </div>
-      <ConfirmModal
-        isOpen={confirmLeave}
-        title="Leave this draft?"
-        message="Your picks so far won't be saved."
-        confirmText="Leave"
-        cancelText="Keep drafting"
-        isDestructive
-        onConfirm={leave}
-        onCancel={() => setConfirmLeave(false)}
-      />
     </main>
   );
 }
@@ -479,6 +530,8 @@ function Setup({
   today,
   dailyRecord,
   onDaily,
+  saved,
+  onResume,
 }: {
   artistId: string;
   setArtistId: (id: string) => void;
@@ -492,6 +545,8 @@ function Setup({
   today: string | null;
   dailyRecord: DailyRecord;
   onDaily: () => void;
+  saved: ResumedDraft | null;
+  onResume: () => void;
 }) {
   const chosen = getArtistCatalog(artistId);
   const todays = today ? dailyArtist(ARTIST_CATALOGS, today) : null;
@@ -510,6 +565,8 @@ function Setup({
         </p>
       </header>
 
+      {saved && <ResumeCard saved={saved} onResume={onResume} />}
+
       {todays && today && (
         <button
           type="button"
@@ -523,7 +580,7 @@ function Setup({
             </span>
             <span className="block truncate text-[17px] font-black text-white">{todays.name}</span>
             <span className="block text-xs text-zinc-400">
-              {todaysBest ? `Your best today: ${units(todaysBest)}` : 'Same artist and first hand for everyone today'}
+              {todaysBest ? `Your best today: ${units(todaysBest)}` : 'Same songs for everyone'}
               {streak > 1 ? ` · ${streak}-day streak` : ''}
             </span>
           </span>
@@ -573,10 +630,7 @@ function Setup({
               }`}
             >
               <ArtistTile name={catalog.name} />
-              <span className="min-w-0">
-                <span className="block truncate text-[15px] font-black text-white">{catalog.name}</span>
-                <span className="block text-xs text-zinc-400">{catalog.songs.length} songs</span>
-              </span>
+              <span className="min-w-0 text-[15px] font-black leading-tight text-white">{catalog.name}</span>
             </button>
           ))}
         </div>
@@ -638,22 +692,24 @@ function Setup({
       </fieldset>
       )}
 
-      <ul className="grid grid-cols-2 gap-2 text-[13px] font-bold leading-5 text-zinc-200" aria-label="How it works">
-        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-          <span className="text-xl" aria-hidden="true">🎬</span> 7 rounds, Intro to Outro
-        </li>
-        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-          <span className="text-xl" aria-hidden="true">🃏</span> {HAND_SIZE} songs a round
-        </li>
-        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-          <span className="text-xl" aria-hidden="true">💵</span> Hits cost more ($1 to $5)
-        </li>
-        <li className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
-          <span className="text-xl" aria-hidden="true">{party ? '🔄' : '⭐'}</span> {party ? 'Pass the phone each pick' : 'Pick a lead single, drop it'}
-        </li>
-      </ul>
-
-      <PromoTip />
+      <details className="rounded-2xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
+        <summary className="cursor-pointer text-sm font-bold text-zinc-300">How it works</summary>
+        <ul className="mt-3 grid grid-cols-2 gap-2 text-[13px] font-bold leading-5 text-zinc-200">
+          {[
+            ['🎬', '7 rounds, Intro to Outro'],
+            ['🃏', `${HAND_SIZE} songs a round`],
+            ['💵', 'Hits cost more ($1 to $5)'],
+            party ? ['🔄', 'Pass the phone each pick'] : ['⭐', 'Pick a lead single, drop it'],
+          ].map(([icon, text]) => (
+            <li key={text} className="flex items-center gap-2 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+              <span className="text-xl" aria-hidden="true">{icon}</span> {text}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-2">
+          <PromoTip />
+        </div>
+      </details>
 
       <div className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-white/[0.06] bg-[#08080c]/95 px-4 pt-3 backdrop-blur">
         <button
@@ -665,6 +721,37 @@ function Setup({
         </button>
       </div>
     </section>
+  );
+}
+
+/** The draft you left, one tap away. */
+function ResumeCard({ saved, onResume }: { saved: ResumedDraft; onResume: () => void }) {
+  const catalog = saved.kind === 'party' ? saved.party.catalog : saved.match.catalog;
+  const round = saved.kind === 'party' ? saved.party.round : saved.match.round;
+  const picks = saved.kind === 'party' ? saved.party.moves.map((entry) => entry.pick) : saved.match.player;
+  const versus = saved.kind === 'party' ? saved.party.players.map((player) => player.name).join(', ') : `vs ${saved.match.cpu.name}`;
+  return (
+    <button
+      type="button"
+      onClick={onResume}
+      className="flex min-h-16 flex-col gap-2 rounded-2xl border border-emerald-300/40 bg-emerald-300/[0.08] px-3 py-3 text-left transition hover:border-emerald-300/70 active:scale-[0.99]"
+    >
+      <span className="flex items-center gap-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-[11px] font-bold uppercase tracking-wide text-emerald-300">Your draft · {Math.min(round + 1, ARTIST_ROLES.length)}/{ARTIST_ROLES.length}</span>
+          <span className="block truncate text-[17px] font-black text-white">{catalog.name}</span>
+          <span className="block truncate text-xs text-zinc-400">{versus}</span>
+        </span>
+        <span className="flex-shrink-0 rounded-full bg-emerald-300 px-3 py-2 text-sm font-black text-black">Continue</span>
+      </span>
+      {picks.length > 0 && (
+        <span className="flex gap-1">
+          {picks.slice(-8).map((pick) => (
+            <SongCover key={pick.song.id} song={pick.song} className="h-8 w-8 rounded-md" />
+          ))}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -712,7 +799,7 @@ function PlayButton({ song, snippet, small = false }: { song: ArtistSong; snippe
       type="button"
       aria-label={label}
       title={status === 'none' ? 'No preview found' : undefined}
-      onClick={() => snippet.toggle(song.id, song.title, song.artist)}
+      onClick={() => snippet.toggle(song.id, song.title, song.artist, [albumQuery(song).owner, ...song.features])}
       className={`flex flex-shrink-0 items-center justify-center rounded-full border text-white backdrop-blur transition ${
         small ? 'h-10 w-10' : 'h-11 w-11'
       } ${status === 'playing' ? 'border-rose-300 bg-rose-500/80' : small ? 'border-white/20 bg-black/55 hover:bg-black/75' : 'border-white/10 bg-white/[0.05] hover:bg-white/10'}`}
@@ -804,7 +891,7 @@ function SongCard({
             </span>
           )}
         </span>
-        <span className="mt-1.5 line-clamp-2 px-0.5 text-[13px] font-black leading-tight text-white">{song.title}</span>
+        <span className="mt-1.5 line-clamp-2 break-words px-0.5 text-[13px] font-black leading-tight text-white">{song.title}</span>
         {reason ? (
           <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-amber-200">{shortReason(reason)}</span>
         ) : song.isSingle ? (
@@ -878,7 +965,7 @@ function DraftRound({
   onPick,
   onReshuffle,
   snippet,
-  soundOn,
+  sound,
   toBeat,
   party,
   onHome,
@@ -887,16 +974,17 @@ function DraftRound({
   onPick: (songId: string, options?: PickOptions) => void;
   onReshuffle: () => void;
   snippet: ReturnType<typeof useSnippet>;
-  soundOn: boolean;
+  sound: ReturnType<typeof useSound>;
   toBeat: { name: string; units: number } | null;
   /** Pass the phone: whose turn it is and everyone's albums. */
   party?: PartyMatch;
-  /** Back to the artist list, after a check that the draft can be dropped. */
+  /** Back to the artist list. The draft is kept. */
   onHome: () => void;
 }) {
   const rows = albumRows(match, party);
   const turnName = party ? party.players[currentPlayer(party)]?.name : null;
-  const [busy, setBusy] = useState(false);
+  const soundOn = sound.enabled;
+  const [busy, setBusy] = useState(true);
   const [wildOpen, setWildOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [lastPick, setLastPick] = useState<ArtistPick | null>(null);
@@ -918,12 +1006,23 @@ function DraftRound({
   const cap = priceCap(match);
   const tight = cap <= 2;
   const reshuffleOpen = canReshuffle(match);
+  const reshuffleShut = reshuffleBlock(match) === 'songs' ? `No new songs for ${role.name}` : 'Not enough $';
   const wildcardOpen = canUseWildcard(match);
   const wildcardGone = wildcardUsed(match.player);
 
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
+  useEffect(() => {
+    timer.current = setTimeout(() => setBusy(false), SETTLE_MS);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
+
+  // The tapped card is gone after a pick, so move focus to the new slot's name.
+  const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const firstRound = useRef(match.round);
+  useEffect(() => {
+    if (match.round !== firstRound.current) headingRef.current?.focus({ preventScroll: true });
+  }, [match.round]);
 
   const pick = (song: ArtistSong, options: PickOptions = {}) => {
     if (busy) return;
@@ -935,6 +1034,7 @@ function DraftRound({
     setLastPick({ role: role.id, song, ...(options.wildcard ? { wildcard: true } : {}) });
     onPick(song.id, options);
     sectionRef.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setBusy(false), RIVAL_BEAT_MS);
   };
 
@@ -955,29 +1055,27 @@ function DraftRound({
   return (
     <section ref={sectionRef} aria-labelledby="round-title" className="flex scroll-mt-2 flex-col gap-3">
       <header className="sticky top-0 z-10 -mx-4 border-b border-white/[0.06] bg-[#08080c]/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex min-w-0 items-center gap-2 text-xs font-bold text-zinc-400">
-              <button
-                type="button"
-                onClick={onHome}
-                aria-label="Home: back to the artist list"
-                className="-my-2 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full border border-white/10 text-base hover:border-white/30"
-              >
-                <span aria-hidden="true">🏠</span>
-              </button>
-              <span className="truncate">
-                {turnName ? <span className="text-white">{turnName}&apos;s pick · </span> : null}
-                {match.catalog.name} · {match.round + 1}/{ARTIST_ROLES.length}
-              </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onHome}
+            aria-label="Home. Your draft is kept"
+            className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/10 text-lg hover:border-white/30"
+          >
+            <span aria-hidden="true">🏠</span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-bold text-zinc-400">
+              {turnName ? <span className="text-white">{turnName}&apos;s pick · </span> : null}
+              {match.catalog.name} · {match.round + 1}/{ARTIST_ROLES.length}
             </p>
-            <h1 id="round-title" className="flex items-center gap-2 text-2xl font-black text-white">
-              <span aria-hidden="true">{ROLE_ICON[role.id]}</span>
-              {role.name}
+            <h1 id="round-title" ref={headingRef} tabIndex={-1} className="truncate text-2xl font-black leading-tight text-white outline-none">
+              <span aria-hidden="true">{ROLE_ICON[role.id]}</span> {role.name}
             </h1>
           </div>
-          <div className="text-right">
-            <p className={`text-2xl font-black tabular-nums ${tight ? 'text-amber-300' : 'text-white'}`}>${money}</p>
+          <SoundButton sound={sound} />
+          <div className="flex-shrink-0 text-right">
+            <p className={`text-2xl font-black leading-tight tabular-nums ${tight ? 'text-amber-300' : 'text-white'}`}>${money}</p>
             <p className="text-[11px] font-bold text-zinc-400">Max ${cap} now</p>
           </div>
         </div>
@@ -997,16 +1095,12 @@ function DraftRound({
       </header>
 
       {match.round === 0 && match.reshuffles === 0 && (
-        <ul className="grid grid-cols-2 gap-1.5 text-xs font-bold text-zinc-200" aria-label="How to play">
-          <li className="col-span-2 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-amber-100">
-            {marketIcon(match.market.id)} {match.market.description} 🔥 songs get a lift.
-          </li>
-          <li className="rounded-xl bg-white/[0.04] px-3 py-2">👆 Tap a song to pick it</li>
-          <li className="rounded-xl bg-white/[0.04] px-3 py-2">▶️ Tap play to hear it</li>
-          <li className="rounded-xl bg-white/[0.04] px-3 py-2">🟨 Gold = suggested</li>
-          <li className="rounded-xl bg-white/[0.04] px-3 py-2">📣 Leftover $ = promo</li>
-          <li className="col-span-2 rounded-xl bg-white/[0.04] px-3 py-2">🚫 Once anyone picks a song, it&apos;s gone for everyone</li>
-        </ul>
+        <div className="flex flex-col gap-1.5">
+          <p className="text-center text-lg font-black text-white">👆 Tap a cover to draft it</p>
+          <p className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-center text-xs font-bold text-amber-100">
+            {marketIcon(match.market.id)} {match.market.description} 🔥 = sells more
+          </p>
+        </div>
       )}
 
       <div aria-live="polite" className="flex flex-col gap-1.5">
@@ -1076,13 +1170,13 @@ function DraftRound({
           type="button"
           onClick={redeal}
           disabled={busy || !reshuffleOpen}
-          aria-label={reshuffleOpen ? `Reshuffle: deal ${HAND_SIZE} new songs for $${RESHUFFLE_FEE}` : 'Reshuffle: not enough money left to finish your album'}
+          aria-label={reshuffleOpen ? `Reshuffle: deal ${HAND_SIZE} new songs for $${RESHUFFLE_FEE}` : `New hand: ${reshuffleShut}`}
           className="flex min-h-12 flex-col items-center justify-center rounded-2xl border border-white/15 px-3 py-2 text-sm font-black text-white transition hover:border-white/40 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
         >
           <span className="flex items-center gap-1.5">
             <Shuffle className="h-4 w-4" aria-hidden="true" /> New hand · ${RESHUFFLE_FEE}
           </span>
-          <span className="text-[11px] font-bold text-zinc-400">{reshuffleOpen ? `${HAND_SIZE} new songs` : 'Not enough $'}</span>
+          <span className="text-[11px] font-bold text-zinc-400">{reshuffleOpen ? `${HAND_SIZE} new songs` : reshuffleShut}</span>
         </button>
         <button
           type="button"
@@ -1183,7 +1277,7 @@ function AlbumSoFar({ rows }: { rows: AlbumRow[] }) {
               {rows.map((row) => {
                 const pick = row.picks.find((entry) => entry.role === role.id);
                 return (
-                  <td key={row.label} className={`truncate py-0.5 pr-2 ${pick ? (row.current ? 'text-white' : 'text-zinc-300') : 'text-zinc-600'}`}>
+                  <td key={row.label} className={`truncate py-0.5 pr-2 ${pick ? (row.current ? 'text-white' : 'text-zinc-300') : 'text-zinc-500'}`}>
                     {pick ? pick.song.title : 'Open'}
                   </td>
                 );
@@ -1233,7 +1327,7 @@ function LeadSinglePick({
             return (
               <li key={pick.song.id} className="flex items-center gap-2">
                 <label
-                  className={`flex min-h-16 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 ${
+                  className={`flex min-h-16 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 focus-within:ring-2 focus-within:ring-white ${
                     checked ? 'border-rose-400/70 bg-rose-400/10' : 'border-white/[0.08] bg-white/[0.02]'
                   }`}
                 >
@@ -1318,9 +1412,9 @@ function Receipt({ title, picks, total, reasons }: { title: string; picks: Artis
 }
 
 /** Your album as seven covers, each with its slot picture; the lead single gets a star. */
-function AlbumCovers({ picks, leadSingleId }: { picks: ArtistPick[]; leadSingleId: string | null }) {
+function AlbumCovers({ picks, leadSingleId, label }: { picks: ArtistPick[]; leadSingleId: string | null; label: string }) {
   return (
-    <ol className="grid grid-cols-7 gap-1.5" aria-label="Your tracklist">
+    <ol className="grid grid-cols-7 gap-1.5" aria-label={label}>
       {picks.map((pick) => (
         <li key={pick.song.id} className="flex flex-col items-center gap-1">
           <span className="relative block w-full">
@@ -1374,6 +1468,57 @@ function useCountUp(done: boolean): number {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
   return progress;
+}
+
+/** The meme-style card: a big caption, one roast and the covers. */
+function VerdictCard({
+  verdict,
+  picks,
+  leadSingleId,
+  landed,
+  owner = null,
+  onSave,
+  saveState,
+}: {
+  verdict: AlbumVerdict;
+  picks: ArtistPick[];
+  leadSingleId: string | null;
+  landed: boolean;
+  /** Whose album, when it isn't the player's own. */
+  owner?: string | null;
+  /** Null while the picture is being drawn. */
+  onSave: (() => void) | null;
+  saveState: 'idle' | 'saved' | 'failed';
+}) {
+  return (
+    <div
+      className={`flex flex-col items-center gap-2 rounded-3xl border border-amber-300/30 bg-gradient-to-b from-amber-300/[0.12] to-rose-500/[0.06] p-4 text-center transition-opacity duration-300 ${
+        landed ? 'opacity-100' : 'opacity-0'
+      }`}
+    >
+      <p className="text-5xl leading-none" aria-hidden="true">
+        {verdict.emoji}
+      </p>
+      <p className="text-3xl font-black uppercase leading-tight tracking-tight text-white">{verdict.caption}</p>
+      <p className="text-sm font-bold text-amber-200">{verdict.roast}</p>
+      <div className="mt-1 w-full">
+        <AlbumCovers picks={picks} leadSingleId={leadSingleId} label={owner ? `${owner}'s tracklist` : 'Your tracklist'} />
+      </div>
+      <button
+        type="button"
+        onClick={onSave ?? undefined}
+        disabled={!onSave}
+        className="mt-1 flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition hover:bg-zinc-200 active:scale-95 disabled:bg-white/20 disabled:text-zinc-400"
+      >
+        <span aria-hidden="true">📸</span> {saveState === 'saved' ? 'Saved' : 'Save image'}
+      </button>
+      {saveState === 'failed' && (
+        <p role="status" className="text-xs text-zinc-400">
+          Couldn&apos;t save here. Take a screenshot instead.
+        </p>
+      )}
+    </div>
+  );
 }
 
 function Results({
@@ -1516,45 +1661,7 @@ function Results({
         )}
       </header>
 
-      <div
-        className={`flex flex-col items-center gap-2 rounded-3xl border border-amber-300/30 bg-gradient-to-b from-amber-300/[0.12] to-rose-500/[0.06] p-4 text-center transition-opacity duration-300 ${
-          landed ? 'opacity-100' : 'opacity-0'
-        }`}
-        aria-label={`Verdict: ${verdict.caption}. ${verdict.roast}`}
-      >
-        <p className="text-5xl leading-none" aria-hidden="true">
-          {verdict.emoji}
-        </p>
-        <p className="text-3xl font-black uppercase leading-tight tracking-tight text-white" aria-hidden="true">
-          {verdict.caption}
-        </p>
-        <p className="text-sm font-bold text-amber-200" aria-hidden="true">
-          {verdict.roast}
-        </p>
-        <div className="mt-1 w-full">
-          <AlbumCovers picks={match.player} leadSingleId={match.leadSingleId} />
-        </div>
-        <button
-          type="button"
-          onClick={saveImage}
-          disabled={!image}
-          className="mt-1 flex min-h-11 items-center justify-center gap-2 rounded-full bg-white px-5 text-sm font-black text-black transition hover:bg-zinc-200 active:scale-95 disabled:bg-white/20 disabled:text-zinc-400"
-        >
-          <span aria-hidden="true">📸</span> {saveState === 'saved' ? 'Saved' : 'Save image'}
-        </button>
-        {saveState === 'failed' && (
-          <p role="status" className="text-xs text-zinc-400">
-            Couldn&apos;t save here. Try Challenge a friend instead.
-          </p>
-        )}
-      </div>
-
-      <ScoreBreakdown
-        columns={[
-          { name: 'You', tone: 'bg-rose-400', parts: result.player.parts, total: result.player.units },
-          { name: rivalName, tone: 'bg-zinc-400', parts: result.rival.parts, total: result.rival.units },
-        ]}
-      />
+      <VerdictCard verdict={verdict} picks={match.player} leadSingleId={match.leadSingleId} landed={landed} onSave={image ? saveImage : null} saveState={saveState} />
 
       <label className="flex flex-col gap-1 text-sm font-bold text-zinc-300">
         Your name (your friend sees it)
@@ -1597,6 +1704,13 @@ function Results({
       >
         {challenge ? 'Play the computer' : 'Change artist or level'}
       </button>
+
+      <ScoreBreakdown
+        columns={[
+          { name: 'You', tone: 'bg-rose-400', parts: result.player.parts, total: result.player.units },
+          { name: rivalName, tone: 'bg-zinc-400', parts: result.rival.parts, total: result.rival.units },
+        ]}
+      />
 
       <Receipts>
         <Receipt title="Your album" picks={match.player} total={result.player.units} reasons={result.player.reasons} />
@@ -1888,6 +2002,52 @@ function PartyResults({
   const second = standings.find((entry) => entry.place > 1);
   const margin = winners.length === 1 && second ? winners[0].result.units - second.result.units : 0;
   const nextFirst = party.players[party.players.length - 1]?.name;
+  const winner = winners[0];
+  const winnerPicks = party.players[winner.player].picks;
+  const [image, setImage] = useState<Blob | null>(null);
+  const [saveState, setSaveState] = useState<'idle' | 'saved' | 'failed'>('idle');
+  const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const fileName = artistShareFileName(party.catalog.name);
+  const shareInput = useMemo(() => {
+    const runnerUp = second ? { name: second.name, units: second.result.units } : null;
+    const picks = party.players[winner.player].picks;
+    return {
+      artistName: party.catalog.name,
+      picks,
+      leadSingleId: winner.result.leadSingleId,
+      units: winner.result.units,
+      versus: runnerUp,
+      owner: winner.name,
+      verdict: albumVerdict({ units: winner.result.units, rivalUnits: runnerUp?.units ?? winner.result.units, picks, leadSingleId: winner.result.leadSingleId }),
+    };
+  }, [party, winner, second]);
+  useEffect(() => {
+    let cancelled = false;
+    void renderArtistShareImage(shareInput)
+      .then((blob) => {
+        if (!cancelled) setImage(blob);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // The result is fixed once this screen opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const saveImage = async () => {
+    if (!image) return;
+    const outcome = await saveArtistImage(image, fileName);
+    setSaveState(outcome === 'cancelled' ? 'idle' : outcome);
+  };
+  const share = async () => {
+    const text = formatPartyShareText({
+      artistName: party.catalog.name,
+      standings: standings.map((entry) => ({ name: entry.name, place: entry.place, units: entry.result.units })),
+      url: `${siteBaseUrl()}/artist/`,
+    });
+    const outcome = await shareArtistResult(text, image, fileName);
+    setShareState(outcome === 'copied' ? 'copied' : outcome === 'failed' ? 'failed' : 'idle');
+  };
 
   useEffect(() => {
     if (!landed || cheered.current) return;
@@ -1941,16 +2101,27 @@ function PartyResults({
         )}
       </header>
 
-      <ScoreBreakdown
-        columns={standings.map((entry) => ({
-          name: entry.name,
-          tone: SEAT_TONES[entry.player],
-          parts: entry.result.parts,
-          hype: entry.result.units - entry.beforeHype,
-          total: entry.result.units,
-        }))}
+      <VerdictCard
+        verdict={shareInput.verdict}
+        picks={winnerPicks}
+        leadSingleId={winner.result.leadSingleId}
+        landed={landed}
+        owner={winner.name}
+        onSave={image ? saveImage : null}
+        saveState={saveState}
       />
-
+      <button
+        type="button"
+        onClick={share}
+        className="flex min-h-14 w-full items-center justify-center gap-2 rounded-full bg-rose-500 px-8 py-4 text-lg font-black text-white transition hover:bg-rose-400 active:scale-[0.98]"
+      >
+        <Share2 className="h-5 w-5" aria-hidden="true" /> Share the results
+      </button>
+      {shareState !== 'idle' && (
+        <p role="status" className="text-center text-xs text-zinc-400">
+          {shareState === 'copied' ? 'Copied. Paste it in your group chat.' : "Couldn't share here. Take a screenshot instead."}
+        </p>
+      )}
       <button
         type="button"
         onClick={onRematch}
@@ -1965,6 +2136,16 @@ function PartyResults({
       >
         Change artist or players
       </button>
+
+      <ScoreBreakdown
+        columns={standings.map((entry) => ({
+          name: entry.name,
+          tone: SEAT_TONES[entry.player],
+          parts: entry.result.parts,
+          hype: entry.result.units - entry.beforeHype,
+          total: entry.result.units,
+        }))}
+      />
 
       <Receipts>
         {standings.map((entry) => (

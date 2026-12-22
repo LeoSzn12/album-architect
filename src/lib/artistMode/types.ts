@@ -18,8 +18,10 @@ export interface ArtistSong {
   isAlbumOpener: boolean;
   isAlbumCloser: boolean;
   isSingle: boolean;
-  /** Written from memory and not checked yet; hidden in play if no store can find it. */
+  /** Was unsure once, so older challenge links may name it as left out. */
   unsure?: boolean;
+  /** Never dealt: we couldn't confirm the song exists. */
+  withheld?: boolean;
   features: string[];
 }
 
@@ -29,7 +31,7 @@ export interface ArtistCatalog {
   /** Game number: base first-week units before album quality. */
   demand: number;
   songs: ArtistSong[];
-  /** Positions in the full song list of songs left out because no store could find them. */
+  /** Positions in the full song list of songs left out of play. */
   hidden?: number[];
 }
 

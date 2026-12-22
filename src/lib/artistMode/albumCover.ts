@@ -81,5 +81,29 @@ export function pickAlbum(albums: StoreAlbum[], song: Pick<ArtistSong, 'album' |
   return usable.find((album) => wantBase.length >= 4 && baseAlbumTitle(album.title).startsWith(wantBase)) ?? null;
 }
 
+export interface StoreTrackArt extends StoreAlbum {
+  /** The song's own title; `title` is the release it's on. */
+  track?: string;
+}
+
+const COMPILATION = /\b(hits|now that|essentials?|best of|karaoke|tribute|party|workout|playlist|made famous|collection|instrumental)\b/i;
+
+/** Art from a song search, only for the same song by the record's own artist and never from a compilation. */
+export function pickTrackArt(tracks: StoreTrackArt[], song: Pick<ArtistSong, 'album' | 'artist' | 'title'>): StoreAlbum | null {
+  const query = albumQuery(song);
+  const want = normalizeName(song.title);
+  const plain = (value: string | undefined) => normalizeName((value ?? '').replace(/\s*[([](feat|ft|with)[^)\]]*[)\]]/gi, ''));
+  return (
+    tracks.find(
+      (track) =>
+        want.length > 0 &&
+        plain(track.track) === want &&
+        ownerMatches(track.artist, query, song.artist) &&
+        !COMPILATION.test(track.title ?? '') &&
+        track.artworkUrl?.startsWith('https://'),
+    ) ?? null
+  );
+}
+
 /** One cover per album and artist, whichever of the artist's songs asks first. */
 export const coverKey = (song: Pick<ArtistSong, 'album' | 'artistId'>) => `${song.artistId}|${song.album.toLowerCase()}`;

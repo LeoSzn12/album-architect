@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { albumQuery, coverKey, pickAlbum, type StoreAlbum } from '@/lib/artistMode/albumCover';
+import { albumQuery, coverKey, pickAlbum, pickTrackArt, type StoreAlbum, type StoreTrackArt } from '@/lib/artistMode/albumCover';
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { coverSrc } from '@/lib/coverArt';
 import { jsonp } from '@/lib/previewLookup';
@@ -11,12 +11,15 @@ import { jsonp } from '@/lib/previewLookup';
  * cover. Each album is searched as an album, by its title and its owner
  * (Apple first, then Deezer), so a song never borrows a compilation's cover,
  * and a guest verse shows the host's album. Covers found are kept on this
- * device. A few lookups run at a time.
+ * device. A few lookups run at a time, and a song that left the screen gives up
+ * its place in line, so the hand you're looking at always comes first.
  */
 const covers = new Map<string, string | null>();
 const waiting = new Map<string, Promise<string | null>>();
 const misses = new Map<string, number>();
-const queue: (() => void)[] = [];
+const queue: { key: string; run: () => void; drop: () => void }[] = [];
+/** How many cards on screen want each cover right now. */
+const wanted = new Map<string, number>();
 const MAX_AT_ONCE = 3;
 let running = 0;
 
@@ -74,18 +77,37 @@ async function deezerAlbums(song: ArtistSong): Promise<StoreAlbum[]> {
   return (Array.isArray(data?.data) ? data.data : []).map((album) => ({ title: album.title, artist: album.artist?.name, artworkUrl: album.cover_xl }));
 }
 
+/** Last resort for guest verses: the song itself, by the artist whose record it is. */
+async function appleTrackArt(song: ArtistSong): Promise<StoreTrackArt[]> {
+  const term = `${song.title} ${albumQuery(song).owner}`.slice(0, 100);
+  const data = await jsonp<{ results?: { trackName?: string; artistName?: string; collectionName?: string; artworkUrl100?: string }[] }>(
+    (callback) => `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=10&country=US&callback=${callback}`,
+  );
+  return (Array.isArray(data?.results) ? data.results : []).map((track) => ({
+    track: track.trackName,
+    title: track.collectionName,
+    artist: track.artistName,
+    artworkUrl: track.artworkUrl100?.replace('100x100', '600x600'),
+  }));
+}
+
 async function findCover(song: ArtistSong): Promise<string | null> {
   const apple = pickAlbum(await appleAlbums(song), song);
-  const found = apple ?? pickAlbum(await deezerAlbums(song), song);
+  const found =
+    apple ?? pickAlbum(await deezerAlbums(song), song) ?? (albumQuery(song).guest ? pickTrackArt(await appleTrackArt(song), song) : null);
   return found?.artworkUrl ? coverSrc(found.artworkUrl) : null;
 }
 
 function runNext() {
   if (running >= MAX_AT_ONCE) return;
-  const next = queue.shift();
+  let next = queue.shift();
+  while (next && !wanted.get(next.key)) {
+    next.drop();
+    next = queue.shift();
+  }
   if (!next) return;
   running += 1;
-  next();
+  next.run();
 }
 
 function fetchCover(song: ArtistSong): Promise<string | null> {
@@ -96,7 +118,7 @@ function fetchCover(song: ArtistSong): Promise<string | null> {
   const pending = waiting.get(key);
   if (pending) return pending;
   const promise = new Promise<string | null>((resolve) => {
-    queue.push(() => {
+    const run = () => {
       findCover(song)
         .catch(() => null)
         .then((url) => {
@@ -114,8 +136,14 @@ function fetchCover(song: ArtistSong): Promise<string | null> {
           runNext();
           resolve(url);
         });
-    });
-    runNext();
+    };
+    const drop = () => {
+      waiting.delete(key);
+      resolve(null);
+    };
+    queue.push({ key, run, drop });
+    // Wait a beat, so every card on the screen has asked before the first lookup goes out.
+    queueMicrotask(runNext);
   });
   waiting.set(key, promise);
   return promise;
@@ -127,11 +155,13 @@ export function useCover(song: ArtistSong): string | null {
   const [found, setFound] = useState<{ key: string; url: string | null }>(() => ({ key, url: covers.get(key) ?? null }));
   useEffect(() => {
     let live = true;
+    wanted.set(key, (wanted.get(key) ?? 0) + 1);
     void fetchCover(song).then((url) => {
       if (live) setFound({ key, url });
     });
     return () => {
       live = false;
+      wanted.set(key, Math.max(0, (wanted.get(key) ?? 1) - 1));
     };
     // The album decides the cover; the song only picks which title to search for.
     // eslint-disable-next-line react-hooks/exhaustive-deps
