@@ -30,6 +30,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
         if (count) {
           const text = (await pads.first().getAttribute('aria-label', { timeout: 500 }).catch(() => '')) ?? '';
           if (Number(text.split('$')[1] ?? 99) <= 3 + (turns % 5)) { await pads.nth(bids % count).click({ timeout: 500 }).catch(() => {}); bids += 1; if (bids > 2) await once('lot'); }
+          else await page.getByRole('button', { name: /: pass$/ }).first().click({ timeout: 500 }).catch(() => {});
         }
       } else if (await bidOn(page).count()) {
         const price = Number(((await bidOn(page).textContent({ timeout: 500 }).catch(() => '')) ?? '').replace(/\D/g, '') || 99);
@@ -88,6 +89,37 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await go.click();
       await playMatch(p.page, 'bid-friends', { friends: 4 });
       await finish(p, 'bidding war with friends');
+    }),
+    step('bidding war is kept through a reload and Back', async () => {
+      const p = await phone();
+      const { page } = p;
+      const go = await start(page, `${origin}/bid/`);
+      await page.getByRole('button', { name: /Friends, one phone/ }).click();
+      await go.click();
+      // One sale with the speaker tapped all the way through: the clock must still run out.
+      await board(page).first().click();
+      const began = Date.now();
+      while (!(await page.getByText('SOLD', { exact: true }).count()) && Date.now() - began < 9000) {
+        await page.getByRole('button', { name: /^Turn sound/ }).click({ timeout: 500 }).catch(() => {});
+        await page.waitForTimeout(400);
+      }
+      check(Date.now() - began < 6500, `bidding war: tapping the speaker doesn't stop the clock (${Date.now() - began} ms)`);
+      await board(page).or(placing(page)).first().waitFor();
+      if (await placing(page).count()) await page.locator('section button').first().click();
+      await board(page).first().waitFor();
+      const money = () => page.getByRole('list', { name: 'Money and albums' }).innerText();
+      const before = await money();
+      await page.reload();
+      await page.getByRole('button', { name: /Continue .* 1 of 10 sold/ }).waitFor();
+      await shot(page, 'bid-continue');
+      await page.getByRole('button', { name: /Continue/ }).click();
+      await board(page).first().waitFor();
+      check((await money()) === before, 'bidding war: a reload keeps the money and the albums');
+      await page.goBack();
+      await page.getByRole('button', { name: /Continue/ }).click();
+      await board(page).first().waitFor();
+      check((await money()) === before, 'bidding war: Back keeps the match');
+      await finish(p, 'bidding war kept');
     }),
     ...(preview
       ? [step('bidding war preview file', async () => {

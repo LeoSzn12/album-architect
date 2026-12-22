@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { useSnippet } from '@/components/artistMode/useSnippet';
 import { albumQuery } from '@/lib/artistMode/albumCover';
@@ -20,6 +20,7 @@ import {
   isFull,
   isOver,
   isUncontested,
+  lastBuyer,
   nominate,
   openSlots,
   openingFor,
@@ -33,29 +34,28 @@ import {
   standings,
   startBidMatch,
   suits,
+  takeAlone,
   talkingPoints,
+  worthTo,
   type BidLot,
   type BidMatch,
+  type BidSeat,
   type BidSlotId,
 } from '@/lib/biddingWar/auction';
 import { countPlay } from '@/lib/playCounter';
 import { bidLimit, chooseNomination, chooseSlot, crushes, thinkingTime, type BidLevel } from '@/lib/biddingWar/rival';
-import { bidChallengeUrl, readBidChallenge, type BidChallenge } from '@/lib/biddingWar/challenge';
+import { bidChallengeUrl, bidDare, readBidChallenge, type BidChallenge } from '@/lib/biddingWar/challenge';
 import { SONG_CLIPS, maskedTitle, sleeveTitle } from '@/lib/biddingWar/media';
+import { countTry, loadBid, storeBid, type SavedBid } from '@/lib/biddingWar/savedBid';
 import { INKS, Sleeve } from './Sleeve';
 
 type Mode = 'computer' | 'table';
 type Phase = 'board' | 'lot' | 'sold' | 'place' | 'reveal';
 
-interface Play {
-  match: BidMatch;
+interface Play extends SavedBid {
   mode: Mode;
-  level: BidLevel;
   phase: Phase;
   sold: BidLot | null;
-  first: number;
-  /** The number a friend sent, when this is their board. */
-  toBeat: BidChallenge | null;
 }
 
 /** A wash of the bidder's color behind the song. */
@@ -82,7 +82,10 @@ const SEATS = [
 
 /** Time to answer a bid before the song is gone. */
 export const BID_CLOCK_MS = 4000;
+const SLOW_CLOCK_MS = 9000;
 const SOLD_MS = 1300;
+/** Sales that fill a song's bar. Few songs reach it. */
+const FULL_BAR = 110_000;
 const REVEAL_MS = 1500;
 
 const CPU = 1;
@@ -119,9 +122,56 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
   const [level, setLevel] = useState<BidLevel>('normal');
   const [names, setNames] = useState<string[]>(['', '']);
   const [play, setPlay] = useState<Play | null>(null);
-  const [leaving, setLeaving] = useState(false);
   const [challenge, setChallenge] = useState<BidChallenge | null>(null);
+  const [slow, setSlow] = useState(false);
+  const [saved, setSaved] = useState<SavedBid | null>(null);
   const snippet = useSnippet();
+
+  // Every sale is kept on this device, so a reload, a call or the Back button never loses a match.
+  useEffect(() => {
+    if (play) storeBid(play);
+  }, [play]);
+  useEffect(() => {
+    queueMicrotask(() => {
+      setSaved(loadBid(catalogs));
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setSlow(true);
+    });
+  }, [catalogs]);
+
+  // The phone's Back button goes to the first screen instead of out of the game.
+  const inHistory = useRef(false);
+  const { stop } = snippet;
+  const goHome = useCallback(() => {
+    stop();
+    setPlay(null);
+    setChallenge(null);
+    setSaved(loadBid(catalogs));
+    window.scrollTo({ top: 0 });
+  }, [stop, catalogs]);
+  useEffect(() => {
+    const back = () => {
+      if (!inHistory.current) return;
+      inHistory.current = false;
+      goHome();
+    };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, [goHome]);
+  const leave = () => {
+    if (inHistory.current) window.history.back();
+    else goHome();
+  };
+  const enter = (next: Play) => {
+    stop();
+    if (!inHistory.current) {
+      // The friend's link leaves the address, so Back and a reload don't ask twice.
+      window.history.replaceState(window.history.state, '', window.location.pathname);
+      window.history.pushState(window.history.state, '', window.location.pathname);
+      inHistory.current = true;
+    }
+    setPlay(next);
+    window.scrollTo({ top: 0 });
+  };
 
   // A friend's result comes in the link.
   useEffect(() => {
@@ -133,43 +183,31 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
 
   const accept = (from: BidChallenge) => {
     countPlay('game-started');
-    setLeaving(false);
-    setPlay({
+    enter({
       match: startBidMatch(from.catalog, ['You', cpuName(from.level)], from.seed, from.first),
       mode: 'computer',
       level: from.level,
       phase: 'board',
       sold: null,
       first: from.first,
+      slow,
       toBeat: from,
+      tries: countTry(from.seed),
     });
-    window.scrollTo({ top: 0 });
   };
 
   const start = (first: number) => {
     const catalog = catalogs.find((entry) => entry.id === artistId) ?? catalogs[0];
     const seats = mode === 'table' ? partyNames(names) : ['You', cpuName(level)];
-    snippet.stop();
-    setLeaving(false);
     countPlay('game-started');
-    setPlay({ match: startBidMatch(catalog, seats, newSeed(), first), mode, level, phase: 'board', sold: null, first, toBeat: null });
-    window.scrollTo({ top: 0 });
+    enter({ match: startBidMatch(catalog, seats, newSeed(), first), mode, level, phase: 'board', sold: null, first, slow, toBeat: null, tries: 1 });
   };
 
-  useEffect(() => {
-    if (!leaving) return;
-    const timer = setTimeout(() => setLeaving(false), 3000);
-    return () => clearTimeout(timer);
-  }, [leaving]);
-
-  const leave = () => {
-    if (!leaving && play && play.phase !== 'reveal') {
-      setLeaving(true);
-      return;
-    }
-    snippet.stop();
-    setLeaving(false);
-    setPlay(null);
+  const resume = (game: SavedBid) => {
+    setArtistId(game.match.catalog.id);
+    setMode(game.mode);
+    setLevel(game.level);
+    enter({ ...game, phase: isOver(game.match) ? 'reveal' : 'board', sold: null });
   };
 
   return (
@@ -178,7 +216,7 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
         <nav className="flex min-h-11 items-center justify-between">
           {play ? (
             <button type="button" onClick={leave} className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-bold text-zinc-200">
-              {leaving ? 'Tap again to leave' : '🏠 Home'}
+              🏠 Home
             </button>
           ) : (
             home ?? <span />
@@ -208,6 +246,10 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
             setLevel={setLevel}
             names={names}
             setNames={setNames}
+            slow={slow}
+            setSlow={setSlow}
+            saved={saved}
+            onResume={resume}
             onStart={() => start(0)}
           />
         )}
@@ -218,7 +260,8 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
             soundOn={sound.enabled}
             siteUrl={siteUrl}
             onAgain={() => (play.toBeat ? accept(play.toBeat) : start((play.first + 1) % play.match.seats.length))}
-            onChange={() => { setChallenge(null); leave(); }}
+            onDone={() => storeBid(null)}
+            onChange={leave}
           />
         )}
       </div>
@@ -240,6 +283,10 @@ function Setup({
   setLevel,
   names,
   setNames,
+  slow,
+  setSlow,
+  saved,
+  onResume,
   onStart,
 }: {
   catalogs: ArtistCatalog[];
@@ -251,6 +298,10 @@ function Setup({
   setLevel: (level: BidLevel) => void;
   names: string[];
   setNames: (names: string[]) => void;
+  slow: boolean;
+  setSlow: (slow: boolean) => void;
+  saved: SavedBid | null;
+  onResume: (game: SavedBid) => void;
   onStart: () => void;
 }) {
   return (
@@ -270,6 +321,13 @@ function Setup({
           ))}
         </ul>
       </header>
+
+      {saved && saved.match.sales.length > 0 && (
+        <button type="button" onClick={() => onResume(saved)} className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-4 text-base font-black text-black active:scale-[0.98]">
+          <span>▶ Continue {saved.match.catalog.name}</span>
+          <span className="tabular-nums">{saved.match.sales.length} of {saved.match.seats.length * BID_SLOTS.length} sold</span>
+        </button>
+      )}
 
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Pick an artist">
         {catalogs.map((catalog, index) => {
@@ -332,6 +390,10 @@ function Setup({
         </div>
       )}
 
+      <button type="button" aria-pressed={slow} onClick={() => setSlow(!slow)} className={`min-h-12 text-sm font-black ${choice(slow)}`}>
+        🐢 Slower bidding
+      </button>
+
       <button type="button" onClick={onStart} className="sticky bottom-4 mt-auto min-h-14 rounded-full bg-rose-400 text-lg font-black text-black active:scale-[0.98]">
         Start the bidding
       </button>
@@ -346,7 +408,9 @@ function Challenged({ challenge, onStart, onSkip }: { challenge: BidChallenge; o
       <p className="text-6xl" aria-hidden="true">💸</p>
       <h1 id="beat-title" className="text-4xl font-black leading-none text-white">Beat {challenge.name}</h1>
       <p className="text-6xl font-black leading-none tabular-nums text-amber-200">{thousands(challenge.units)}</p>
-      <p className="text-base font-bold text-zinc-200">{challenge.catalog.name}. Same songs, same rival.</p>
+      <p className="text-base font-bold text-zinc-200">
+        {challenge.catalog.name}. Same songs, same rival.{challenge.tries > 1 ? ` It took them ${challenge.tries} tries.` : ''}
+      </p>
       <button type="button" onClick={onStart} className="mt-4 min-h-14 w-full rounded-full bg-rose-400 text-lg font-black text-black active:scale-[0.98]">Start the bidding</button>
       <button type="button" onClick={onSkip} className="min-h-12 w-full rounded-full border border-white/15 text-base font-bold text-zinc-200">Pick another artist</button>
     </section>
@@ -387,6 +451,17 @@ function Seats({ match, active }: { match: BidMatch; active: number | null }) {
   );
 }
 
+/** The best a song can sell on this album: a longer bar sells more, a gray one has no slot that suits it. */
+function WorthBar({ seat, tone, song, hidden, className = 'h-1.5' }: { seat: BidSeat; tone: string; song: ArtistSong; hidden: boolean; className?: string }) {
+  const worth = worthTo(seat, song);
+  return (
+    <span className={`block w-full overflow-hidden rounded-full bg-white/15 ${className}`}>
+      {!hidden && <span className={`block h-full rounded-full ${worth.suits ? tone : 'bg-zinc-400'}`} style={{ width: `${Math.min(100, (worth.sales / FULL_BAR) * 100)}%` }} />}
+      <span className="sr-only">{hidden ? 'Sales unknown' : `Sells up to ${thousands(worth.sales)}${worth.suits ? '' : ', off slot'}`}</span>
+    </span>
+  );
+}
+
 function SlotIcons({ song, className = '' }: { song: ArtistSong; className?: string }) {
   const good = slotsFor(song);
   return (
@@ -401,8 +476,13 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
   const { match, mode, level, phase } = play;
   const vsCpu = mode === 'computer';
   const visible = useVisible();
-  /** You are done, so the computer finishes its album quickly. */
-  const hurry = vsCpu && isFull(match.seats[0]);
+  /** Everyone else is full, so the last songs go straight onto the last album. */
+  const last = lastBuyer(match);
+  // Read when a sound is due, so tapping the speaker never restarts a clock.
+  const loud = useRef(soundOn);
+  useEffect(() => {
+    loud.current = soundOn;
+  }, [soundOn]);
   const change = useCallback((next: (play: Play) => Play) => setPlay((current) => (current ? next(current) : current)), [setPlay]);
 
   // With clips on, one plays when a song goes up. Phones allow it because the player has already tapped.
@@ -417,6 +497,11 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
 
   const putUp = (song: ArtistSong) => {
     if (phase !== 'board' || match.lot || (vsCpu && match.turn === CPU)) return;
+    if (last !== null) {
+      playDraftLockSound(soundOn);
+      change((now) => ({ ...now, match: takeAlone(now.match, song.id) }));
+      return;
+    }
     hear(song);
     change((now) => ({ ...now, match: nominate(now.match, song.id), phase: 'lot' }));
   };
@@ -426,11 +511,24 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
     if (phase !== 'board' || !vsCpu || match.turn !== CPU || !visible) return;
     const timer = setTimeout(() => {
       const id = chooseNomination(match, CPU, level);
-      if (!hurry) hearRef.current(songOf(match, id));
+      if (last !== null) {
+        playDraftLockSound(loud.current);
+        change((now) => ({ ...now, match: takeAlone(now.match, id) }));
+        return;
+      }
+      hearRef.current(songOf(match, id));
       change((now) => ({ ...now, match: nominate(now.match, id), phase: 'lot' }));
-    }, hurry ? 350 : 1100);
+    }, last !== null ? 500 : 1100);
     return () => clearTimeout(timer);
-  }, [phase, vsCpu, match, level, visible, hurry, change]);
+  }, [phase, vsCpu, match, level, visible, last, change]);
+
+  // The last album filled up on the board screen: a beat to see it, then the albums drop.
+  const over = isOver(match);
+  useEffect(() => {
+    if (phase !== 'board' || !over) return;
+    const timer = setTimeout(() => change((now) => ({ ...now, phase: 'reveal' })), 1100);
+    return () => clearTimeout(timer);
+  }, [phase, over, change]);
 
   // After the hammer: pick a slot, put the next song up, or drop the albums.
   useEffect(() => {
@@ -438,12 +536,12 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
     const timer = setTimeout(() => {
       stop();
       change((now) => ({ ...now, phase: now.match.placing ? 'place' : isOver(now.match) ? 'reveal' : 'board', sold: null }));
-    }, hurry ? 700 : SOLD_MS);
+    }, SOLD_MS);
     return () => clearTimeout(timer);
-  }, [phase, hurry, change, stop]);
+  }, [phase, change, stop]);
 
   const sell = useCallback(() => {
-    playDraftLockSound(soundOn);
+    playDraftLockSound(loud.current);
     change((now) => {
       const lot = now.match.lot;
       if (!lot) return now;
@@ -451,10 +549,10 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
       if (next.placing && now.mode === 'computer' && lot.holder === CPU) next = place(next, chooseSlot(next, CPU, songOf(next, lot.songId)));
       return { ...now, match: next, phase: 'sold', sold: lot };
     });
-  }, [change, soundOn]);
+  }, [change]);
 
   if (phase === 'lot' && match.lot) {
-    return <Lot key={match.lot.songId} match={match} lot={match.lot} vsCpu={vsCpu} level={level} visible={visible} soundOn={soundOn} hurry={hurry} change={change} sell={sell} />;
+    return <Lot key={match.lot.songId} match={match} lot={match.lot} vsCpu={vsCpu} level={level} visible={visible} loud={loud} slow={play.slow} change={change} sell={sell} />;
   }
 
   if (phase === 'sold' && play.sold) {
@@ -512,13 +610,16 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
   }
 
   const cpuTurn = vsCpu && match.turn === CPU;
+  /** Whose album the bars are for: yours, or the player putting a song up. */
+  const viewer = vsCpu && !isFull(match.seats[0]) ? 0 : match.turn;
+  const togo = openSlots(match.seats[match.turn]).length;
   const left = new Set(songsLeft(match).map((song) => song.id));
   return (
     <>
       <Seats match={match} active={match.turn} />
       <section className="flex flex-1 flex-col gap-2" aria-labelledby="board-title">
         <h2 id="board-title" className="text-xl font-black leading-tight text-white" role="status">
-          {cpuTurn ? `${match.seats[CPU].name} is choosing…` : vsCpu ? 'Put a song up' : <><span className={SEATS[match.turn].text}>{match.seats[match.turn].name}</span>, put a song up</>}
+          {over ? 'All sold' : last !== null && cpuTurn ? `${match.seats[CPU].name} grabs the last ${togo}` : last !== null && vsCpu ? `Grab your last ${togo}` : last !== null ? <><span className={SEATS[match.turn].text}>{match.seats[match.turn].name}</span>, grab your last {togo}</> : cpuTurn ? `${match.seats[CPU].name} is choosing…` : vsCpu ? 'Put a song up' : <><span className={SEATS[match.turn].text}>{match.seats[match.turn].name}</span>, put a song up</>}
         </h2>
         <ul className="grid grid-cols-4 gap-1.5">
           {match.board.map((song, look) => {
@@ -529,7 +630,7 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
               <li key={song.id}>
                 <button
                   type="button"
-                  disabled={Boolean(sale) || cpuTurn}
+                  disabled={Boolean(sale) || cpuTurn || over}
                   onClick={() => putUp(song)}
                   aria-label={sale ? `${name}, sold to ${match.seats[sale.holder].name} for $${sale.price}` : `Put up ${name}, opens at $${openingFor(match, match.turn, song)}`}
                   className="block w-full text-left active:scale-[0.96]"
@@ -539,8 +640,14 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
                     {sale ? (
                       <span className={`absolute inset-0 flex items-center justify-center text-3xl font-black ${SEATS[sale.holder].text}`}>${sale.price}</span>
                     ) : (
-                      <SlotIcons song={song} className="absolute left-0.5 top-0.5 rounded-full bg-black/75 px-1 py-0.5 text-xs leading-none" />
+                      <>
+                        <SlotIcons song={song} className="absolute left-0.5 top-0.5 rounded-full bg-black/75 px-1 py-0.5 text-xs leading-none" />
+                        <span className="absolute right-0.5 top-0.5 rounded-full bg-black/75 px-1.5 py-0.5 text-[13px] font-black leading-none text-white">${openingFor(match, match.turn, song)}</span>
+                      </>
                     )}
+                  </span>
+                  <span className={`mt-1 block px-0.5 ${sale ? 'invisible' : ''}`}>
+                    <WorthBar seat={match.seats[viewer]} tone={SEATS[viewer].fill} song={song} hidden={hidden} />
                   </span>
                 </button>
               </li>
@@ -549,7 +656,7 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
         </ul>
         {match.sales.length < match.seats.length && (
           <p className="mt-auto rounded-2xl bg-white/[0.06] px-3 py-3 text-center text-sm font-bold text-zinc-100">
-            Hits sell anywhere. Deep cuts need the right slot.
+            Longer bar, more sales. Leftover money is worth nothing.
           </p>
         )}
       </section>
@@ -567,8 +674,8 @@ function Lot({
   vsCpu,
   level,
   visible,
-  soundOn,
-  hurry,
+  loud,
+  slow,
   change,
   sell,
 }: {
@@ -577,8 +684,8 @@ function Lot({
   vsCpu: boolean;
   level: BidLevel;
   visible: boolean;
-  soundOn: boolean;
-  hurry: boolean;
+  loud: RefObject<boolean>;
+  slow: boolean;
   change: (next: (play: Play) => Play) => void;
   sell: () => void;
 }) {
@@ -588,13 +695,18 @@ function Lot({
   const bidKey = lot.price * 10 + lot.holder;
   const [call, setCall] = useState({ key: -1, step: 0 });
   const [line, setLine] = useState<{ key: number; text: string }>({ key: -1, text: '' });
-  const [passed, setPassed] = useState(false);
+  /** Seats that let this song go. */
+  const [passes, setPasses] = useState<number[]>([]);
+  const passed = passes.includes(0);
+  const pass = (seat: number) => setPasses((now) => (now.includes(seat) ? now : [...now, seat]));
+  const canBid = (seat: number) => canRaise(match, seat) && !passes.includes(seat);
   const alone = useMemo(() => isUncontested(match), [match]);
-  const limit = useMemo(() => (vsCpu ? bidLimit(match, CPU, level) : 0), [match, vsCpu, level]);
+  // The computer makes up its mind once, when the song goes up.
+  const [limit] = useState(() => (vsCpu ? bidLimit(match, CPU, level) : 0));
   const cpuAnswers = vsCpu && lot.holder !== CPU && canRaise(match, CPU) && limit > lot.price;
   /** Nobody is going to answer this bid, so don't make them wait out the clock. */
-  const settled = vsCpu && ((lot.holder === CPU && passed) || (lot.holder !== CPU && !cpuAnswers));
-  const clock = hurry ? 400 : alone ? 1000 : lot.holder === CPU && passed ? 900 : settled ? 2600 : BID_CLOCK_MS;
+  const allPassed = !match.seats.some((_, seat) => (vsCpu && seat === CPU ? cpuAnswers : canBid(seat)));
+  const clock = alone || (allPassed && (!vsCpu || lot.holder === CPU)) ? 900 : allPassed ? 2200 : slow ? SLOW_CLOCK_MS : BID_CLOCK_MS;
   const step = call.key === bidKey ? call.step : 0;
 
   const bid = useCallback(
@@ -608,12 +720,12 @@ function Lot({
   useEffect(() => {
     if (!visible) return;
     const timers = [
-      setTimeout(() => { playHoverSound(soundOn); setCall({ key: bidKey, step: 1 }); }, clock * 0.5),
-      setTimeout(() => { playHoverSound(soundOn); setCall({ key: bidKey, step: 2 }); }, clock * 0.75),
+      setTimeout(() => { playHoverSound(loud.current); setCall({ key: bidKey, step: 1 }); }, clock * 0.5),
+      setTimeout(() => { playHoverSound(loud.current); setCall({ key: bidKey, step: 2 }); }, clock * 0.75),
       setTimeout(sell, clock),
     ];
     return () => timers.forEach(clearTimeout);
-  }, [bidKey, clock, visible, sell, soundOn]);
+  }, [bidKey, clock, visible, sell, loud]);
 
   // The computer answers a bid, or lets it go. The closer to its limit, the longer it takes.
   useEffect(() => {
@@ -622,7 +734,7 @@ function Lot({
     const timers = [
       setTimeout(() => {
         if (cpuAnswers) {
-          playHoverSound(soundOn);
+          playHoverSound(loud.current);
           bid(CPU, lot.price + 1);
           setLine({ key: (lot.price + 1) * 10 + CPU, text: from(RAISE_LINES, lot.price + lot.raises) });
         } else setLine({ key: bidKey, text: from(FOLD_LINES, lot.price) });
@@ -630,7 +742,7 @@ function Lot({
     ];
     if (cpuAnswers && wait > 1300) timers.push(setTimeout(() => setLine({ key: bidKey, text: 'Hmm…' }), 500));
     return () => timers.forEach(clearTimeout);
-  }, [visible, vsCpu, lot, alone, cpuAnswers, limit, bidKey, bid, soundOn]);
+  }, [visible, vsCpu, lot, alone, cpuAnswers, limit, bidKey, bid, loud]);
 
   const wants = vsCpu && lot.raises === 0 && !alone && crushes(match, CPU).includes(song.id);
   const said = line.key === bidKey ? line.text : wants ? 'Ooh, I need this one.' : '';
@@ -645,6 +757,11 @@ function Lot({
           <Sleeve song={song} look={lookOf(match, song)} hidden={hidden} titled={!hidden} className="bid-drop aspect-square w-full rounded-3xl shadow-2xl shadow-rose-500/20" />
           <SlotIcons song={song} className="absolute -right-2 -top-2 rounded-full bg-black px-3 py-1.5 text-2xl leading-none" />
         </span>
+        {!table && !isFull(match.seats[0]) && (
+          <span className="w-[min(66vw,28dvh,19rem)]">
+            <WorthBar seat={match.seats[0]} tone={SEATS[0].fill} song={song} hidden={hidden} className="h-2.5" />
+          </span>
+        )}
         <p className={`line-clamp-2 font-black leading-tight text-white ${hidden ? 'text-2xl tracking-widest' : 'text-base'}`} aria-label={hidden ? 'Name that song' : undefined}>
           {hidden ? maskedTitle(song.title, lot.raises) : sleeveTitle(song.title) === song.title ? song.year : `${song.title} · ${song.year}`}
         </p>
@@ -665,16 +782,16 @@ function Lot({
           <div className="grid w-full grid-cols-[2fr_1fr] gap-2">
             <button
               type="button"
-              disabled={passed || !canRaise(match, 0)}
-              onClick={() => { playHoverSound(soundOn); bid(0, lot.price + 1); }}
+              disabled={!canBid(0)}
+              onClick={() => { playHoverSound(loud.current); bid(0, lot.price + 1); }}
               className="min-h-20 rounded-3xl bg-rose-400 text-3xl font-black text-black active:scale-[0.97] disabled:bg-white/10 disabled:text-xl disabled:text-zinc-300"
             >
               {lot.holder === 0 ? "You're winning" : passed ? 'You passed' : canRaise(match, 0) ? `Bid $${lot.price + 1}` : isFull(match.seats[0]) ? 'Album full' : "Can't go higher"}
             </button>
             <button
               type="button"
-              disabled={passed || lot.holder === 0 || !canRaise(match, 0)}
-              onClick={() => setPassed(true)}
+              disabled={!canBid(0)}
+              onClick={() => pass(0)}
               className="min-h-20 rounded-3xl border border-white/20 text-lg font-black text-white active:scale-[0.97] disabled:opacity-40"
             >
               Pass
@@ -683,24 +800,31 @@ function Lot({
         ) : (
           <div className="grid w-full grid-cols-2 gap-2">
             {match.seats.map((seat, index) => {
-              const can = canRaise(match, index);
+              const can = canBid(index);
               const holding = lot.holder === index;
               return (
-                <button
+                <div
                   key={index}
-                  type="button"
-                  disabled={!can}
-                  aria-label={can ? `${seat.name}: bid $${lot.price + 1}` : `${seat.name}: ${holding ? 'winning' : 'out'}`}
-                  onClick={() => { playHoverSound(soundOn); bid(index, lot.price + 1); }}
-                  className={`min-h-24 rounded-3xl border-4 px-3 py-1 font-black active:scale-[0.97] ${can ? `${SEATS[index].fill} border-transparent text-black` : holding ? `${SEATS[index].ring} ${SEATS[index].text}` : 'border-white/10 text-zinc-400'}`}
+                  className={`relative overflow-hidden rounded-3xl border-4 font-black ${can ? `${SEATS[index].fill} border-transparent text-black` : holding ? `${SEATS[index].ring} ${SEATS[index].text}` : 'border-white/10 text-zinc-400'}`}
                 >
-                  <span className="flex items-baseline justify-between gap-1 text-sm">
-                    <span className="truncate">{seat.name}</span>
-                    <span className="tabular-nums">${seat.cash} left</span>
-                  </span>
-                  <span className="block text-3xl leading-tight">{can ? `$${lot.price + 1}` : holding ? 'Winning' : 'Out'}</span>
-                  <span className="block min-h-5 text-sm leading-5" aria-hidden="true">{openSlots(seat).map((slot) => ROLE_ICON[slot]).join('')}</span>
-                </button>
+                  <button
+                    type="button"
+                    disabled={!can}
+                    aria-label={can ? `${seat.name}: bid $${lot.price + 1}` : `${seat.name}: ${holding ? 'winning' : 'out'}`}
+                    onClick={() => { playHoverSound(loud.current); bid(index, lot.price + 1); }}
+                    className={`block min-h-24 w-full py-1 pl-3 text-left active:scale-[0.97] ${can ? 'pr-12' : 'pr-3'}`}
+                  >
+                    <span className="block truncate text-sm">{seat.name} · ${seat.cash}</span>
+                    <span className="block text-3xl leading-tight">{can ? `$${lot.price + 1}` : holding ? 'Winning' : 'Out'}</span>
+                    {isFull(seat) ? <span className="block text-sm">Album full</span> : <WorthBar seat={seat} tone={can ? 'bg-black' : SEATS[index].fill} song={song} hidden={hidden} className="mt-1 h-2" />}
+                    <span className="mt-1 block min-h-5 text-sm leading-5" aria-hidden="true">{openSlots(seat).map((slot) => ROLE_ICON[slot]).join('')}</span>
+                  </button>
+                  {can && (
+                    <button type="button" aria-label={`${seat.name}: pass`} onClick={() => pass(index)} className="absolute right-0 top-0 flex h-14 w-12 items-center justify-center rounded-bl-3xl bg-black/20 text-2xl leading-none active:bg-black/40">
+                      ✕
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -717,7 +841,7 @@ function Lot({
  * sales week from the plan would take this screen's place: it needs only the
  * finished match, and songSales already says what each song brings.
  */
-function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; soundOn: boolean; siteUrl: () => string | null; onAgain: () => void; onChange: () => void }) {
+function Reveal({ play, soundOn, siteUrl, onDone, onAgain, onChange }: { play: Play; soundOn: boolean; siteUrl: () => string | null; onDone: () => void; onAgain: () => void; onChange: () => void }) {
   const { match } = play;
   const vsCpu = play.mode === 'computer';
   const [shown, setShown] = useState(0);
@@ -744,12 +868,13 @@ function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; sou
     if (!done || cheered.current) return;
     cheered.current = true;
     countPlay('game-finished');
+    onDone();
     if (vsCpu && winners[0].seat === CPU) playCrowdGaspSound(soundOn);
     else {
       playCrowdCheerSound(soundOn);
       playAirhornSound(soundOn);
     }
-  }, [done, vsCpu, winners, soundOn]);
+  }, [done, vsCpu, winners, soundOn, onDone]);
 
   const { toBeat } = play;
   const mine = albumSales(match.seats[0]);
@@ -757,12 +882,12 @@ function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; sou
   const [sent, setSent] = useState<string | null>(null);
   const challenge = async () => {
     const base = siteUrl();
-    const link = base ? bidChallengeUrl(base, match, play.level, play.first, name) : null;
+    const link = base ? bidChallengeUrl(base, match, play.level, play.first, name, play.tries) : null;
     if (!link) {
-      setSent('Challenge links work once this is on the site.');
+      setSent(`"${bidDare(match)}" The link works once this is on the site.`);
       return;
     }
-    const outcome = await shareArtistResult(`I sold ${thousands(mine)} in a ${match.catalog.name} bidding war. Same songs, same rival. Beat it: ${link}`, null, '');
+    const outcome = await shareArtistResult(`${bidDare(match)} ${link}`, null, '');
     if (outcome === 'shared' || outcome === 'copied') countPlay('challenge-sent');
     setSent(outcome === 'copied' ? 'Copied. Paste it in your group chat.' : outcome === 'failed' ? link : null);
   };
@@ -824,6 +949,7 @@ function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; sou
           {toBeat && (
             <p className="rounded-2xl bg-amber-300 p-3 text-center text-lg font-black text-black" role="status">
               {mine > toBeat.units ? `You beat ${toBeat.name} by ${thousands(mine - toBeat.units)}` : mine === toBeat.units ? `You tied ${toBeat.name}` : `${toBeat.name} still leads by ${thousands(toBeat.units - mine)}`}
+              {play.tries > 1 && ` · try ${play.tries}`}
             </p>
           )}
           {points && (
@@ -854,7 +980,7 @@ function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; sou
               <button type="button" onClick={() => void challenge()} className="min-h-14 flex-shrink-0 rounded-full bg-white px-5 text-base font-black text-black active:scale-[0.98]">Challenge a friend</button>
             </div>
           )}
-          {sent && <p role="status" className="break-all text-center text-sm font-bold text-zinc-200">{sent}</p>}
+          {sent && <p role="status" className="select-text break-words text-center text-sm font-bold text-zinc-200">{sent}</p>}
           <button type="button" onClick={onAgain} className="mt-auto min-h-14 rounded-full bg-rose-400 text-lg font-black text-black active:scale-[0.98]">Run it back</button>
           <button type="button" onClick={onChange} className="min-h-12 rounded-full border border-white/15 text-base font-bold text-zinc-200">Change artist</button>
         </>

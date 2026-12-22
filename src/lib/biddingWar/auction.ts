@@ -240,6 +240,41 @@ export function place(match: BidMatch, slot: BidSlotId): BidMatch {
   return { ...match, seats, placing: null, sales: [...match.sales, { ...won, slot }], turn };
 }
 
+/** The only seat still buying, once everyone else is full. It takes its last songs without an auction. */
+export function lastBuyer(match: BidMatch): number | null {
+  const open = match.seats.flatMap((seat, index) => (isFull(seat) ? [] : [index]));
+  return open.length === 1 ? open[0] : null;
+}
+
+/** Sells a song to the last buyer at its opening bid and puts it where it sells most. */
+export function takeAlone(match: BidMatch, songId: string): BidMatch {
+  if (lastBuyer(match) !== match.turn) return match;
+  const sold = hammer(nominate(match, songId));
+  if (!sold.placing) return sold;
+  const song = songOf(sold, songId);
+  return place(sold, openSlots(sold.seats[sold.placing.holder]).reduce((best, slot) => (songSales(song, slot) > songSales(song, best) ? slot : best)));
+}
+
+/** Plays finished sales again on a fresh match, checking each one could have happened. */
+export function replaySales(match: BidMatch, sales: Pick<BidSale, 'songId' | 'holder' | 'price' | 'slot'>[]): BidMatch | null {
+  let now = match;
+  for (const sale of sales) {
+    const up = nominate(now, sale.songId);
+    const seat = now.seats[sale.holder];
+    if (!up.lot || !seat || !Number.isInteger(sale.price) || sale.price < up.lot.price || sale.price > maxBid(seat)) return null;
+    if (sale.price === up.lot.price && sale.holder !== up.lot.holder) return null;
+    now = place({ ...up, lot: null, placing: { ...up.lot, holder: sale.holder, price: sale.price } }, sale.slot);
+    if (now.placing) return null;
+  }
+  return now;
+}
+
+/** What a song would sell in this seat's best open slot, and whether it belongs in one of them. */
+export function worthTo(seat: BidSeat, song: ArtistSong): { sales: number; suits: boolean } {
+  const open = openSlots(seat);
+  return { sales: Math.max(0, ...open.map((slot) => songSales(song, slot))), suits: open.some((slot) => suits(song, slot)) };
+}
+
 /* ---------- The result ---------- */
 
 export interface BidStanding {
