@@ -95,7 +95,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
         onHoverCandidate?.(song);
       }}
       onMouseLeave={() => onHoverCandidate?.(null)}
-      className={`group relative h-full rounded-2xl border p-2 lg:p-3 flex items-center gap-3 lg:flex-col lg:items-stretch overflow-hidden transition-colors duration-200 ${
+      className={`group relative h-full rounded-2xl border px-2 py-1.5 lg:p-3 flex items-center gap-3 lg:flex-col lg:items-stretch overflow-hidden transition-colors duration-200 ${
         isPlaying
           ? 'bg-[#1a1622] border-rose-500/80 ring-1 ring-rose-500/40'
           : hasMonopolyWarning

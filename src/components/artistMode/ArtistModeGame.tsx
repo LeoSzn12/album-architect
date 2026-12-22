@@ -260,6 +260,7 @@ export function ArtistModeGame() {
     onBack.current = goHome;
   }, [goHome]);
   const inHistory = useRef(false);
+  const leaving = useRef(false);
   useEffect(() => {
     const back = () => {
       if (!inHistory.current) return;
@@ -270,7 +271,6 @@ export function ArtistModeGame() {
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
-  const leaving = useRef(false);
   const leave = () => {
     // A double tap is one step back, not two.
     if (leaving.current) return;

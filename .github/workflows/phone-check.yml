@@ -3,8 +3,6 @@ name: First Week phone check
 # Builds the static game the way it is published and plays both modes in a
 # phone-sized Chrome. Read-only: publishes nothing.
 on:
-  push:
-    branches: [launch-ready]
   pull_request:
   workflow_dispatch:
 
@@ -36,6 +34,3 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Play both games
         run: node scripts/phone-play.mjs out shots
-      - name: Print the screens
-        if: always()
-        run: for f in shots/*.jpg; do echo "@@SHOT $(basename "$f")"; base64 -w 0 "$f"; echo; done
