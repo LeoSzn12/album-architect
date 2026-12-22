@@ -77,6 +77,10 @@ export function bidLimit(match: BidMatch, seatIndex: number, level: BidLevel): n
   const open = openSlots(seat).length;
   if (open === 1) value = Math.max(value, seat.cash * 0.8);
   else if (open === 2) value = Math.max(value, value * 0.6 + (seat.cash / open) * 0.4);
+  // Once the others are nearly full, this is the last song worth fighting for: after it, money buys nothing extra.
+  const othersOpen = match.seats.reduce((sum, entry, index) => sum + (index === seatIndex ? 0 : openSlots(entry).length), 0);
+  const better = songsLeft(match).filter((entry) => bestIn(entry, seat) > bestIn(song, seat)).length;
+  if (othersOpen <= match.seats.length - 1 && better < open) value = Math.max(value, maxBid(seat) * 0.6 * temper.nerve);
   if (random() < temper.bluff) {
     // Pushes the price toward what the others would pay, and risks being stuck with it.
     const theirs = Math.max(...match.seats.map((_, index) => (index === seatIndex ? 0 : Math.min(maxBid(match.seats[index]), fairPrice(match, index, song)))));

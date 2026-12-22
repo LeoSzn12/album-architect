@@ -28,7 +28,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
         const pads = page.getByRole('button', { name: /: bid \$\d+$/ }).and(page.locator(':enabled'));
         const count = await pads.count();
         if (count) {
-          const text = (await pads.first().textContent({ timeout: 500 }).catch(() => '')) ?? '';
+          const text = (await pads.first().getAttribute('aria-label', { timeout: 500 }).catch(() => '')) ?? '';
           if (Number(text.split('$')[1] ?? 99) <= 3 + (turns % 5)) { await pads.nth(bids % count).click({ timeout: 500 }).catch(() => {}); bids += 1; if (bids > 2) await once('lot'); }
         }
       } else if (await bidOn(page).count()) {

@@ -7,7 +7,7 @@ import { albumQuery } from '@/lib/artistMode/albumCover';
 import { shareArtistResult } from '@/lib/artistMode/artistShare';
 import { partyNames, PARTY_NAME_MAX } from '@/lib/artistMode/party';
 import type { ArtistCatalog, ArtistSong } from '@/lib/artistMode/types';
-import { ROLE_ICON, initialsOf } from '@/lib/artistMode/visuals';
+import { ROLE_ICON } from '@/lib/artistMode/visuals';
 import { playAirhornSound, playCrowdCheerSound, playCrowdGaspSound, playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
 import {
   BID_BUDGET,
@@ -41,7 +41,7 @@ import {
 import { countPlay } from '@/lib/playCounter';
 import { bidLimit, chooseNomination, chooseSlot, crushes, thinkingTime, type BidLevel } from '@/lib/biddingWar/rival';
 import { bidChallengeUrl, readBidChallenge, type BidChallenge } from '@/lib/biddingWar/challenge';
-import { SONG_CLIPS, maskedTitle } from '@/lib/biddingWar/media';
+import { SONG_CLIPS, maskedTitle, sleeveTitle } from '@/lib/biddingWar/media';
 import { INKS, Sleeve } from './Sleeve';
 
 type Mode = 'computer' | 'table';
@@ -277,10 +277,10 @@ function Setup({
               type="button"
               aria-pressed={on}
               onClick={() => setArtistId(catalog.id)}
-              className={`relative flex min-h-16 items-end overflow-hidden rounded-2xl border-2 p-2 text-left text-sm font-black leading-tight ${on ? 'border-white' : 'border-transparent opacity-75'}`}
+              className={`relative flex min-h-16 items-end overflow-hidden rounded-2xl border-2 p-2 text-left text-sm font-black leading-tight ${on ? 'border-white ring-2 ring-rose-400' : 'border-transparent'}`}
               style={{ background: ground, color: ink }}
             >
-              <span aria-hidden="true" className="absolute -right-1 -top-2 text-4xl opacity-60" style={{ color: shape }}>{initialsOf(catalog.name)}</span>
+              <span aria-hidden="true" className="absolute -right-4 -top-4 h-12 w-12 rounded-full" style={{ background: shape }} />
               <span className="relative">{catalog.name}</span>
             </button>
           );
@@ -465,7 +465,7 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
             <Sleeve song={song} look={lookOf(match, song)} titled className="aspect-square w-full rounded-3xl" />
             <span className={`bid-stamp absolute inset-x-0 top-1/3 mx-auto w-fit rounded-xl px-5 py-1 text-5xl font-black text-black ${SEATS[seat].fill}`}>SOLD</span>
           </span>
-          <p className="text-lg font-bold leading-tight text-zinc-100">{song.title}</p>
+          {sleeveTitle(song.title) !== song.title && <p className="text-lg font-bold leading-tight text-zinc-100">{song.title}</p>}
           <p className={`text-4xl font-black ${SEATS[seat].text}`}>
             {match.seats[seat].name} · ${play.sold.price}
           </p>
@@ -535,7 +535,7 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
                     {sale ? (
                       <span className={`absolute inset-0 flex items-center justify-center text-3xl font-black ${SEATS[sale.holder].text}`}>${sale.price}</span>
                     ) : (
-                      <SlotIcons song={song} className="absolute left-1 top-1 rounded-full bg-black/75 px-1.5 py-1 text-sm leading-none" />
+                      <SlotIcons song={song} className="absolute left-0.5 top-0.5 rounded-full bg-black/75 px-1 py-0.5 text-xs leading-none" />
                     )}
                   </span>
                 </button>
@@ -543,6 +543,11 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
             );
           })}
         </ul>
+        {match.sales.length < match.seats.length && (
+          <p className="mt-auto rounded-2xl bg-white/[0.06] px-3 py-3 text-center text-sm font-bold text-zinc-100">
+            Hits sell anywhere. Deep cuts need the right slot.
+          </p>
+        )}
       </section>
     </>
   );
@@ -637,15 +642,15 @@ function Lot({
           <SlotIcons song={song} className="absolute -right-2 -top-2 rounded-full bg-black px-3 py-1.5 text-2xl leading-none" />
         </span>
         <p className={`line-clamp-2 font-black leading-tight text-white ${hidden ? 'text-2xl tracking-widest' : 'text-base'}`} aria-label={hidden ? 'Name that song' : undefined}>
-          {hidden ? maskedTitle(song.title, lot.raises) : `${song.title} · ${song.year}`}
+          {hidden ? maskedTitle(song.title, lot.raises) : sleeveTitle(song.title) === song.title ? song.year : `${song.title} · ${song.year}`}
         </p>
         <div className="flex flex-col items-center" role="status">
-          <p key={lot.price} className={`bid-pop text-6xl font-black leading-none tabular-nums ${SEATS[lot.holder].text}`}>${lot.price}</p>
+          <p key={lot.price} className={`bid-pop text-7xl font-black leading-none tabular-nums ${SEATS[lot.holder].text}`}>${lot.price}</p>
           <p className="mt-1 text-base font-bold text-zinc-100">
             {step === 2 ? 'Going twice…' : step === 1 ? 'Going once…' : vsCpu && lot.holder !== CPU ? 'Your bid' : holder.name}
           </p>
         </div>
-        <span className="mt-auto block h-2.5 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+        <span className="mt-auto block h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
           <span
             key={`${bidKey}-${clock}-${visible}`}
             className={`bid-clock block h-full rounded-full ${SEATS[lot.holder].fill}`}
@@ -818,7 +823,7 @@ function Reveal({ play, soundOn, siteUrl, onAgain, onChange }: { play: Play; sou
           )}
           {points && (
             <ul className="grid grid-cols-2 gap-2 text-center text-sm font-bold text-zinc-100">
-              <li className="rounded-2xl bg-white/[0.06] p-3">
+              <li className={`rounded-2xl bg-white/[0.06] p-3 ${points.overpay ? '' : 'col-span-2'}`}>
                 <span className="block text-2xl" aria-hidden="true">🥷</span>Steal: {songOf(match, points.steal.songId).title}, ${points.steal.price}
               </li>
               {points.overpay && (
