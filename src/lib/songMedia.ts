@@ -42,7 +42,7 @@ export function findSongMedia(song: Song, first = false): Promise<PreviewLookup>
   if (pending) return pending;
   const promise = new Promise<PreviewLookup>((resolve) => {
     const run = () => {
-      void lookupPreview(song.title, song.artist, song.featuredArtists ?? []).then((media) => {
+      void lookupPreview(song.title, song.artist, song.featuredArtists ?? [], song.album).then((media) => {
         running -= 1;
         next();
         if (media.previewUrl || media.artworkUrl) {

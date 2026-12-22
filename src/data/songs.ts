@@ -1062,7 +1062,7 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1599412673',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/b9/00/ad/b900ad97-0bc0-063e-1cea-ed7964184630/mzaf_13378587244003705122.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/nights/1599412296?i=1599412673&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/cd/d3/d0/cdd3d00e-ec53-2e9f-81e2-774c07f5bea9/1827849271625.jpg/300x300bb.jpg',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/bb/45/68/bb4568f3-68cd-619d-fbcb-4e179916545d/BlondCover-Final.jpg/600x600bb.jpg',
     impact: 96,
     recognition: 93,
     acclaim: 99,
@@ -1580,7 +1580,6 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1032178989',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b5/13/a7/b513a7b2-7339-7b84-ad01-fc4c673f8148/mzaf_9987159911622159815.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/hey-ya/1032178894?i=1032178989&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a3/35/54/a33554b6-4122-cdfd-29e8-d17897280263/dj.yiwizfgg.jpg/300x300bb.jpg',
     impact: 100,
     recognition: 100,
     acclaim: 98,
@@ -1682,7 +1681,6 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '858268038',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/49/63/a9/4963a98d-038d-906a-7468-609f560fb64d/mzaf_1550027994564296737.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/the-message/858268019?i=858268038&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/6b/b5/1b/6bb51b05-7695-1e42-782f-0852226f8ad0/dj.sggzbpdm.jpg/300x300bb.jpg',
     impact: 94,
     recognition: 91,
     acclaim: 98,
@@ -2185,7 +2183,6 @@ export const SONG_LIBRARY: Song[] = [
     bpm: 86,
     energy: 83,
     slots: ['cinematic-intro'],
-    artwork: 'https://cdn-images.dzcdn.net/images/cover/17b4c919d7d130aeaa765c92c81944e9/1000x1000-000000-80-0-0.jpg',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/f3/5c/9f/f35c9f93-5f8d-7070-f91d-fba11a1b6ecd/mzaf_16318138896545293429.plus.aac.p.m4a',
     gradient: 'from-blue-950 to-amber-900',
     audioSynthFreq: 261,
@@ -2550,7 +2547,6 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1443261003',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/9a/80/0a/9a800a5d-cf70-e952-c25d-7fe2ebd93ebf/mzaf_14871603824613848324.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/intro/1443260996?i=1443261003&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/17/2d/c9/172dc94f-65f7-c8bd-5e62-1930d5015942/11UMGIM26414.rgb.jpg/300x300bb.jpg',
     impact: 85,
     recognition: 82,
     acclaim: 88,
@@ -3037,7 +3033,7 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1674972638',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/b4/8d/71/b48d7180-da59-2c18-758c-b11531df3009/mzaf_15756505719322275972.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/adonis-interlude-the-montage/1674972629?i=1674972638&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/4a/dd/a5/4adda589-bc00-741a-3413-466e42a20c93/23UMGIM12363.rgb.jpg/300x300bb.jpg',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/66/a5/25/66a52540-c0d2-f336-cbfb-8413e6f23beb/21UMGIM41233.rgb.jpg/600x600bb.jpg',
     impact: 86,
     recognition: 87,
     acclaim: 88,
@@ -3383,7 +3379,7 @@ export const SONG_LIBRARY: Song[] = [
       "mid-interlude"
     ],
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview116/v4/c9/af/d6/c9afd6a1-749a-6c77-cedf-ffd051139d25/mzaf_5022703086624947022.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/37/da/7c/37da7cc5-2b6f-9bb8-30ba-8a8c3be3e16a/00602527584973.rgb.jpg/600x600bb.jpg",
+    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/04/f8/63/04f863fc-2852-604f-c910-a97ac069506b/12UMGIM40339.rgb.jpg/600x600bb.jpg",
     "gradient": "from-orange-950 to-amber-950",
     "audioSynthFreq": 440,
     "impact": 80,
@@ -3532,7 +3528,6 @@ export const SONG_LIBRARY: Song[] = [
     },
     "appleMusicId": "1444323011",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/ea/a6/99/eaa699af-33dc-3f58-5ebd-e4b830707647/mzaf_11136703388258616116.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/22/fd/10/22fd10a3-881d-2560-64e7-a9df650b9e47/17UM1IM42651.rgb.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/after-the-storm-feat-tyler-the-creator-bootsy-collins/1444322705?i=1444323011&uo=4"
   },
   {
@@ -3636,7 +3631,7 @@ export const SONG_LIBRARY: Song[] = [
     "isActualAlbumOpener": true,
     "appleMusicId": "1587795285",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/13/9d/0b/139d0b59-6832-f460-565b-41e1b1bab7d6/mzaf_14275243268091394926.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/62/13/7b/62137b3f-7722-59f5-2ee1-b5aff9426869/21UMGIM64738.rgb.jpg/600x600bb.jpg",
+    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/37/bd/2f/37bd2fdc-cefa-1afc-6fad-ecfa53c34195/887158708831_Cover.jpg/300x300bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/praise-god/1587795158?i=1587795285&uo=4"
   },
   {
@@ -3670,7 +3665,7 @@ export const SONG_LIBRARY: Song[] = [
     },
     "appleMusicId": "1595496791",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/03/e2/73/03e2732a-c202-8794-ec01-7d0253ba88cd/mzaf_3961341036867903846.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/cf/a7/f9/cfa7f9be-2d62-89a4-19bf-26276ab39f16/21UMGIM64738.rgb.jpg/600x600bb.jpg",
+    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/37/bd/2f/37bd2fdc-cefa-1afc-6fad-ecfa53c34195/887158708831_Cover.jpg/300x300bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/hurricane/1595496182?i=1595496791&uo=4"
   },
   {
@@ -4752,7 +4747,6 @@ export const SONG_LIBRARY: Song[] = [
     "isActualAlbumOpener": true,
     "appleMusicId": "1358286224",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/42/3a/7e/423a7ebc-f952-7032-71f7-faa6356a856b/mzaf_1113637335617379367.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/de/e1/8b/dee18be4-276a-1e90-7aec-883c91a5a43e/17UM1IM08185.rgb.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/after-the-storm-feat-tyler-the-creator-bootsy-collins/1358285249?i=1358286224&uo=4"
   },
   {
