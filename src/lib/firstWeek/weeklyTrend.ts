@@ -1,4 +1,5 @@
 import type { DraftedTrack } from '../../types/draft.ts';
+import { createSeededRandom } from '../seededRandom.ts';
 
 export interface WeeklyTrend {
   id: string;
@@ -67,15 +68,10 @@ export const WEEKLY_TRENDS: WeeklyTrend[] = [
   },
 ];
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-// Weeks start on Friday, release day. 1970-01-02 was a Friday.
-const FRIDAY_EPOCH = Date.UTC(1970, 0, 2);
-
-export function weekNumber(date: Date = new Date()): number {
-  return Math.floor((date.getTime() - FRIDAY_EPOCH) / WEEK_MS);
-}
-
-export function getWeeklyTrend(date: Date = new Date()): WeeklyTrend {
-  const index = ((weekNumber(date) % WEEKLY_TRENDS.length) + WEEKLY_TRENDS.length) % WEEKLY_TRENDS.length;
-  return WEEKLY_TRENDS[index];
+/**
+ * The trend for a draft, set by its songs' seed. A friend who opens a challenge
+ * next week plays the same trend, and an old album keeps its number.
+ */
+export function trendForSeed(seed: string): WeeklyTrend {
+  return WEEKLY_TRENDS[Math.floor(createSeededRandom(`trend::${seed}`)() * WEEKLY_TRENDS.length)] ?? WEEKLY_TRENDS[0];
 }

@@ -87,9 +87,13 @@ export interface CandidateContext {
   recentlyShownArtists: string[];
   theme?: ChallengeTheme;
   budgetRemaining?: number;
+  /** Songs just shown in this round, left out of the next deal when there are enough others. */
+  avoidSongIds?: string[];
 }
 
 export interface Song {
+  /** Budget mode: marked down so the round has something to buy. */
+  onSale?: boolean;
   id: string;
   title: string;
   artist: string; // Solo primary artist used for Monopoly calculation

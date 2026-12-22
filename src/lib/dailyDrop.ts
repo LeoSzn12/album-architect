@@ -77,12 +77,13 @@ const DAILY_THEMES: Record<number, DailyThemeInfo> = {
 };
 
 /**
- * Formats a given or current date into the universal Daily Drop seed string: DAILY-YYYY-MM-DD.
+ * The Daily Drop seed for a day: DAILY-YYYY-MM-DD. Everyone gets the same songs
+ * for the same date, and the day changes at the player's own midnight.
  */
 export function getDailySeed(date: Date = new Date()): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
   return `DAILY-${y}-${m}-${d}`;
 }
 
@@ -90,9 +91,23 @@ export function getDailySeed(date: Date = new Date()): string {
  * Returns the curated challenge theme and narrative metadata for a specific date.
  */
 export function getDailyTheme(date: Date = new Date()): DailyThemeInfo {
-  const day = date.getUTCDay();
+  const day = date.getDay();
   const theme = DAILY_THEMES[day] ?? DAILY_THEMES[1];
   return { ...theme, dayOfWeek: day };
+}
+
+/** The day a DAILY- seed was made for, or null for any other seed. */
+export function dailySeedDate(seed: string | null | undefined): Date | null {
+  const match = /^DAILY-(\d{4})-(\d{2})-(\d{2})$/.exec(seed ?? '');
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : null;
+}
+
+/** The streak to show today: it's over once a whole day has been missed. */
+export function currentStreak(lastDailyCompletedDate: string | null, streak: number, today: Date = new Date()): number {
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  // Older saves used the UTC date, which can be a day ahead of this one.
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  return lastDailyCompletedDate === getDailySeed(tomorrow) || lastDailyCompletedDate === getDailySeed(today) || lastDailyCompletedDate === getDailySeed(yesterday) ? streak : 0;
 }
 
 /**
@@ -122,7 +137,8 @@ export function calculateDailyStreak(
 
     if (diffDays === 1) {
       return { newStreak: currentStreak + 1, wasAlreadyCompleted: false, streakBroken: false };
-    } else if (diffDays === 0) {
+    } else if (diffDays <= 0) {
+      // Today again, or an older drop from a friend's link: the streak stands.
       return { newStreak: currentStreak, wasAlreadyCompleted: true, streakBroken: false };
     } else {
       // Missed a day

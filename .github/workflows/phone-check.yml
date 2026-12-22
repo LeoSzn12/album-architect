@@ -1,0 +1,36 @@
+name: First Week phone check
+
+# Builds the static game the way it is published and plays both modes in a
+# phone-sized Chrome. Read-only: publishes nothing.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build the static game
+        env:
+          NEXT_BASE_PATH: ''
+          NEXT_PUBLIC_SITE_URL: https://firstweek.ankitpatel.si
+        run: bash scripts/build-static.sh
+      - run: npx playwright install --with-deps chromium
+      - name: Play both games
+        run: node scripts/phone-play.mjs out shots

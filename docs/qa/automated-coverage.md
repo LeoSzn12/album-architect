@@ -7,11 +7,10 @@ This coverage targets the original QA gaps without changing application code, CI
 ```sh
 npm test
 npm run lint
-BASE_URL=http://127.0.0.1:3000 tests/e2e/trackdraft-smoke.sh
-BASE_URL=http://127.0.0.1:3000 tests/e2e/trackdraft-qa-gaps.sh
+bash scripts/build-static.sh && npm run test:e2e
 ```
 
-The E2E scripts use the repository's existing Playwright CLI wrapper. Start the app first with `npm run dev`.
+`test:e2e` plays the static build in phone-sized Chrome; see `scripts/phone-play-steps.mjs`.
 
 ## Coverage map
 
@@ -26,4 +25,4 @@ The E2E scripts use the repository's existing Playwright CLI wrapper. Start the 
 
 ## Deliberate boundary
 
-The browser checks require a running local app and do not add a Playwright test dependency or CI changes. Unit tests use Node's built-in test runner, matching the repository's existing scripts.
+Unit tests use Node's built-in test runner, matching the repository's existing scripts.

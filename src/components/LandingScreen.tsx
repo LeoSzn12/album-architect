@@ -4,21 +4,27 @@ import React from 'react';
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
-import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc } from 'lucide-react';
+import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc, Headphones, TrendingUp, Play } from 'lucide-react';
 import { playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
 import { DailyDropHero } from './DailyDropHero';
 import { CATEGORIES } from '@/lib/firstWeek/categories';
-import type { ChallengeTheme } from '@/types/draft';
+import type { ChallengeTheme, GameMode } from '@/types/draft';
+import { ALBUM_SLOTS, BUDGET_SLOTS, DRAFT_SLOTS, EP_SLOTS } from '@/data/slots';
+import { SongCover } from './SongCover';
 
 interface LandingScreenProps {
-  onStart: (theme?: ChallengeTheme) => void;
-  onDailyStarted: () => void;
+  onStart: (theme: ChallengeTheme, mode: GameMode) => void;
+  onStartDaily: () => void;
+  /** Back to the album being made, when there is one. */
+  onContinue?: () => void;
   onOpenFriendsModal: () => void;
   onScrollToLeaderboard: () => void;
   onOpenHowToPlay?: () => void;
   /** Shown when a finished album is saved on this device. */
   onSeeLastAlbum?: () => void;
 }
+
+const SLOTS: Record<GameMode, typeof DRAFT_SLOTS> = { draft: DRAFT_SLOTS, ep: EP_SLOTS, album: ALBUM_SLOTS, budget: BUDGET_SLOTS };
 
 /**
  * First-time experience screen.
@@ -27,40 +33,50 @@ interface LandingScreenProps {
  */
 export const LandingScreen: React.FC<LandingScreenProps> = ({
   onStart,
-  onDailyStarted,
+  onStartDaily,
+  onContinue,
   onOpenFriendsModal,
   onScrollToLeaderboard,
   onOpenHowToPlay,
   onSeeLastAlbum,
 }) => {
-  const { audioEnabled, gameMode, slots, setGameMode, challengeTheme } = useDraftStore(useShallow((s) => ({ audioEnabled: s.audioEnabled, gameMode: s.gameMode, slots: s.slots, setGameMode: s.setGameMode, challengeTheme: s.challengeTheme })));
+  const { audioEnabled, savedMode, savedSlots, challengeTheme, draftedTracks } = useDraftStore(useShallow((s) => ({ audioEnabled: s.audioEnabled, savedMode: s.gameMode, savedSlots: s.slots, challengeTheme: s.challengeTheme, draftedTracks: s.draftedTracks })));
+  // Only a choice until Start is pressed, so looking at formats never touches a saved album.
+  const [chosenMode, setGameMode] = React.useState<GameMode | null>(null);
+  const gameMode = chosenMode ?? savedMode;
+  const slots = SLOTS[gameMode];
   const projectLabel = gameMode === 'draft' ? 'Draft' : gameMode === 'ep' ? 'EP' : gameMode === 'budget' ? '$15 Budget' : 'Album';
   const isBuilder = gameMode !== 'draft';
-  const [category, setCategory] = React.useState<ChallengeTheme>(
-    () => (CATEGORIES.some((item) => item.id === challengeTheme) ? challengeTheme : 'standard'),
-  );
+  // Fourteen spots need more 90s songs than the catalog has.
+  const categories = CATEGORIES.filter((item) => gameMode !== 'album' || item.id !== 'era-90s');
+  const [picked, setCategory] = React.useState<ChallengeTheme | null>(null);
+  const chosen = picked ?? challengeTheme;
+  const category = categories.some((item) => item.id === chosen) ? chosen : 'standard';
   const categoryLabel = CATEGORIES.find((item) => item.id === category)?.label ?? 'Anything goes';
   const startLabel = category === 'standard' ? 'Draft an album' : `Draft a ${categoryLabel} album`;
 
+  // The row scrolls sideways on phones: a category picked last time starts in view.
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && chip && !picked) row.scrollLeft += chip.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
+  }, [category, picked]);
+
   const handleStart = () => {
     playDraftLockSound(audioEnabled);
-    onStart(category);
+    onStart(category, gameMode);
   };
 
   const steps = [
-    {
-      title: isBuilder ? `Fill each ${projectLabel.toLowerCase()} spot` : 'Pick a song each round',
-      desc: isBuilder
-        ? `${slots.length} spots, opener to closer. Tap a cover to hear it first.`
-        : 'Opener, lead single, peak, closer. Your rival drafts from the same pool.',
-    },
-    { title: 'Play your rule cards', desc: 'Meet one or two rules, like Sleeper Pick, for bonus sales.' },
-    { title: 'Drop the album', desc: 'See your week-one sales and an album score out of 10.' },
-    { title: 'Challenge friends', desc: 'Send a link. They get the same songs and your number to beat.' },
+    { title: 'Listen', icon: Headphones, color: 'from-violet-500 to-indigo-700' },
+    { title: 'Pick a song', icon: Disc3, color: 'from-rose-500 to-rose-800' },
+    { title: 'Drop it', icon: TrendingUp, color: 'from-emerald-500 to-teal-700' },
+    { title: 'Beat a friend', icon: Swords, color: 'from-amber-500 to-orange-700' },
   ];
 
   return (
-    <div className="w-full flex flex-col items-center gap-10 py-4 sm:py-10">
+    <div className="w-full flex flex-col items-center gap-8 py-2 sm:py-10">
       {/* Hero */}
       <section aria-labelledby="landing-title" className="flex w-full max-w-3xl flex-col items-center gap-5 text-center">
         <div className="hidden sm:flex h-16 w-16 items-center justify-center rounded-3xl border border-white/20 bg-gradient-to-br from-rose-600 via-rose-700 to-zinc-950 shadow-2xl shadow-rose-950/40">
@@ -80,32 +96,53 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
           )}
         </p>
 
+        {onContinue && (
+          <button
+            type="button"
+            onClick={onContinue}
+            className="flex w-full max-w-sm cursor-pointer items-center gap-3 rounded-2xl bg-white p-3 text-left text-black shadow-2xl transition-all hover:bg-zinc-200 active:scale-98"
+          >
+            <span className="flex -space-x-5">
+              {draftedTracks.slice(-3).map((track) => (
+                <span key={track.song.id} className="h-12 w-12 overflow-hidden rounded-xl border-2 border-white"><SongCover song={track.song} /></span>
+              ))}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-black leading-tight">Continue your album</span>
+              <span className="block text-sm font-bold text-zinc-600">{draftedTracks.length} of {savedSlots.length} songs picked</span>
+            </span>
+            <Play className="h-6 w-6 flex-shrink-0 fill-current" aria-hidden="true" />
+          </button>
+        )}
+
         <button
           type="button"
           onClick={handleStart}
-          className="flex w-full max-w-sm min-h-14 cursor-pointer items-center justify-center gap-3 rounded-full bg-white hover:bg-zinc-200 px-8 py-4 text-lg font-black text-black shadow-2xl shadow-white/5 transition-all active:scale-98"
+          className={`flex w-full max-w-sm min-h-14 cursor-pointer items-center justify-center gap-3 rounded-full px-8 py-4 text-lg font-black transition-all active:scale-98 ${
+            onContinue ? 'border border-white/20 bg-white/[0.06] text-white hover:bg-white/[0.12]' : 'bg-white text-black shadow-2xl shadow-white/5 hover:bg-zinc-200'
+          }`}
         >
           <Zap className="w-5 h-5 text-rose-500 fill-rose-500" aria-hidden="true" />
           <span>{startLabel}</span>
           <ChevronRight className="w-5 h-5 opacity-60" aria-hidden="true" />
         </button>
-        <p className="-mt-2 text-xs font-medium text-zinc-500">Free · No account · Tap any cover to hear the song</p>
+        <p className="-mt-2 text-xs font-medium text-zinc-400">Free · No account</p>
 
         <Link
           href="/artist/"
           className="flex w-full max-w-sm min-h-12 items-center justify-between gap-3 rounded-2xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-left transition hover:border-rose-300 active:scale-98"
         >
           <span>
-            <span className="block text-xs font-black uppercase tracking-wide text-rose-300">Beta: Artist mode</span>
-            <span className="block text-sm font-bold text-white">Draft one artist&apos;s songs into their best album</span>
+            <span className="block text-xs font-black uppercase tracking-wide text-rose-300">Artist mode</span>
+            <span className="block text-sm font-bold text-white">Two sides, one artist. Whose album sells more?</span>
           </span>
           <ChevronRight className="h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />
         </Link>
 
-        <fieldset className="w-full">
+        <fieldset className="w-full min-w-0">
           <legend className="mb-2.5 w-full text-center text-sm font-bold text-zinc-300">Choose a category</legend>
-          <div className="-mx-4 px-4 flex gap-2 overflow-x-auto scrollbar-none pb-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center sm:overflow-visible">
-            {CATEGORIES.map((item) => (
+          <div ref={rowRef} className="-mx-4 px-4 flex gap-2 overflow-x-auto scrollbar-none pb-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center sm:overflow-visible">
+            {categories.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -151,11 +188,11 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
         </details>
       </section>
 
-      <div className="w-full max-w-3xl"><DailyDropHero onStart={onDailyStarted} /></div>
+      <div className="w-full max-w-3xl"><DailyDropHero onStart={onStartDaily} /></div>
 
       {/* How it works */}
-      <section aria-labelledby="how-it-works" className="w-full max-w-5xl">
-        <div className="mb-4 flex items-center justify-between gap-2">
+      <section aria-labelledby="how-it-works" className="w-full max-w-3xl">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <h2 id="how-it-works" className="text-lg font-black text-white">How it works</h2>
           {onOpenHowToPlay && (
             <button
@@ -171,14 +208,13 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
             </button>
           )}
         </div>
-        <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((step, index) => (
-            <li key={step.title} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500/15 text-sm font-black text-rose-300">
-                {index + 1}
+        <ol className="grid grid-cols-4 gap-2 sm:gap-3">
+          {steps.map(({ title, icon: Icon, color }) => (
+            <li key={title} className="text-center">
+              <span className={`flex aspect-square items-center justify-center rounded-2xl bg-gradient-to-br sm:aspect-[2/1] ${color}`}>
+                <Icon className="h-7 w-7 text-white sm:h-9 sm:w-9" aria-hidden="true" />
               </span>
-              <h3 className="mt-3 text-base font-bold text-white">{step.title}</h3>
-              <p className="mt-1 text-sm leading-6 text-zinc-400">{step.desc}</p>
+              <span className="mt-1.5 block text-xs font-bold leading-tight text-white sm:text-sm">{title}</span>
             </li>
           ))}
         </ol>

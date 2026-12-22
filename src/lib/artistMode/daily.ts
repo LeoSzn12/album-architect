@@ -26,7 +26,7 @@ function dayNumber(key: string): number {
  * once every few weeks.
  */
 export function dailyArtist<T extends Pick<ArtistCatalog, 'id'>>(catalogs: T[], key: string): T {
-  const order = [...catalogs].sort((a, b) => a.id.localeCompare(b.id));
+  const order = [...catalogs].sort((a, b) => (a.id < b.id ? -1 : 1));
   const random = createSeededRandom('first-week-daily-artists-v1');
   for (let index = order.length - 1; index > 0; index -= 1) {
     const swap = Math.floor(random() * (index + 1));
@@ -55,8 +55,8 @@ export function recordDaily(record: DailyRecord, key: string, units: number): Da
   const previous = record.best[key] ?? 0;
   if (units <= previous) return record;
   const best = { ...record.best, [key]: units };
-  // Keep the last 60 days only.
-  const keep = Object.keys(best).sort().slice(-60);
+  // Keep a bit over a year, so a long streak still counts in full.
+  const keep = Object.keys(best).sort().slice(-400);
   return { best: Object.fromEntries(keep.map((day) => [day, best[day]])) };
 }
 

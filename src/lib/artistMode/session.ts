@@ -11,10 +11,10 @@
  */
 import { createSeededRandom } from '../seededRandom.ts';
 import { CPU_LEVELS, affordableSongs, bestPlannedPick, chooseSong, type ArtistStrategyId } from './draft.ts';
-import { canStillFinish, dealHand } from './hand.ts';
+import { canStillFinish, dealHand, hasFreshHand } from './hand.ts';
 import { dealMarket, type ArtistMarket } from './market.ts';
 import { recommendForRole, type ArtistRecommendation } from './recommend.ts';
-import { ARTIST_BUDGET, ARTIST_ROLES, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from './rules.ts';
+import { ARTIST_BUDGET, ARTIST_ROLES, CPU_HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from './rules.ts';
 import { bestLeadSingle, simulateArtistAlbum, type ArtistAlbumResult } from './scoring.ts';
 import type { ArtistCatalog, ArtistPick, ArtistSong } from './types.ts';
 
@@ -39,6 +39,8 @@ export interface ArtistMatch {
   reshuffles: number;
   /** Every song dealt to the player this round, so a redeal shows new ones first. */
   dealt: string[];
+  /** How many others draft from the same songs; more than one only when the phone is passed around. */
+  others?: number;
 }
 
 export interface ArtistMatchResult {
@@ -105,6 +107,7 @@ function rivalPick(match: ArtistMatch): ArtistMatch {
       roundsLeftAfterThis: roundsLeft,
       seed: `${match.matchSeed}::cpu-hand::${match.round}::${redeals}`,
       avoid,
+      size: CPU_HAND_SIZE,
     });
   let reshuffles = 0;
   let hand = deal(0, new Set());
@@ -168,12 +171,18 @@ export function handSongs(match: ArtistMatch): ArtistSong[] {
   return match.hand.map((id) => byId.get(id)).filter((song): song is ArtistSong => Boolean(song));
 }
 
+/** Why a new hand isn't offered: the money, or nothing new left for this slot. */
+export function reshuffleBlock(match: ArtistMatch): 'money' | 'songs' | null {
+  if (canReshuffle(match)) return null;
+  return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE, match.others) ? 'songs' : 'money';
+}
+
 /** You can redeal if paying the fee still leaves enough to finish the album, and there are new songs to deal. */
 export function canReshuffle(match: ArtistMatch): boolean {
   if (isDraftDone(match)) return false;
   const seen = new Set(match.dealt);
-  if (!match.available.some((song) => !seen.has(song.id))) return false;
-  return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE);
+  if (!hasFreshHand(match.available, seen, ARTIST_ROLES[match.round].id, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE, match.others)) return false;
+  return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), RESHUFFLE_FEE, match.others);
 }
 
 /** Pay RESHUFFLE_FEE and get a new hand for this slot. */
@@ -187,13 +196,13 @@ export function reshuffle(match: ArtistMatch): ArtistMatch {
 /** The Wildcard is open: not used yet, and paying for it still leaves enough to finish. */
 export function canUseWildcard(match: ArtistMatch): boolean {
   if (isDraftDone(match) || wildcardUsed(match.player)) return false;
-  return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), WILDCARD_FEE);
+  return canStillFinish(match.available, playerMoney(match), roundsLeftAfter(match.round), WILDCARD_FEE, match.others);
 }
 
 /** Songs on the whole board you could take with the Wildcard, best known first. */
 export function wildcardSongs(match: ArtistMatch): ArtistSong[] {
   if (!canUseWildcard(match)) return [];
-  const pool = affordableSongs(match.available, playerMoney(match) - WILDCARD_FEE, roundsLeftAfter(match.round));
+  const pool = affordableSongs(match.available, playerMoney(match) - WILDCARD_FEE, roundsLeftAfter(match.round), match.others);
   const ids = new Set(pool.map((song) => song.id));
   return match.available.filter((song) => ids.has(song.id)).sort((a, b) => b.fame - a.fame || a.title.localeCompare(b.title));
 }
@@ -226,18 +235,18 @@ export function redealHand(match: ArtistMatch): ArtistMatch {
 
 /** Most a song can cost this round so every later slot can still be filled. */
 export function priceCap(match: ArtistMatch): number {
-  const pool = affordableSongs(match.available, playerMoney(match), roundsLeftAfter(match.round));
+  const pool = affordableSongs(match.available, playerMoney(match), roundsLeftAfter(match.round), match.others);
   return pool.reduce((most, song) => Math.max(most, songPrice(song)), 0);
 }
 
 /** The song's price fits this round's budget (with reshuffles paid so far). */
 export function canAfford(match: ArtistMatch, song: ArtistSong): boolean {
-  return affordableSongs(match.available, playerMoney(match), roundsLeftAfter(match.round)).some((entry) => entry.id === song.id);
+  return affordableSongs(match.available, playerMoney(match), roundsLeftAfter(match.round), match.others).some((entry) => entry.id === song.id);
 }
 
 export function suggestions(match: ArtistMatch): ArtistRecommendation[] {
   if (isDraftDone(match)) return [];
-  return recommendForRole(ARTIST_ROLES[match.round].id, match.available, playerMoney(match), roundsLeftAfter(match.round), handSongs(match));
+  return recommendForRole(ARTIST_ROLES[match.round].id, match.available, playerMoney(match), roundsLeftAfter(match.round), handSongs(match), match.others);
 }
 
 /** Your hand this round: songs you can pay for first, then by fame. */

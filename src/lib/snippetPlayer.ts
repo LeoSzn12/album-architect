@@ -1,12 +1,10 @@
 import type { Song } from '@/types/draft';
-import { playSongPreview, stopSongPreview } from './audioEngine';
-import { lookupPreview } from './previewLookup';
+import { findSongMedia } from './songMedia';
 
 export interface SnippetPlayerState {
   song: Song | null;
   isPlaying: boolean;
   isLoading: boolean;
-  isSynthetic?: boolean;
   currentTime: number;
   duration: number;
   progressPercent: number;
@@ -17,80 +15,38 @@ export interface SnippetPlayerState {
 
 type StateListener = (state: SnippetPlayerState) => void;
 
+const NO_CLIP = 'No preview';
+
+/** Plays one 30-second clip at a time for the whole game. */
 class SnippetAudioController {
   private audio: HTMLAudioElement | null = null;
   private currentSong: Song | null = null;
   private listeners: Set<StateListener> = new Set();
-  private volume: number = 0.85;
-  private isMuted: boolean = false;
-  private isLoading: boolean = false;
-  private isSynthetic: boolean = false;
+  private volume = 0.85;
+  private isMuted = false;
+  private isLoading = false;
   private error: string | null = null;
-
-  // Synthetic preview tracking
-  private synthStopFn: (() => void) | null = null;
-  private synthTimer: ReturnType<typeof setInterval> | null = null;
-  private synthElapsed: number = 0;
-  private synthDuration: number = 8;
+  /** Goes up with every play or stop, so a slow answer for an earlier song is ignored. */
+  private request = 0;
 
   constructor() {
-    if (typeof window !== 'undefined') {
-      this.initAudio();
-    }
-  }
-
-  private initAudio() {
-    if (this.audio) return;
-    this.audio = new Audio();
-    this.audio.preload = 'auto';
-    this.audio.volume = this.volume;
-
-    this.audio.addEventListener('timeupdate', () => {
-      this.notify();
-    });
-
-    this.audio.addEventListener('play', () => {
-      this.isLoading = false;
-      this.isSynthetic = false;
-      this.notify();
-    });
-
-    this.audio.addEventListener('pause', () => {
-      this.notify();
-    });
-
-    this.audio.addEventListener('ended', () => {
-      this.notify();
-    });
-
-    this.audio.addEventListener('error', () => {
-      // Audio element encountered a network or decode error
-      if (this.currentSong && !this.isSynthetic) {
-        this.fallbackToSynth(this.currentSong);
-      } else {
-        this.isLoading = false;
-        this.error = 'Unable to play snippet';
-        this.notify();
-      }
-    });
-
-    this.audio.addEventListener('waiting', () => {
-      this.isLoading = true;
-      this.notify();
-    });
-
-    this.audio.addEventListener('playing', () => {
-      this.isLoading = false;
-      this.notify();
-    });
+    if (typeof window === 'undefined') return;
+    const audio = new Audio();
+    audio.preload = 'auto';
+    audio.volume = this.volume;
+    const settle = (loading: boolean) => () => { this.isLoading = loading; this.notify(); };
+    audio.addEventListener('timeupdate', () => this.notify());
+    audio.addEventListener('pause', () => this.notify());
+    audio.addEventListener('ended', () => this.notify());
+    audio.addEventListener('waiting', settle(true));
+    audio.addEventListener('playing', settle(false));
+    this.audio = audio;
   }
 
   public subscribe(listener: StateListener): () => void {
     this.listeners.add(listener);
     listener(this.getState());
-    return () => {
-      this.listeners.delete(listener);
-    };
+    return () => { this.listeners.delete(listener); };
   }
 
   private notify() {
@@ -99,222 +55,82 @@ class SnippetAudioController {
   }
 
   public getState(): SnippetPlayerState {
-    if (this.isSynthetic) {
-      const currentTime = this.synthElapsed;
-      const duration = this.synthDuration;
-      const progressPercent = Math.min(100, (currentTime / duration) * 100);
-      return {
-        song: this.currentSong,
-        isPlaying: this.synthTimer !== null,
-        isLoading: false,
-        isSynthetic: true,
-        currentTime,
-        duration,
-        progressPercent,
-        volume: this.volume,
-        isMuted: this.isMuted,
-        error: this.error,
-      };
-    }
-
-    const isPlaying = !!(this.audio && !this.audio.paused && !this.audio.ended && this.audio.currentTime > 0);
-    const currentTime = this.audio ? this.audio.currentTime : 0;
-    const duration = this.audio && !isNaN(this.audio.duration) && this.audio.duration > 0 ? this.audio.duration : 30;
-    const progressPercent = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
-
+    const audio = this.audio;
+    const currentTime = audio?.currentTime ?? 0;
+    const duration = audio && Number.isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 30;
     return {
       song: this.currentSong,
-      isPlaying,
+      isPlaying: Boolean(audio && !this.error && !audio.paused && !audio.ended && currentTime > 0),
       isLoading: this.isLoading,
-      isSynthetic: false,
       currentTime,
       duration,
-      progressPercent,
+      progressPercent: Math.min(100, (currentTime / duration) * 100),
       volume: this.volume,
       isMuted: this.isMuted,
       error: this.error,
     };
   }
 
-  private stopSynthetic() {
-    if (this.synthTimer) {
-      clearInterval(this.synthTimer);
-      this.synthTimer = null;
+  /** True when the clip started; false when it can't play or something else took over. */
+  private async start(url: string, request: number): Promise<'playing' | 'failed' | 'replaced'> {
+    if (!this.audio) return 'failed';
+    try {
+      this.audio.src = url;
+      this.audio.currentTime = 0;
+      await this.audio.play();
+      return request === this.request ? 'playing' : 'replaced';
+    } catch {
+      return request === this.request ? 'failed' : 'replaced';
     }
-    if (this.synthStopFn) {
-      try {
-        this.synthStopFn();
-      } catch {}
-      this.synthStopFn = null;
-    }
-    stopSongPreview();
-    this.isSynthetic = false;
-    this.synthElapsed = 0;
-  }
-
-  private fallbackToSynth(song: Song) {
-    this.stopSynthetic();
-    if (this.audio) {
-      this.audio.pause();
-    }
-    this.isSynthetic = true;
-    this.isLoading = false;
-    this.error = null;
-    this.synthElapsed = 0;
-    this.synthDuration = 8;
-
-    const stopFn = playSongPreview(song.audioSynthFreq || 440, this.synthDuration, true);
-    this.synthStopFn = stopFn;
-
-    const interval = 100;
-    this.synthTimer = setInterval(() => {
-      this.synthElapsed += interval / 1000;
-      if (this.synthElapsed >= this.synthDuration) {
-        this.stopSynthetic();
-        this.notify();
-      } else {
-        this.notify();
-      }
-    }, interval);
-
-    this.notify();
   }
 
   public async playSong(song: Song) {
-    this.initAudio();
-
-    // If currently playing the exact same song, toggle play/pause
-    if (this.currentSong?.id === song.id) {
-      if (this.isSynthetic) {
-        if (this.synthTimer) {
-          this.stopSynthetic();
-        } else {
-          this.fallbackToSynth(song);
-        }
-        this.notify();
-        return;
-      }
-
-      if (this.audio) {
-        if (this.audio.paused) {
-          try {
-            await this.audio.play();
-          } catch {
-            this.fallbackToSynth(song);
-          }
-        } else {
-          this.audio.pause();
-        }
-        this.notify();
-        return;
-      }
+    if (this.currentSong?.id === song.id && !this.error) {
+      this.togglePlayPause();
+      return;
     }
 
-    // New song: reset previous audio and synth
-    this.stopSynthetic();
-    if (this.audio) {
-      this.audio.pause();
-    }
-
+    const request = ++this.request;
+    this.audio?.pause();
     this.currentSong = song;
     this.error = null;
     this.isLoading = true;
-    this.isSynthetic = false;
     this.notify();
 
-    let previewUrl = song.appleMusicPreviewUrl;
-
-    // If no preview URL exists on song, look one up (server route, or iTunes on the static site)
-    if (!previewUrl) {
-      try {
-        const data = await lookupPreview(song.title, song.artist);
-        if (data.previewUrl) {
-          previewUrl = data.previewUrl;
-          song.appleMusicPreviewUrl = data.previewUrl;
-          if (!song.artwork && data.artworkUrl) {
-            song.artwork = data.artworkUrl;
-          }
-        }
-      } catch (err) {
-        console.warn('Failed to fetch preview snippet:', err);
-      }
+    // The clip that ships with the song first, then whatever the stores have now.
+    let result: 'playing' | 'failed' | 'replaced' = song.appleMusicPreviewUrl ? await this.start(song.appleMusicPreviewUrl, request) : 'failed';
+    if (result === 'failed') {
+      const { previewUrl } = await findSongMedia(song, true);
+      if (request !== this.request) return;
+      if (previewUrl && previewUrl !== song.appleMusicPreviewUrl) result = await this.start(previewUrl, request);
     }
-
-    if (!previewUrl) {
-      // Fallback to rich synth preview so the user always hears sound
-      this.fallbackToSynth(song);
-      return;
-    }
-
-    if (this.audio) {
-      try {
-        this.audio.src = previewUrl;
-        this.audio.currentTime = 0;
-        await this.audio.play();
-      } catch (err) {
-        console.warn('HTMLAudioElement play failed, falling back to dynamic search or synth:', err);
-        // Try dynamic lookup if current URL failed
-        try {
-          const data = await lookupPreview(song.title, song.artist);
-          if (data.previewUrl && data.previewUrl !== previewUrl) {
-            this.audio.src = data.previewUrl;
-            this.audio.currentTime = 0;
-            await this.audio.play();
-            return;
-          }
-        } catch {}
-
-        // If all network sources fail, smoothly synthesize audio preview
-        this.fallbackToSynth(song);
-      }
-    }
+    if (result === 'replaced') return;
+    this.isLoading = false;
+    if (result === 'failed') this.error = NO_CLIP;
+    this.notify();
   }
 
   public pause() {
-    if (this.isSynthetic) {
-      this.stopSynthetic();
-      this.notify();
-      return;
-    }
-    if (this.audio && !this.audio.paused) {
-      this.audio.pause();
-      this.notify();
-    }
+    this.audio?.pause();
+    this.notify();
   }
 
   public resume() {
-    if (this.isSynthetic && this.currentSong) {
-      this.fallbackToSynth(this.currentSong);
-      return;
-    }
-    if (this.audio && this.audio.paused && this.currentSong) {
-      this.audio.play().catch(() => {
-        if (this.currentSong) this.fallbackToSynth(this.currentSong);
-      });
-      this.notify();
-    }
+    if (!this.audio || !this.currentSong || this.error) return;
+    this.audio.play().catch(() => { this.error = NO_CLIP; this.notify(); });
   }
 
   public togglePlayPause() {
-    if (!this.currentSong) return;
-    if (this.isSynthetic) {
-      if (this.synthTimer) {
-        this.pause();
-      } else {
-        this.resume();
-      }
-      return;
-    }
-    if (!this.audio) return;
-    if (this.audio.paused) {
-      this.resume();
-    } else {
-      this.pause();
-    }
+    if (!this.currentSong || !this.audio) return;
+    if (this.error) { void this.playSong(this.currentSong); return; }
+    // A second tap while the clip is still on its way means "never mind".
+    if (this.isLoading) { this.stop(); return; }
+    if (this.audio.paused) this.resume();
+    else this.pause();
   }
 
   public stop() {
-    this.stopSynthetic();
+    this.request += 1;
     if (this.audio) {
       this.audio.pause();
       this.audio.currentTime = 0;
@@ -326,40 +142,25 @@ class SnippetAudioController {
   }
 
   public seek(seconds: number) {
-    if (this.isSynthetic) {
-      this.synthElapsed = Math.max(0, Math.min(seconds, this.synthDuration));
-      this.notify();
-      return;
-    }
-    if (this.audio) {
-      this.audio.currentTime = Math.max(0, Math.min(seconds, this.audio.duration || 30));
-      this.notify();
-    }
+    if (!this.audio) return;
+    this.audio.currentTime = Math.max(0, Math.min(seconds, this.audio.duration || 30));
+    this.notify();
   }
 
   public setVolume(volume: number) {
     this.volume = Math.max(0, Math.min(1, volume));
     if (this.audio) {
       this.audio.volume = this.volume;
-      if (this.volume > 0) {
-        this.audio.muted = false;
-        this.isMuted = false;
-      }
+      if (this.volume > 0) this.audio.muted = this.isMuted = false;
     }
     this.notify();
   }
 
   public toggleMute() {
     this.isMuted = !this.isMuted;
-    if (this.audio) {
-      this.audio.muted = this.isMuted;
-    }
+    if (this.audio) this.audio.muted = this.isMuted;
     this.notify();
   }
 }
 
 export const snippetPlayer = new SnippetAudioController();
-
-if (typeof window !== 'undefined') {
-  (window as unknown as { __snippetPlayer?: SnippetAudioController }).__snippetPlayer = snippetPlayer;
-}

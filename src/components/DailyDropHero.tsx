@@ -1,10 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Flame, ArrowRight, Trophy } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
-import { getDailySeed, getDailyTheme } from '@/lib/dailyDrop';
+import { currentStreak, getDailySeed, getDailyTheme } from '@/lib/dailyDrop';
 import { playDraftLockSound } from '@/lib/audioEngine';
 
 interface DailyDropHeroProps {
@@ -12,30 +12,38 @@ interface DailyDropHeroProps {
 }
 
 export const DailyDropHero: React.FC<DailyDropHeroProps> = ({ onStart }) => {
-  const { dailyStreak, lastDailyCompletedDate, startDailyDrop, audioEnabled } = useDraftStore(useShallow((s) => ({ dailyStreak: s.dailyStreak, lastDailyCompletedDate: s.lastDailyCompletedDate, startDailyDrop: s.startDailyDrop, audioEnabled: s.audioEnabled })));
+  const { dailyStreak: savedStreak, lastDailyCompletedDate, audioEnabled } = useDraftStore(useShallow((s) => ({ dailyStreak: s.dailyStreak, lastDailyCompletedDate: s.lastDailyCompletedDate, audioEnabled: s.audioEnabled })));
 
-  const todaySeed = getDailySeed();
-  const dailyTheme = getDailyTheme();
-  const isCompletedToday = lastDailyCompletedDate === todaySeed;
+  // The page is built once and opened on any day, so the day is only known here in the browser.
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') setToday(new Date()); };
+    queueMicrotask(refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
+  const todaySeed = today ? getDailySeed(today) : null;
+  const dailyTheme = today ? getDailyTheme(today) : null;
+  const dailyStreak = today ? currentStreak(lastDailyCompletedDate, savedStreak, today) : 0;
+  const isCompletedToday = todaySeed !== null && lastDailyCompletedDate === todaySeed;
 
   const handlePlayDaily = () => {
     playDraftLockSound(audioEnabled);
-    startDailyDrop();
     onStart();
   };
 
   return (
-    <div className="w-full relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0e0e12]/90 p-5 md:p-7 shadow-2xl group hover:border-white/20 transition-all">
+    <div className="w-full relative overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0e0e12]/90 p-4 md:p-6 shadow-2xl group hover:border-white/20 transition-all">
       {/* Subtle Specular Top Sheen */}
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent pointer-events-none" />
 
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
+      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 relative z-10">
         <div className="flex flex-col gap-2 max-w-xl">
           {/* Tagline bar */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <span suppressHydrationWarning className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
+            <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
               <Calendar className="w-3.5 h-3.5 text-rose-500" />
-              Today’s Drop · {dailyTheme.subtitle}
+              Today’s Drop{dailyTheme ? ` · ${dailyTheme.subtitle}` : ''}
             </span>
 
             {dailyStreak > 0 && (
@@ -55,10 +63,10 @@ export const DailyDropHero: React.FC<DailyDropHeroProps> = ({ onStart }) => {
 
           {/* Title & Description */}
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
-            {dailyTheme.title}
+            {dailyTheme?.title ?? '\u00a0'}
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-            {dailyTheme.description} Everyone gets the same songs today.
+            Everyone gets the same songs today.
           </p>
         </div>
 

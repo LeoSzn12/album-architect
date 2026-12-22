@@ -1,7 +1,10 @@
 name: Publish First Week on GitHub Pages
 
 # Free web link with no secrets: builds the static game and publishes it to
-# GitHub Pages (https://leoszn12.github.io/album-architect/).
+# GitHub Pages. The address comes from the repository's Pages setting, so the
+# same build works at https://leoszn12.github.io/album-architect/ and, once
+# that setting holds the custom domain, at https://firstweek.ankitpatel.si/
+# (re-run this workflow right after changing it).
 on:
   push:
     branches: [claude/project-thread-wexxks]
@@ -29,16 +32,31 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Read the game's address
+        id: pages
+        uses: actions/configure-pages@v5
+      - name: Work out the address and path to build for
+        id: site
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+        run: |
+          url="https://${BASE_URL#*://}"
+          echo "url=${url%/}" >> "$GITHUB_OUTPUT"
+          echo "path=${BASE_PATH%/}" >> "$GITHUB_OUTPUT"
       - name: Build the static game
         env:
-          NEXT_BASE_PATH: /album-architect
-          NEXT_PUBLIC_SITE_URL: https://leoszn12.github.io/album-architect
+          NEXT_BASE_PATH: ${{ steps.site.outputs.path }}
+          NEXT_PUBLIC_SITE_URL: ${{ steps.site.outputs.url }}
           # Cookie-free play counter (GoatCounter). Off while the repository
           # variable GOATCOUNTER_CODE is unset; the privacy page follows it.
           NEXT_PUBLIC_GOATCOUNTER_CODE: ${{ vars.GOATCOUNTER_CODE }}
         run: bash scripts/build-static.sh
       - name: Check link previews, tab icon and legal pages
-        run: node scripts/check-static-head.mjs out https://leoszn12.github.io/album-architect /album-architect
+        env:
+          SITE_URL: ${{ steps.site.outputs.url }}
+          SITE_PATH: ${{ steps.site.outputs.path }}
+        run: node scripts/check-static-head.mjs out "$SITE_URL" "$SITE_PATH"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

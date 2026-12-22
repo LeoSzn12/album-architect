@@ -10,13 +10,14 @@ export function getSongBudgetPrice(song: Song): number {
     return song.budgetCost;
   }
 
-  const power = Math.max(song.impact, song.recognition);
-
-  if (power >= 92) return 5; // Megastars / Cultural Giants
-  if (power >= 84) return 4; // Mainstream Heavy Hitters
-  if (power >= 74) return 3; // Fan Favorites / Modern Classics
-  if (power >= 62) return 2; // High-Utility Quality Cuts
-  return 1;                  // Sleeper Gems / Steals
+  // Set so the catalog spreads over all five prices (two thirds of it used to
+  // cost $5, which left a $15 album of five songs with nothing to choose).
+  const power = (song.impact + song.recognition) / 2;
+  if (power >= 97) return 5; // the biggest records there are
+  if (power >= 93.5) return 4;
+  if (power >= 89) return 3;
+  if (power >= 84) return 2;
+  return 1; // sleepers and steals
 }
 
 /**
@@ -28,6 +29,19 @@ export function calculateRemainingBudget(
 ): number {
   const spent = draftedTracks.reduce((sum, t) => sum + getSongBudgetPrice(t.song), 0);
   return Math.max(0, initialBudget - spent);
+}
+
+/**
+ * Most a pick can cost: every spot still to fill after it keeps $1, so a
+ * budget draft can always be finished.
+ */
+export function budgetCap(budgetRemaining: number, spotsAfterThis: number): number {
+  return Math.max(0, budgetRemaining - Math.max(0, spotsAfterThis));
+}
+
+/** The song at a price the player can pay, marked as on sale when that's less than its usual one. */
+export function putOnSale(song: Song, maxPrice: number): Song {
+  return getSongBudgetPrice(song) <= maxPrice ? song : { ...song, budgetCost: Math.max(0, maxPrice), onSale: true };
 }
 
 /**

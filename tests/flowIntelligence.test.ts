@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   computeCandidateInsight,
   enrichCandidatesWithFlowIntelligence,
-  pickWildcardCandidate,
 } from '../src/lib/flowIntelligence.ts';
 import { SONG_LIBRARY } from '../src/data/songs.ts';
 import type { DraftSlot, DraftedTrack, Song } from '../src/types/draft.ts';
@@ -92,12 +91,5 @@ describe('A&R Flow Intelligence Engine', () => {
     const topPicks = enriched.filter((c) => c.flowInsight?.isTopCuratorPick);
     assert.equal(topPicks.length, 1);
     assert.equal(topPicks[0].flowInsight?.tag, 'A&R TOP RECOMMENDATION');
-  });
-
-  it('picks a valid surprise wildcard for a slot', () => {
-    const wildcard = pickWildcardCandidate('club-bounce', [], []);
-    assert.ok(wildcard);
-    assert.ok(wildcard.id);
-    assert.match(wildcard.typeTag, /Wildcard Gem/);
   });
 });

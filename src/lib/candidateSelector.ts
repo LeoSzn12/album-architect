@@ -1,6 +1,7 @@
 import type { Song, CandidateContext, CandidateDebugInfo, SlotId } from '../types/draft.ts';
-import { SONG_LIBRARY, filterByEra, filterByChallengeTheme } from '../data/songs.ts';
-import { getSongBudgetPrice } from './budgetEngine.ts';
+import { SONG_LIBRARY, filterByEra, songsInTheme, songsNearTheme } from '../data/songs.ts';
+import { getSongBudgetPrice, putOnSale } from './budgetEngine.ts';
+import { seededShuffle } from './seededRandom.ts';
 import { categoryPool } from './firstWeek/categories.ts';
 
 function createPrng(seedStr: string) {
@@ -100,7 +101,7 @@ function enforceCinematicIntroRequirements(selected: Song[], pool: Song[], conte
     .filter((s) => !result.some((r) => r.id === s.id) && getSlotAffinity(s, 'cinematic-intro') >= 60)
     .map((s) => {
       const pen = getRecentExposurePenalty(s, context);
-      const jitter = 0.7 + prng() * 0.6;
+      const jitter = 0.4 + prng() * 1.2;
       const score = ((s.isActualAlbumOpener ? 40 : 0) + s.recognition + s.impact) * pen * jitter;
       return { song: s, score };
     })
@@ -145,7 +146,7 @@ function enforceCinematicOutroRequirements(selected: Song[], pool: Song[], conte
     .filter((s) => !result.some((r) => r.id === s.id) && getSlotAffinity(s, 'cinematic-outro') >= 50)
     .map((s) => {
       const pen = getRecentExposurePenalty(s, context);
-      const jitter = 0.7 + prng() * 0.6;
+      const jitter = 0.4 + prng() * 1.2;
       const score = ((s.isActualAlbumOutro ? 40 : 0) + s.recognition + s.impact) * pen * jitter;
       return { song: s, score };
     })
@@ -223,29 +224,20 @@ export function dedupeArtists(
 export function generateCandidatePool(context: CandidateContext, count: number = 5): Song[] {
   const { slotId, era, seed, rerollIndex, draftedSongIds, draftedArtists } = context;
 
-  // 1. Initial era & theme filtering. Genre and year categories draft from
-  // their own song list and ignore the per-slot era.
-  const categorySongs = categoryPool(context.theme, SONG_LIBRARY);
-  const library = categorySongs ?? SONG_LIBRARY;
-  let pool = categorySongs ?? filterByEra(SONG_LIBRARY, era);
-  if (!categorySongs && context.theme && context.theme !== 'standard') {
-    pool = filterByChallengeTheme(pool, context.theme);
-  }
-
-  // Fallback to full library if era pool is completely empty
-  if (pool.length === 0) {
-    pool = context.theme && !categorySongs ? filterByChallengeTheme(SONG_LIBRARY, context.theme) : library;
-  }
-  if (pool.length === 0) {
-    pool = library;
-  }
+  // 1. Initial era & theme filtering. A category, decade or genre is the whole
+  // pool: it ignores the per-slot era, so a 90s draft only offers 90s songs.
+  const themed = context.theme && context.theme !== 'standard' ? categoryPool(context.theme, SONG_LIBRARY) ?? songsInTheme(SONG_LIBRARY, context.theme) : null;
+  const library = themed ?? SONG_LIBRARY;
+  let pool = themed ?? filterByEra(SONG_LIBRARY, era);
+  if (pool.length === 0) pool = library;
 
   // 2. Strict eligibility hierarchy
   const { tier1, tier2, tier3, tier4 } = getEligiblePool(slotId, pool);
 
   // Songs already drafted this playthrough are left out first; the pool widens
   // (weaker slot fits, then the whole library) before a taken song is shown again.
-  const undrafted = (songs: Song[]) => songs.filter((s) => !draftedSongIds.includes(s.id));
+  const avoid = context.avoidSongIds ?? [];
+  const undrafted = (songs: Song[]) => songs.filter((s) => !draftedSongIds.includes(s.id) && !avoid.includes(s.id));
   let eligible = [...tier1, ...tier2, ...tier3];
   if (undrafted(eligible).length < count) {
     eligible = [...eligible, ...tier4];
@@ -254,9 +246,20 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     // Global fallback to ensure minimum count
     eligible = library.filter((s) => getSlotAffinity(s, slotId) >= 40);
   }
+  // A small theme can run out late in a draft. Top it up with every themed song
+  // left, then songs from the years around it, then anything, never a taken song.
+  if (themed) {
+    for (const wider of [themed, songsNearTheme(SONG_LIBRARY, context.theme), SONG_LIBRARY]) {
+      if (undrafted(eligible).length >= count) break;
+      const have = new Set(eligible.map((s) => s.id));
+      eligible = [...eligible, ...wider.filter((s) => !have.has(s.id))];
+    }
+  }
 
   const undraftedEligible = undrafted(eligible);
-  const candidatePool = undraftedEligible.length >= count ? undraftedEligible : eligible;
+  // A redeal avoids the songs just shown; if that leaves too few, they may come back, but a drafted song never does.
+  const notTaken = eligible.filter((s) => !draftedSongIds.includes(s.id));
+  const candidatePool = undraftedEligible.length >= count ? undraftedEligible : notTaken.length >= count ? notTaken : eligible;
 
   // 3. PRNG setup
   const prngKey = seed
@@ -269,7 +272,8 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     const affinity = getSlotAffinity(song, slotId);
     const recentPenalty = getRecentExposurePenalty(song, context);
     const freshnessBoost = context.seed === null && !context.recentlyShownSongIds.includes(song.id) ? 1.25 : 1.0;
-    const jitter = 0.7 + prng() * 0.6; // Computed once per candidate in array order
+    // Computed once per candidate in array order. Wide enough that a spot's best-known song isn't in every game.
+    const jitter = 0.4 + prng() * 1.2;
 
     const baseWeight = affinity * recentPenalty * freshnessBoost;
     const finalWeight = baseWeight * (draftedArtists.includes(song.artist) ? 0.5 : 1.0);
@@ -327,11 +331,14 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     alt.song.archetypes.forEach((arch) => usedArchetypes.add(arch));
   }
 
-  // Bucket 4: Sleeper
+  // Bucket 4: Sleeper. The lesser-known half for this spot: a fixed cut-off left
+  // some spots with one or two sleepers that turned up in every game.
+  const byRecognition = scored.map((c) => c.song.recognition).sort((x, y) => x - y);
+  const sleeperLine = Math.max(85, byRecognition[Math.floor(byRecognition.length / 2)] ?? 0);
   const sleeperCandidates = [...scored].sort((a, b) => b.altScore - a.altScore).filter(
     (c) =>
       !selected.some((s) => s.id === c.song.id) &&
-      (c.song.recognition <= 85 || c.song.archetypes.includes('value-pick'))
+      (c.song.recognition <= sleeperLine || c.song.archetypes.includes('value-pick'))
   );
 
   const sleeper = sleeperCandidates.find((c) => !usedArtists.has(c.song.artist)) ||
@@ -360,38 +367,25 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     finalPool = enforceCinematicOutroRequirements(deduped, candidatePool, context, prng);
   }
 
-  // 6b. Ensure at least one affordable option when budget mode is active
-  if (typeof context.budgetRemaining === 'number') {
-    const hasAffordable = finalPool.some((s) => getSongBudgetPrice(s) <= context.budgetRemaining!);
-    if (!hasAffordable) {
-      const keptArtists = new Set(finalPool.slice(0, -1).map((f) => f.artist));
-      const affordableIn = (list: Song[]) =>
-        list.find(
-          (s) =>
-            getSongBudgetPrice(s) <= context.budgetRemaining! &&
-            !finalPool.some((f) => f.id === s.id) &&
-            !keptArtists.has(s.artist)
-        ) ||
-        list.find((s) => getSongBudgetPrice(s) <= context.budgetRemaining! && !finalPool.some((f) => f.id === s.id));
-      let affordableOption = affordableIn(candidatePool);
-
-      // Fallback across the broader catalog if the current slot/theme pool lacks affordable options
-      if (!affordableOption) {
-        affordableOption = affordableIn(library);
-      }
-
-      // If budget is completely exhausted, provide an emergency rookie waiver pick ($0 cost)
-      if (!affordableOption && context.budgetRemaining <= 0) {
-        const sleeper = library.find((s) => !finalPool.some((f) => f.id === s.id));
-        if (sleeper) {
-          affordableOption = { ...sleeper, budgetCost: 0 };
-        }
-      }
-
-      if (affordableOption && finalPool.length > 0) {
-        finalPool[finalPool.length - 1] = affordableOption;
-      }
+  // 6b. A small theme that's running out shows every song it has left, and only
+  // then songs from the years around it.
+  if (themed) {
+    const own = themed.filter((s) => !draftedSongIds.includes(s.id));
+    if (own.length < count) {
+      const near = seededShuffle(songsNearTheme(SONG_LIBRARY, context.theme).filter((s) => !draftedSongIds.includes(s.id) && !own.some((o) => o.id === s.id)), `${seed ?? 'solo'}::near::${slotId}::${rerollIndex}`)
+        .sort((a, b) => Number(getSlotAffinity(b, slotId) >= 60) - Number(getSlotAffinity(a, slotId) >= 60));
+      finalPool = [...own, ...near, ...finalPool.filter((s) => !own.includes(s) && !near.includes(s))].slice(0, count);
     }
+  }
+
+  // 6c. Budget mode: at least two songs the player can pay for. When the round
+  // has fewer, random ones go on sale for what's left.
+  if (typeof context.budgetRemaining === 'number') {
+    const cap = context.budgetRemaining;
+    const want = Math.min(2, finalPool.length);
+    const dear = seededShuffle(finalPool.filter((s) => getSongBudgetPrice(s) > cap), `${seed ?? 'solo'}::sale::${slotId}::${rerollIndex}`);
+    const onSale = new Set(dear.slice(0, Math.max(0, want - (finalPool.length - dear.length))).map((s) => s.id));
+    finalPool = finalPool.map((s) => (onSale.has(s.id) ? putOnSale(s, cap) : s));
   }
 
   // 7. Attach development CandidateDebugInfo

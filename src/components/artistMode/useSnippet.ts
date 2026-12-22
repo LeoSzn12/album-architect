@@ -46,7 +46,7 @@ export function useSnippet() {
   }, []);
 
   const toggle = useCallback(
-    async (id: string, title: string, artist: string) => {
+    async (id: string, title: string, artist: string, others: string[] = []) => {
       if (current.id === id && (current.status === 'playing' || current.status === 'loading')) {
         stop();
         return;
@@ -66,7 +66,7 @@ export function useSnippet() {
         void element.play().catch(() => {});
         setCurrent({ id, status: 'loading' });
       }
-      const previewUrl = cached ?? (await lookupPreview(title, artist)).previewUrl ?? null;
+      const previewUrl = cached ?? (await lookupPreview(title, artist, others)).previewUrl ?? null;
       previewCache.set(id, previewUrl);
       if (request !== requestRef.current) return;
       if (!previewUrl) {

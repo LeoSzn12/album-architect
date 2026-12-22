@@ -51,3 +51,6 @@ next-env.d.ts
 
 # Task-local package download cache
 /.cache/
+
+# phone run screenshots
+/shots/

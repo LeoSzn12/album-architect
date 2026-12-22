@@ -12,7 +12,7 @@ import {
 } from '../src/lib/artistMode/artistChallenge.ts';
 import { ARTIST_BUDGET, ARTIST_ROLES, HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from '../src/lib/artistMode/rules.ts';
 import { simulateArtistAlbum } from '../src/lib/artistMode/scoring.ts';
-import { MIN_SONGS_PER_SLOT, judgeSongCheck, withoutMissingSongs } from '../src/lib/artistMode/songCheck.ts';
+import { catalogWithHidden, playableCatalog } from '../src/lib/artistMode/songCheck.ts';
 import {
   budgetLeft,
   canAfford,
@@ -26,6 +26,7 @@ import {
   playerMoney,
   playerPick,
   reshuffle,
+  reshuffleBlock,
   startMatch,
   suggestions,
   wildcardSongs,
@@ -196,7 +197,6 @@ test('a challenge keeps the reshuffles and Wildcard, and replays from the same h
   if (!loaded || !loaded.ok) return;
   assert.equal(loaded.value.units, result.player.units);
   assert.equal(loaded.value.claimMatches, true);
-  assert.equal(loaded.value.replayable, true);
 });
 
 test('old challenge links without extras still work, and bad extras are refused', () => {
@@ -234,36 +234,46 @@ test('unsure songs are marked, and none of the expected hits is unsure', () => {
   }
 });
 
-test('the song check only calls a song missing when both stores answered', () => {
-  assert.equal(judgeSongCheck('Slow Jamz', 'Kanye West', [{ title: 'Slow Jamz (feat. Kanye West & Jamie Foxx)', artist: 'Twista' }], null), 'unknown');
-  assert.equal(judgeSongCheck('Slow Jamz', 'Kanye West', [{ title: 'Slow Jamz', artist: 'Kanye West, Twista & Jamie Foxx' }], null), 'found');
-  assert.equal(judgeSongCheck('Made Up Song', 'Kanye West', [{ title: 'Stronger', artist: 'Kanye West' }], []), 'missing');
-  assert.equal(judgeSongCheck('Made Up Song', 'Kanye West', null, []), 'unknown');
-  assert.equal(judgeSongCheck('Made Up Song', 'Kanye West', [], null), 'unknown');
-  assert.equal(judgeSongCheck('All the Stars', 'SZA', [], [{ title: 'All The Stars (with SZA)', artist: 'Kendrick Lamar, SZA' }]), 'found');
+test('a song we could not confirm is never on the board', () => {
+  const sza = getArtistCatalog('sza')!;
+  const board = playableCatalog(sza);
+  assert.ok(sza.songs.some((song) => song.withheld));
+  assert.ok(!board.songs.some((song) => song.withheld));
+  assert.equal(board.hidden?.length, sza.songs.length - board.songs.length);
+  for (const catalog of ARTIST_CATALOGS) assert.ok(playableCatalog(catalog).songs.length >= 80);
 });
 
-test('songs no store can find are left out of hands, suggestions and the Wildcard', () => {
-  const sza = getArtistCatalog('sza')!;
-  const unsure = sza.songs.filter((song) => song.unsure).map((song) => song.id);
-  const sure = sza.songs.find((song) => !song.unsure)!.id;
-  const board = withoutMissingSongs(sza, [...unsure, sure]);
-  assert.ok(board.songs.some((song) => song.id === sure), 'a sure song is never hidden');
-  assert.ok(board.hidden && board.hidden.length > 0);
-  const hiddenIds = new Set(board.hidden!.map((index) => sza.songs[index].id));
-  for (const role of ARTIST_ROLES) assert.ok(board.songs.filter((song) => song.roles.includes(role.id)).length >= MIN_SONGS_PER_SLOT);
-  let match = startMatch(board, 'normal', DATE, 'hidden');
-  for (let round = 0; round < ARTIST_ROLES.length && !isDraftDone(match); round += 1) {
-    for (const id of match.hand) assert.ok(!hiddenIds.has(id), 'a hidden song was dealt');
-    for (const song of wildcardSongs(match)) assert.ok(!hiddenIds.has(song.id), 'a hidden song is in the Wildcard list');
-    match = playerPick(match, suggestions(match)[0].song.id);
+test('the first hand varies from game to game, and a new hand still has songs for the slot', () => {
+  for (const catalog of ARTIST_CATALOGS) {
+    const board = playableCatalog(catalog);
+    const hands = new Set<string>();
+    for (let i = 0; i < 12; i += 1) {
+      const match = startMatch(board, 'normal', DATE, `vary-${i}`);
+      const role = ARTIST_ROLES[0].id;
+      hands.add([...match.hand].sort().join());
+      assert.ok(handSongs(match).filter((song) => song.roles.includes(role)).length >= 4, catalog.name);
+      if (!canReshuffle(match)) {
+        assert.equal(reshuffleBlock(match), 'songs');
+        continue;
+      }
+      const next = reshuffle(match);
+      assert.ok(handSongs(next).filter((song) => song.roles.includes(role)).length >= 2, `${catalog.name}: a paid new hand had nothing for the slot`);
+    }
+    assert.ok(hands.size >= 8, `${catalog.name} dealt only ${hands.size} different first hands in 12 games`);
   }
+});
+
+test('one song more or less on the board leaves the rest of the hand alone', () => {
+  const match = startMatch(kanye, 'normal', DATE, 'stable');
+  const gone = kanye.songs.find((song) => !match.hand.includes(song.id) && !song.roles.includes('intro'))!;
+  const smaller = startMatch({ ...kanye, songs: kanye.songs.filter((song) => song.id !== gone.id) }, 'normal', DATE, 'stable');
+  assert.deepEqual(smaller.hand, match.hand);
 });
 
 test('a challenge link carries the hidden songs, so the friend gets the same board', () => {
   const sza = getArtistCatalog('sza')!;
-  const unsure = sza.songs.filter((song) => song.unsure).slice(0, 3).map((song) => song.id);
-  const board = withoutMissingSongs(sza, unsure);
+  const unsure = sza.songs.flatMap((song, index) => (song.unsure ? [index] : [])).slice(0, 3);
+  const board = catalogWithHidden(sza, unsure)!;
   let match = startMatch(board, 'hard', DATE, 'hidden-link');
   while (!isDraftDone(match)) match = playerPick(match, suggestions(match)[0].song.id);
   match = chooseLeadSingle(match, match.player[0].song.id);
@@ -279,7 +289,6 @@ test('a challenge link carries the hidden songs, so the friend gets the same boa
   assert.ok(resolved.ok);
   if (!resolved.ok) return;
   assert.equal(resolved.value.catalog.songs.length, board.songs.length);
-  assert.ok(resolved.value.replayable);
   assert.equal(resolved.value.units, Math.round(result.player.units));
   // A link that hides a sure song is refused.
   const sureIndex = sza.songs.findIndex((song) => !song.unsure);

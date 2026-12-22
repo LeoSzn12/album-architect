@@ -22,6 +22,7 @@ import {
 } from '../src/lib/artistMode/party.ts';
 import { ARTIST_BUDGET, ARTIST_ROLES, HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, totalSpent } from '../src/lib/artistMode/rules.ts';
 import { canAfford, canUseWildcard, handSongs, playerMoney, suggestions, wildcardSongs } from '../src/lib/artistMode/session.ts';
+import { playableCatalog } from '../src/lib/artistMode/songCheck.ts';
 import { createSeededRandom } from '../src/lib/seededRandom.ts';
 
 const DATE = new Date(2027, 0, 8);
@@ -164,6 +165,28 @@ test('pass-the-phone: each player flips one hype card, and the breakdown adds up
       const parts = entry.result.parts;
       assert.equal(parts.songs + parts.fit + parts.promo + parts.rest, entry.beforeHype, 'the four parts add up to sales before the card');
       assert.equal(entry.result.units - entry.beforeHype, Math.round(entry.beforeHype * entry.hype.share));
+    }
+  }
+});
+
+test('nobody can spend more than the budget, however many play and whatever they buy', () => {
+  for (const [index, base] of ARTIST_CATALOGS.entries()) {
+    const catalog = playableCatalog(base);
+    for (let game = 0; game < 4; game += 1) {
+      const names = Array.from({ length: 2 + ((index + game) % 3) }, (_, seat) => `P${seat + 1}`);
+      let party = startParty(catalog, names, new Date(2026, 11, 22), `spend-${base.id}-${game}`);
+      while (!isPartyDone(party)) {
+        party = openHand(party);
+        if (game % 2 === 0) party = partyReshuffle(party);
+        const view = partyView(party);
+        const dearest = handSongs(view).filter((song) => canAfford(view, song)).sort((a, b) => b.fame - a.fame)[0];
+        const next = partyPick(party, dearest.id);
+        assert.notEqual(next, party);
+        party = next;
+      }
+      for (const player of party.players) {
+        assert.ok(totalSpent(player.picks) <= ARTIST_BUDGET, `${base.name}, ${names.length} players: ${player.name} spent $${totalSpent(player.picks)}`);
+      }
     }
   }
 });

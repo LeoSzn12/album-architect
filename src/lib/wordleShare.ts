@@ -80,7 +80,7 @@ export function buildWordleShareData(
     streakDays,
     slotsBreakdown,
     challengeCode: draftSeed,
-    shareUrl: siteBaseUrl() || 'https://leoszn12.github.io/album-architect',
+    shareUrl: siteBaseUrl() || process.env.NEXT_PUBLIC_SITE_URL || 'https://leoszn12.github.io/album-architect',
   };
 }
 

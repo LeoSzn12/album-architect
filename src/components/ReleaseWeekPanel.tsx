@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Crown, Disc3, Swords, TrendingUp, Trophy } from
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { simulateRelease, DAY_LABELS } from '@/lib/firstWeek/releaseSim';
-import { getWeeklyTrend } from '@/lib/firstWeek/weeklyTrend';
+import { trendForSeed } from '@/lib/firstWeek/weeklyTrend';
 import { formatUnits, LADDER_MILESTONES } from '@/lib/firstWeek/ladder';
 import { RIVALS } from '@/lib/firstWeek/rivals';
 import { resultsHeadline } from '@/lib/firstWeek/resultsHeadline';
@@ -30,7 +30,7 @@ function prefersReducedMotion() {
 export function useFirstWeekRelease() {
   const { draftedTracks, evaluationResult, opponentDraftedTracks, opponentEvaluationResult, rivalId, ruleCardIds, mysteryRoundIndex, releaseSeed, gameMode } = useDraftStore(useShallow((s) => ({ draftedTracks: s.draftedTracks, evaluationResult: s.evaluationResult, opponentDraftedTracks: s.opponentDraftedTracks, opponentEvaluationResult: s.opponentEvaluationResult, rivalId: s.rivalId, ruleCardIds: s.ruleCardIds, mysteryRoundIndex: s.mysteryRoundIndex, releaseSeed: s.releaseSeed, gameMode: s.gameMode })));
 
-  const trend = useMemo(() => getWeeklyTrend(), []);
+  const trend = useMemo(() => trendForSeed(releaseSeed), [releaseSeed]);
 
   const release = useMemo(() => {
     if (!evaluationResult) return null;

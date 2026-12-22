@@ -17,6 +17,7 @@ interface ItunesResult {
   previewUrl?: string;
   artworkUrl100?: string;
   artistName?: string;
+  trackName?: string;
 }
 
 function normalize(value?: string): string {
@@ -29,6 +30,22 @@ function artistMatches(candidate?: string, target?: string): boolean {
   if (!c || !t) return false;
   const firstWord = normalize((target || '').split(/[\s,&]+/)[0]);
   return c.includes(t) || t.includes(c) || (firstWord.length >= 3 && c.includes(firstWord));
+}
+
+const plainTitle = (value?: string) => normalize(value?.replace(/\(.*?\)|\[.*?\]/g, ''));
+
+/**
+ * The store result that is this song: right title first, then a title that
+ * contains it (remasters, features), and only then another title under exactly
+ * this artist (censored spellings). Never someone who just shares a first name.
+ */
+export function bestMatch<T>(results: T[], read: (result: T) => { title?: string; artist?: string }, title: string, artist: string, others: string[] = []): T | undefined {
+  const want = plainTitle(title);
+  const byArtist = (result: T) => [artist, ...others].some((name) => artistMatches(read(result).artist, name));
+  const titleOf = (result: T) => plainTitle(read(result).title);
+  return results.find((result) => want && titleOf(result) === want && byArtist(result))
+    ?? results.find((result) => want.length > 3 && titleOf(result).includes(want) && byArtist(result))
+    ?? results.find((result) => normalize(read(result).artist) === normalize(artist));
 }
 
 let jsonpCounter = 0;
@@ -56,19 +73,19 @@ export function jsonp<T>(buildUrl: (callback: string) => string): Promise<T | nu
 
 interface DeezerTrack {
   preview?: string;
+  title?: string;
   artist?: { name?: string };
   album?: { cover_xl?: string };
 }
 
 /** Deezer's public search, used only when Apple has no preview. Its clips are 30 seconds too. */
-export async function deezerPreview(title: string, artist: string): Promise<PreviewLookup> {
+export async function deezerPreview(title: string, artist: string, others: string[] = []): Promise<PreviewLookup> {
   const query = `artist:"${artist}" track:"${title}"`.slice(0, 120);
   const data = await jsonp<{ data?: DeezerTrack[] }>(
     (callback) => `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&output=jsonp&callback=${callback}`,
   );
-  const match = (Array.isArray(data?.data) ? data.data : []).find(
-    (track) => typeof track.preview === 'string' && track.preview.startsWith('https://') && artistMatches(track.artist?.name, artist),
-  );
+  const playable = (Array.isArray(data?.data) ? data.data : []).filter((track) => typeof track.preview === 'string' && track.preview.startsWith('https://'));
+  const match = bestMatch(playable, (track) => ({ title: track.title, artist: track.artist?.name }), title, artist, others);
   return match?.preview ? { previewUrl: match.preview, artworkUrl: match.album?.cover_xl ?? null } : EMPTY;
 }
 
@@ -92,12 +109,13 @@ function itunesJsonp(term: string): Promise<ItunesResult[]> {
   });
 }
 
-export async function lookupPreview(title: string, artist: string): Promise<PreviewLookup> {
+/** `others`: more names the record may be listed under (a guest verse's host, featured artists). */
+export async function lookupPreview(title: string, artist: string, others: string[] = []): Promise<PreviewLookup> {
   try {
     if (STATIC_SITE) {
       const results = await itunesJsonp(`${title} ${artist}`.slice(0, 100));
-      const match = results.find((r) => r.previewUrl && artistMatches(r.artistName, artist));
-      if (!match?.previewUrl) return deezerPreview(title, artist);
+      const match = bestMatch(results.filter((r) => r.previewUrl), (r) => ({ title: r.trackName, artist: r.artistName }), title, artist, others);
+      if (!match?.previewUrl) return deezerPreview(title, artist, others);
       return {
         previewUrl: match.previewUrl,
         artworkUrl: match.artworkUrl100 ? match.artworkUrl100.replace('100x100', '600x600') : null,

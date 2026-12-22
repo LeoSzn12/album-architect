@@ -154,7 +154,6 @@ test('the friend rescores the album locally and gets the sender\'s number', () =
   const resolved = resolvedFrom(url);
   assert.equal(resolved.units, result.player.units);
   assert.equal(resolved.claimMatches, true);
-  assert.equal(resolved.replayable, true);
   assert.equal(resolved.rivalName, 'Leo');
   assert.equal(resolved.picks.length, 7);
   assert.deepEqual(resolved.picks.map((pick) => pick.role), ARTIST_ROLES.map((role) => role.id));
@@ -222,7 +221,7 @@ test('bad, cut-off and future links fail with a reason and never throw', () => {
   }
 });
 
-test('an album the computer would have blocked still plays but is marked as not replayable', () => {
+test('an album the computer would have blocked still plays', () => {
   const { match, result, challenge } = senderChallenge();
   const cpuSong = match.rival[0].song;
   const swapRound = ARTIST_ROLES.findIndex((role) => role.id !== match.rival[0].role && !challenge.songIds.includes(cpuSong.id));
@@ -233,7 +232,6 @@ test('an album the computer would have blocked still plays but is marked as not 
   assert.ok(total <= ARTIST_BUDGET, 'test setup: swap stays in budget');
   const edited = { ...challenge, songIds, leadSingleId: challenge.leadSingleId === removed ? cpuSong.id : challenge.leadSingleId };
   const resolved = okValue(resolveArtistChallenge(edited, ARTIST_CATALOGS));
-  assert.equal(resolved.replayable, false);
   assert.notEqual(resolved.units, result.player.units);
 });
 
@@ -314,7 +312,6 @@ test('Send my score back puts the sender in the same week and seed against the f
   assert.equal(back.units, outcome.player.units);
   assert.equal(back.claimMatches, true);
   // The friend's album was drafted with the sender's songs blocked, not against the computer.
-  assert.equal(typeof back.replayable, 'boolean');
   // And the original sender can play it: Sam's songs are off their board.
   const senderSide = startChallengeMatch(back);
   for (const pick of match.player) assert.ok(!senderSide.available.some((song) => song.id === pick.song.id));
@@ -353,7 +350,6 @@ test('every artist can send and play a challenge', () => {
     const url = buildArtistChallengeUrl(BASE, challengeFromMatch(match, result)!);
     const resolved = resolvedFrom(url);
     assert.equal(resolved.units, result.player.units, catalog.id);
-    assert.equal(resolved.replayable, true, catalog.id);
     assert.ok(finishChallenge(playChallenge(resolved), resolved), catalog.id);
   }
 });

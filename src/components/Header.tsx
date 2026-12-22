@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import {
+  Home,
   Volume2,
   VolumeX,
   RotateCcw,
@@ -22,7 +23,8 @@ import {
 } from 'lucide-react';
 import { playHoverSound } from '@/lib/audioEngine';
 import { ConfirmModal } from './ConfirmModal';
-import { isSoloSeed } from '@/lib/soloSeed';
+import { IS_STATIC_SITE } from '@/lib/staticSite';
+import { useModalA11y } from '@/hooks/useModalA11y';
 
 export type ActiveSurfaceType = 'game' | 'how-to-play' | 'setup' | 'library' | 'profile';
 
@@ -37,6 +39,8 @@ interface HeaderProps {
   onOpenLibrary: () => void;
   onOpenProfile: () => void;
   onOpenHowToPlay?: () => void;
+  /** A new album with the same settings. */
+  onRestart: () => void;
   /** Back to the home screen (the logo). */
   onGoHome?: () => void;
   /** Show round progress and the tracklist button (hidden on the landing screen). */
@@ -54,23 +58,17 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenLibrary,
   onOpenProfile,
   onOpenHowToPlay,
+  onRestart,
   onGoHome,
   showProgress = true,
 }) => {
-  const { gameMode, draftSeed, currentRoundIndex, slots, audioEnabled, toggleAudio, startNewDraft, draftedTracks } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, draftSeed: s.draftSeed, currentRoundIndex: s.currentRoundIndex, slots: s.slots, audioEnabled: s.audioEnabled, toggleAudio: s.toggleAudio, startNewDraft: s.startNewDraft, draftedTracks: s.draftedTracks })));
+  const { gameMode, currentRoundIndex, slots, audioEnabled, toggleAudio, draftedTracks } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, currentRoundIndex: s.currentRoundIndex, slots: s.slots, audioEnabled: s.audioEnabled, toggleAudio: s.toggleAudio, draftedTracks: s.draftedTracks })));
 
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  // Escape closes the menu.
-  useEffect(() => {
-    if (!isMobileMenuOpen) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsMobileMenuOpen(false); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isMobileMenuOpen]);
+  const { modalRef: menuRef, modalProps: menuProps } = useModalA11y({ isOpen: isMobileMenuOpen, onClose: () => setIsMobileMenuOpen(false) });
 
-  const versusSeed = draftSeed && !isSoloSeed(draftSeed) ? draftSeed : null;
   const isCompleted = currentRoundIndex >= slots.length;
   const formatLabel =
     gameMode === 'draft'
@@ -150,7 +148,7 @@ export const Header: React.FC<HeaderProps> = ({
               }}
               className="hidden sm:flex w-10 h-10 items-center justify-center rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/[0.08] transition cursor-pointer"
               title="Your top scores"
-              aria-label="View Leaderboard"
+              aria-label="Your top scores"
             >
               <Trophy className="w-4 h-4 text-amber-400" />
             </button>
@@ -162,7 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
               title={audioEnabled ? 'Mute sound effects' : 'Turn on sound effects'}
               aria-label={audioEnabled ? 'Mute Sound' : 'Unmute Sound'}
             >
-              {audioEnabled ? <Volume2 className="w-4 h-4 text-zinc-200" /> : <VolumeX className="w-4 h-4 text-zinc-500" />}
+              {audioEnabled ? <Volume2 className="w-4 h-4 text-zinc-200" /> : <VolumeX className="w-4 h-4 text-zinc-400" />}
             </button>
 
             <button
@@ -184,8 +182,9 @@ export const Header: React.FC<HeaderProps> = ({
       {/* MOBILE SETTINGS DRAWER / SHEET (Apple iOS Smoked Glass) */}
       {isMobileMenuOpen && (
         <div
-          role="dialog"
-          aria-modal="true"
+          ref={menuRef}
+          {...menuProps}
+          aria-label="Menu"
           className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center bg-black/85 animate-fade-in"
           onClick={() => setIsMobileMenuOpen(false)}
         >
@@ -212,26 +211,21 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Category 1: Navigation & Surfaces */}
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 block mb-2 px-1">
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400 block mb-2 px-1">
                 Play
               </span>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   onClick={() => {
                     setIsMobileMenuOpen(false);
-                    if (onSelectSurface) onSelectSurface('game');
+                    if (onGoHome) onGoHome();
+                    else onSelectSurface?.('game');
                   }}
-                  className={`p-3.5 rounded-2xl border text-left flex flex-col gap-1 active:scale-98 cursor-pointer transition ${
-                    activeSurface === 'game'
-                      ? 'bg-white text-black font-bold'
-                      : 'bg-white/[0.04] border-white/[0.08] text-zinc-300 hover:bg-white/[0.08]'
-                  }`}
+                  className="p-3.5 rounded-2xl border bg-white/[0.04] border-white/[0.08] text-zinc-300 hover:bg-white/[0.08] text-left flex flex-col gap-1 active:scale-98 cursor-pointer transition"
                 >
-                  <Disc3 className={`w-4 h-4 ${activeSurface === 'game' ? 'text-black' : 'text-rose-400'}`} />
-                  <span className="text-xs font-bold">Play</span>
-                  <span className={`text-[10px] ${activeSurface === 'game' ? 'text-black/70' : 'text-zinc-500'}`}>
-                    {isCompleted ? 'Your results' : `Round ${currentRoundIndex + 1} of ${slots.length}`}
-                  </span>
+                  <Home className="w-4 h-4 text-rose-400" aria-hidden="true" />
+                  <span className="text-xs font-bold">Home</span>
+                  <span className="text-[11px] text-zinc-400">Your picks are kept</span>
                 </button>
 
                 <button
@@ -248,9 +242,11 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <BookOpen className={`w-4 h-4 ${activeSurface === 'how-to-play' ? 'text-black' : 'text-zinc-400'}`} />
                   <span className="text-xs font-bold">How to Play</span>
-                  <span className={`text-[10px] ${activeSurface === 'how-to-play' ? 'text-black/70' : 'text-zinc-500'}`}>Rules and tips</span>
+                  <span className={`text-[11px] ${activeSurface === 'how-to-play' ? 'text-black/70' : 'text-zinc-400'}`}>Rules and tips</span>
                 </button>
 
+                {/* These need an account or a server, which the published game doesn't have. */}
+                {!IS_STATIC_SITE && <>
                 <button
                   onClick={() => {
                     setIsMobileMenuOpen(false);
@@ -264,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Settings2 className={`w-4 h-4 ${activeSurface === 'setup' ? 'text-black' : 'text-zinc-400'}`} />
                   <span className="text-xs font-bold">Setup</span>
-                  <span className={`text-[10px] ${activeSurface === 'setup' ? 'text-black/70' : 'text-zinc-500'}`}>Your taste</span>
+                  <span className={`text-[11px] ${activeSurface === 'setup' ? 'text-black/70' : 'text-zinc-400'}`}>Your taste</span>
                 </button>
 
                 <button
@@ -280,7 +276,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Library className={`w-4 h-4 ${activeSurface === 'library' ? 'text-black' : 'text-zinc-400'}`} />
                   <span className="text-xs font-bold">Library</span>
-                  <span className={`text-[10px] ${activeSurface === 'library' ? 'text-black/70' : 'text-zinc-500'}`}>Browse songs</span>
+                  <span className={`text-[11px] ${activeSurface === 'library' ? 'text-black/70' : 'text-zinc-400'}`}>Browse songs</span>
                 </button>
 
                 <button
@@ -296,8 +292,9 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <UserRound className={`w-4 h-4 ${activeSurface === 'profile' ? 'text-black' : 'text-zinc-400'}`} />
                   <span className="text-xs font-bold">Profile</span>
-                  <span className={`text-[10px] ${activeSurface === 'profile' ? 'text-black/70' : 'text-zinc-500'}`}>Your stats</span>
+                  <span className={`text-[11px] ${activeSurface === 'profile' ? 'text-black/70' : 'text-zinc-400'}`}>Your stats</span>
                 </button>
+                </>}
 
                 <button
                   onClick={() => {
@@ -308,14 +305,14 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Trophy className="w-4 h-4 text-amber-400" />
                   <span className="text-xs font-bold text-white">Top scores</span>
-                  <span className="text-[10px] text-zinc-500">On this device</span>
+                  <span className="text-[11px] text-zinc-400">On this device</span>
                 </button>
               </div>
             </div>
 
             {/* Category 2: Mode & Multiplayer */}
             <div>
-              <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-500 block mb-2 px-1">
+              <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-zinc-400 block mb-2 px-1">
                 Formats and friends
               </span>
               <div className="grid grid-cols-2 gap-2">
@@ -328,7 +325,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Sliders className="w-4 h-4 text-zinc-400" />
                   <span className="text-xs font-bold text-white">{formatLabel}</span>
-                  <span className="text-[10px] text-zinc-400">Change format</span>
+                  <span className="text-[11px] text-zinc-400">Change format</span>
                 </button>
 
                 <button
@@ -340,7 +337,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <Swords className="w-4 h-4 text-rose-400" />
                   <span className="text-xs font-bold text-white">Challenge a friend</span>
-                  <span className="text-[10px] text-zinc-400">{versusSeed ? `Code: ${versusSeed}` : 'Same songs, beat their score'}</span>
+                  <span className="text-[11px] text-zinc-400">Same songs, beat their score</span>
                 </button>
 
                 <Link
@@ -349,8 +346,8 @@ export const Header: React.FC<HeaderProps> = ({
                   className="col-span-2 p-3.5 rounded-2xl bg-rose-400/10 border border-rose-400/30 text-left flex flex-col gap-1 active:scale-98 hover:bg-rose-400/15"
                 >
                   <Disc3 className="w-4 h-4 text-rose-300" aria-hidden="true" />
-                  <span className="text-xs font-bold text-white">Artist mode (Beta)</span>
-                  <span className="text-[10px] text-zinc-400">Draft one artist&apos;s songs into their best album</span>
+                  <span className="text-xs font-bold text-white">Artist mode</span>
+                  <span className="text-[11px] text-zinc-400">One artist, two sides</span>
                 </Link>
               </div>
             </div>
@@ -360,10 +357,8 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={() => {
                 setIsMobileMenuOpen(false);
-                if (isCompleted) {
-                  startNewDraft();
-                  onSelectSurface?.('game');
-                  window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+                if (isCompleted || draftedTracks.length === 0) {
+                  onRestart();
                 } else {
                   setIsResetConfirmOpen(true);
                 }
@@ -385,8 +380,8 @@ export const Header: React.FC<HeaderProps> = ({
         confirmText="Start over"
         cancelText="Cancel"
         onConfirm={() => {
-          startNewDraft();
           setIsResetConfirmOpen(false);
+          onRestart();
         }}
         onCancel={() => setIsResetConfirmOpen(false)}
       />

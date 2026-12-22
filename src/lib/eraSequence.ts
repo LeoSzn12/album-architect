@@ -27,26 +27,12 @@ export function getEligibleCount(slotId: SlotId, era: EraFilter): number {
   }).length;
 }
 
-/**
- * Deterministically substitutes a sparse era (< 8 eligible songs) with another
- * sufficiently covered era (>= 8 candidates). Uses 'all' ONLY when no single era has >= 8 candidates.
- */
+/** A round needs this many fitting songs from its era, or the same few come up in every game. */
+const MIN_ERA_SONGS = 15;
+
+/** Keeps the round's era when it has enough songs that fit the spot, and otherwise opens the round to every year. */
 export function resolveSufficientEra(slotId: SlotId, requestedEra: EraFilter): EraFilter {
-  if (requestedEra === 'all') return 'all';
-
-  const count = getEligibleCount(slotId, requestedEra);
-  if (count >= 8) return requestedEra;
-
-  // Try other specific eras with >= 8 candidates
-  const candidates: EraFilter[] = ['2010s', '2000s', '2020s'];
-  for (const era of candidates) {
-    if (era !== requestedEra && getEligibleCount(slotId, era) >= 8) {
-      return era;
-    }
-  }
-
-  // Fallback to 'all' only when no individual era has >= 8 candidates
-  return 'all';
+  return requestedEra !== 'all' && getEligibleCount(slotId, requestedEra) >= MIN_ERA_SONGS ? requestedEra : 'all';
 }
 
 /**

@@ -3,9 +3,7 @@ import type {
   DraftSlot,
   DraftedTrack,
   CandidateFlowInsight,
-  SlotId,
 } from '../types/draft.ts';
-import { SONG_LIBRARY } from '../data/songs.ts';
 
 /**
  * Computes deep A&R transition intelligence, tempo delta, and flow synergy score
@@ -227,38 +225,4 @@ export function enrichCandidatesWithFlowIntelligence(
     ...song,
     flowInsight: insights[idx],
   }));
-}
-
-/**
- * Selects a high-affinity Surprise Wildcard from the catalog that has NOT been drafted yet.
- * Used by the "Surprise Shuffle / Wildcard" feature.
- */
-export function pickWildcardCandidate(
-  slotId: SlotId,
-  draftedSongIds: string[],
-  draftedSoloArtists: string[]
-): Song | null {
-  const draftedSet = new Set(draftedSongIds);
-  const draftedSoloSet = new Set(draftedSoloArtists.map((a) => a.trim()));
-
-  // Prioritize eligible songs for this slot that don't trigger monopoly penalties
-  const eligible = SONG_LIBRARY.filter(
-    (s) =>
-      !draftedSet.has(s.id) &&
-      (s.slots.includes(slotId) || (s.slotAffinity && (s.slotAffinity[slotId] ?? 0) >= 65))
-  );
-
-  const safePool = eligible.filter((s) => !draftedSoloSet.has(s.artist.trim()));
-  const pool = safePool.length > 0 ? safePool : eligible;
-
-  if (pool.length === 0) return null;
-
-  // Pick a random exciting track from top candidates
-  const randomIndex = Math.floor(Math.random() * pool.length);
-  const picked = pool[randomIndex];
-
-  return {
-    ...picked,
-    typeTag: `🃏 Wildcard Gem: ${picked.typeTag}`,
-  };
 }

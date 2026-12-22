@@ -31,8 +31,10 @@ export function recommendForRole(
   roundsLeftAfterThis: number,
   /** The dealt hand. Suggestions come only from it; the whole board still sets the budget. */
   choices?: ArtistSong[],
+  /** How many others are drafting from the same songs. */
+  others = 1,
 ): ArtistRecommendation[] {
-  const cap = maxAffordable(budgetLeft, roundsLeftAfterThis, available);
+  const cap = maxAffordable(budgetLeft, roundsLeftAfterThis, available, others);
   const offer = choices ?? available;
   const pool = offer.filter((song) => songPrice(song) <= cap && song.roles.includes(role));
   const cheapest = offer.length ? Math.min(...offer.map(songPrice)) : 0;
