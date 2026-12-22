@@ -928,7 +928,6 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1763674665',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a2/ba/19/a2ba1989-8e3d-151a-1abf-56f4e471c81a/mzaf_10255905670952121321.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/bound-2-kamui-remix-mixed/1763674368?i=1763674665&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/89/86/40/89864053-a161-7777-5d93-a6cbe8c75847/2681f23c-de99-4245-b99a-4cf52ec930b4.png/300x300bb.jpg',
     impact: 94,
     recognition: 95,
     acclaim: 91,
@@ -1909,7 +1908,6 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '804467941',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview115/v4/eb/cd/9f/ebcd9f3e-7896-8b69-d750-a6bd5b49ec88/mzaf_9899937116596097981.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/black-skinhead/804467898?i=804467941&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/37/bd/2f/37bd2fdc-cefa-1afc-6fad-ecfa53c34195/887158708831_Cover.jpg/300x300bb.jpg',
     impact: 94,
     recognition: 95,
     acclaim: 93,
@@ -2084,7 +2082,7 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1798588697',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/78/93/bc/7893bc15-95e4-0c58-1fae-027a9691847a/mzaf_15320798854648677885.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/gold-digger-feat-jamie-foxx-remix-mixed/1798588683?i=1798588697&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f7/6b/c2/f76bc2b0-525b-9889-7244-ff6109931be5/a7e5ead5-2439-4981-9a6a-e2b99ad3ed0a.jpg/300x300bb.jpg',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/0e/90/3c/0e903c43-9d81-f91b-90f1-727a58f7fb2c/00602498824030.rgb.jpg/600x600bb.jpg',
     impact: 97,
     recognition: 98,
     acclaim: 91,
@@ -2291,7 +2289,7 @@ export const SONG_LIBRARY: Song[] = [
     appleMusicId: '1772999296',
     appleMusicPreviewUrl: 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/b4/d1/99/b4d19965-cb79-8145-036c-792be8bb9fe1/mzaf_6459909614647003927.plus.aac.p.m4a',
     appleMusicUrl: 'https://music.apple.com/us/album/earfquake-wev-remix-mixed/1772999293?i=1772999296&uo=4',
-    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/58/18/e6/5818e635-2fad-9503-75b1-33e88fd0e31d/3b2837ed-5cd1-49be-b69b-9fe909835669.jpg/300x300bb.jpg',
+    artwork: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b6/ef/ee/b6efeefa-fc99-37d1-ad21-0d769b2a4958/196872796971.jpg/600x600bb.jpg',
     impact: 95,
     recognition: 97,
     acclaim: 96,
@@ -3631,7 +3629,6 @@ export const SONG_LIBRARY: Song[] = [
     "isActualAlbumOpener": true,
     "appleMusicId": "1587795285",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/13/9d/0b/139d0b59-6832-f460-565b-41e1b1bab7d6/mzaf_14275243268091394926.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/37/bd/2f/37bd2fdc-cefa-1afc-6fad-ecfa53c34195/887158708831_Cover.jpg/300x300bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/praise-god/1587795158?i=1587795285&uo=4"
   },
   {
@@ -3665,7 +3662,6 @@ export const SONG_LIBRARY: Song[] = [
     },
     "appleMusicId": "1595496791",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/03/e2/73/03e2732a-c202-8794-ec01-7d0253ba88cd/mzaf_3961341036867903846.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music6/v4/37/bd/2f/37bd2fdc-cefa-1afc-6fad-ecfa53c34195/887158708831_Cover.jpg/300x300bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/hurricane/1595496182?i=1595496791&uo=4"
   },
   {
@@ -3737,7 +3733,6 @@ export const SONG_LIBRARY: Song[] = [
     },
     "appleMusicId": "1738095468",
     "appleMusicPreviewUrl": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/86/8f/fd/868ffd10-ec33-726c-af20-ad3ee84a2fd1/mzaf_11660169861219990156.plus.aac.p.m4a",
-    "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/60/b5/6d/60b56d6e-be3e-fd6c-32df-62ed9fa44c6a/1a2284a9-39d0-4db5-a511-457834a732be.jpg/600x600bb.jpg",
     "appleMusicUrl": "https://music.apple.com/us/album/redbone-mixed/1738095441?i=1738095468&uo=4"
   },
   {
