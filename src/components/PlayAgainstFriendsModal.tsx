@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { useModalA11y } from '@/hooks/useModalA11y';
-import { friendChallengeLink, parseChallengeInvite } from '@/lib/challengeInvite';
+import { friendChallengeLink, parseChallengeInvite, type ChallengeInvite } from '@/lib/challengeInvite';
 import { canPersistGame } from '@/lib/cloudPersistence';
 import { generateChallengeSeed } from '@/lib/seededRandom';
 import { playDraftLockSound } from '@/lib/audioEngine';
@@ -17,14 +17,13 @@ import {
   Sparkles,
   ExternalLink,
   Play,
-  RotateCcw,
   Download,
 } from 'lucide-react';
 import { songArtwork } from '@/lib/songMedia';
 import { siteBaseUrl } from '@/lib/siteUrl';
 import { useFirstWeekRelease } from '@/components/ReleaseWeekPanel';
 import { formatUnits } from '@/lib/firstWeek/ladder';
-import { DEFAULT_PLAYER_NAME, friendChallengeMessage, readChallengeTarget, saveChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
+import { DEFAULT_PLAYER_NAME, friendChallengeMessage, readChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
 import { buildWordleShareData } from '@/lib/wordleShare';
 import { deriveCuratorPersona } from '@/lib/curatorPersona';
 import { renderShareImage } from '@/lib/firstWeek/shareImage';
@@ -35,15 +34,19 @@ import { countPlay } from '@/lib/playCounter';
 interface PlayAgainstFriendsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onStarted: () => void;
+  /** Play the songs of a new challenge yourself. */
+  onPlaySongs: (seed: string) => void;
+  /** Play a friend's link or code. */
+  onJoin: (invite: ChallengeInvite) => void;
 }
 
 export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = ({
   isOpen,
   onClose,
-  onStarted,
+  onPlaySongs,
+  onJoin,
 }) => {
-  const { draftSeed, startNewDraft, playerAlias, setPlayerAlias, evaluationResult, gameMode, difficulty, selectedEra, challengeTheme, draftedTracks, audioEnabled, slots } = useDraftStore(useShallow((s) => ({ draftSeed: s.draftSeed, startNewDraft: s.startNewDraft, playerAlias: s.playerAlias, setPlayerAlias: s.setPlayerAlias, evaluationResult: s.evaluationResult, gameMode: s.gameMode, difficulty: s.difficulty, selectedEra: s.selectedEra, challengeTheme: s.challengeTheme, draftedTracks: s.draftedTracks, audioEnabled: s.audioEnabled, slots: s.slots })));
+  const { draftSeed, playerAlias, setPlayerAlias, evaluationResult, gameMode, difficulty, selectedEra, challengeTheme, draftedTracks, audioEnabled, slots } = useDraftStore(useShallow((s) => ({ draftSeed: s.draftSeed, playerAlias: s.playerAlias, setPlayerAlias: s.setPlayerAlias, evaluationResult: s.evaluationResult, gameMode: s.gameMode, difficulty: s.difficulty, selectedEra: s.selectedEra, challengeTheme: s.challengeTheme, draftedTracks: s.draftedTracks, audioEnabled: s.audioEnabled, slots: s.slots })));
 
   const { modalRef, handleBackdropClick, modalProps } = useModalA11y({
     isOpen,
@@ -53,7 +56,7 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
   const [activeTab, setActiveTab] = useState<'create' | 'join'>('create');
   const [inputSeed, setInputSeed] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
-  const [generatedSeed, setGeneratedSeed] = useState(() => generateChallengeSeed());
+  const [generatedSeed] = useState(() => generateChallengeSeed());
   const [error, setError] = useState<string | null>(null);
   const [wantsFreshSongs, setWantsFreshSongs] = useState(false);
   const [nameInput, setNameInput] = useState(() => (playerAlias === DEFAULT_PLAYER_NAME ? '' : playerAlias));
@@ -169,9 +172,8 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
   const handleCreateAndStart = async () => {
     playDraftLockSound(audioEnabled);
     // Start immediately; optional cloud persistence must never delay guest play.
-    startNewDraft(gameMode, selectedEra, difficulty, generatedSeed, challengeTheme);
-    onStarted();
     onClose();
+    onPlaySongs(generatedSeed);
     void canPersistGame(gameMode).then(async (allowed) => {
       if (!allowed) return;
       await fetch('/api/challenges', {
@@ -187,10 +189,8 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
     if (!invite) { setError('Enter a valid challenge code or invite link.'); return; }
     setError(null);
     playDraftLockSound(audioEnabled);
-    if (invite.toBeat) saveChallengeTarget({ seed: invite.seed, units: invite.toBeat, ...(invite.from ? { from: invite.from } : {}) });
-    startNewDraft(invite.mode, invite.era, invite.difficulty, invite.seed, invite.theme);
-    onStarted();
     onClose();
+    onJoin(invite);
   };
 
 
@@ -331,38 +331,25 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
         {activeTab === 'create' && !isBeatLink && (
           <div className="flex flex-col gap-4 animate-fade-in">
             <div className="p-4 rounded-2xl bg-[#121216]/85 border border-white/[0.08] flex flex-col gap-3">
-              <div className="flex justify-between items-center">
-                <span className="text-xs font-bold text-zinc-300">Challenge code:</span>
-                <button
-                  onClick={() => setGeneratedSeed(generateChallengeSeed())}
-                  className="text-[11px] font-bold text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <RotateCcw className="w-3 h-3" /> New songs
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between bg-black/60 p-3 rounded-xl border border-white/[0.08] font-mono text-xl font-black text-white tracking-wider">
-                <span>{generatedSeed}</span>
-                <button
-                  onClick={handleCopyLink}
-                  className="px-3 py-1.5 bg-white/[0.08] hover:bg-white/[0.15] border border-white/[0.1] text-white font-sans text-xs font-extrabold rounded-lg flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
-                </button>
-              </div>
-
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="min-h-12 w-full rounded-full bg-white px-5 text-base font-black text-black hover:bg-zinc-200 active:scale-95 transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {copiedLink ? <Check className="w-4 h-4 text-emerald-600" aria-hidden="true" /> : <Copy className="w-4 h-4" aria-hidden="true" />}
+                <span>{copiedLink ? 'Copied' : 'Copy link'}</span>
+              </button>
               {showRawLink && (
                 <input aria-label="Shareable invite link" readOnly value={challengeUrl} onFocus={(event) => event.target.select()} className="w-full min-w-0 rounded-lg bg-black/40 p-2 text-xs text-zinc-300" />
               )}
-              <p className="text-[11px] text-zinc-400 leading-relaxed">
+              <p className="text-sm text-zinc-300">
                 You both get the same songs. Whoever sells more wins.
               </p>
             </div>
 
             <button
               onClick={handleCreateAndStart}
-              className="w-full py-3.5 bg-white hover:bg-zinc-200 text-black font-black rounded-full shadow-xl flex items-center justify-center gap-2 text-sm cursor-pointer transition active:scale-95"
+              className="w-full min-h-12 border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] text-white font-black rounded-full flex items-center justify-center gap-2 text-sm cursor-pointer transition active:scale-95"
             >
               <Play className="w-4 h-4 fill-current text-rose-500" />
               <span>Play these songs now</span>
@@ -375,7 +362,7 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
           <div className="flex flex-col gap-4 animate-fade-in">
             <div className="p-4 rounded-2xl bg-[#121216]/85 border border-white/[0.08] flex flex-col gap-3">
               <label className="text-xs font-bold text-zinc-300">
-                Paste your friend&apos;s link or code
+                Paste your friend&apos;s link
               </label>
               <div className="flex gap-2">
                 <input
@@ -383,7 +370,7 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
                   aria-label="Challenge code or invite link"
                   value={inputSeed}
                   onChange={(e) => setInputSeed(e.target.value)}
-                  placeholder="Link or code"
+                  placeholder="https://…"
                   className="flex-1 px-3 py-2.5 bg-black/60 border border-white/[0.1] rounded-xl text-base font-bold text-white focus:outline-none focus:border-rose-500"
                 />
                 <button

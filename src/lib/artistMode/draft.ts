@@ -30,8 +30,8 @@ export interface DraftState {
 }
 
 /** Songs you can pay for this round. If none fit the plan, the cheapest songs left, so a draft never gets stuck. */
-export function affordableSongs(available: ArtistSong[], budgetLeft: number, roundsLeftAfterThis: number): ArtistSong[] {
-  const cap = maxAffordable(budgetLeft, roundsLeftAfterThis, available);
+export function affordableSongs(available: ArtistSong[], budgetLeft: number, roundsLeftAfterThis: number, others = 1): ArtistSong[] {
+  const cap = maxAffordable(budgetLeft, roundsLeftAfterThis, available, others);
   const pool = available.filter((song) => songPrice(song) <= cap);
   if (pool.length > 0 || available.length === 0) return pool;
   const cheapest = Math.min(...available.map(songPrice));

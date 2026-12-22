@@ -19,6 +19,8 @@ export interface DealInput {
   avoid?: Set<string>;
   /** Songs in the hand. The computer is dealt fewer than the player. */
   size?: number;
+  /** How many others are drafting from the same songs (1 unless the phone is passed around). */
+  others?: number;
 }
 
 /** At least this many unseen songs for the slot before a paid redeal is offered. */
@@ -33,7 +35,7 @@ export function slotShare(taggedLeft: number, size = HAND_SIZE): number {
   return Math.min(size - 1, taggedLeft, Math.max(4, Math.ceil(taggedLeft * 0.6)));
 }
 
-export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, seed, avoid = new Set(), size = HAND_SIZE }: DealInput): ArtistSong[] {
+export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, seed, avoid = new Set(), size = HAND_SIZE, others: rivals = 1 }: DealInput): ArtistSong[] {
   const target = roleById(role).targetEnergy;
   // Weighted shuffle: a song with fame 90 comes up about twice as often as one with fame 0.
   // Each song's roll comes from its own id, so one song more or less on the board
@@ -60,7 +62,7 @@ export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, see
     if (hand.length >= size) break;
     if (!hand.includes(song)) hand.push(song);
   }
-  const payable = affordableSongs(available, budgetLeft, roundsLeftAfterThis);
+  const payable = affordableSongs(available, budgetLeft, roundsLeftAfterThis, rivals);
   const payableIds = new Set(payable.map((song) => song.id));
   const need = Math.min(2, payable.length);
   const spare = [...payable]
@@ -76,10 +78,10 @@ export function dealHand({ available, role, budgetLeft, roundsLeftAfterThis, see
 }
 
 /** True when paying `fee` now still leaves enough to fill this slot and every later one. */
-export function canStillFinish(available: ArtistSong[], budgetLeft: number, roundsLeftAfterThis: number, fee: number): boolean {
+export function canStillFinish(available: ArtistSong[], budgetLeft: number, roundsLeftAfterThis: number, fee: number, others = 1): boolean {
   if (available.length === 0) return false;
   const cheapest = Math.min(...available.map(songPrice));
-  return maxAffordable(budgetLeft - fee, roundsLeftAfterThis, available) >= cheapest;
+  return maxAffordable(budgetLeft - fee, roundsLeftAfterThis, available, others) >= cheapest;
 }
 
 /**
@@ -96,11 +98,12 @@ export function hasFreshHand(
   budgetLeft: number,
   roundsLeftAfterThis: number,
   fee: number,
+  others = 1,
 ): boolean {
   const fresh = available.filter((song) => !seen.has(song.id));
   if (fresh.length < HAND_SIZE) return false;
   if (fresh.filter((song) => song.roles.includes(role)).length < MIN_FRESH_FOR_SLOT) return false;
-  const payable = affordableSongs(available, budgetLeft - fee, roundsLeftAfterThis);
+  const payable = affordableSongs(available, budgetLeft - fee, roundsLeftAfterThis, others);
   const freshIds = new Set(fresh.map((song) => song.id));
   return payable.filter((song) => freshIds.has(song.id)).length >= Math.min(2, payable.length);
 }

@@ -95,7 +95,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
         onHoverCandidate?.(song);
       }}
       onMouseLeave={() => onHoverCandidate?.(null)}
-      className={`group relative h-full rounded-2xl border p-2.5 lg:p-3 flex items-center gap-3 lg:flex-col lg:items-stretch overflow-hidden transition-colors duration-200 ${
+      className={`group relative h-full rounded-2xl border p-2 lg:p-3 flex items-center gap-3 lg:flex-col lg:items-stretch overflow-hidden transition-colors duration-200 ${
         isPlaying
           ? 'bg-[#1a1622] border-rose-500/80 ring-1 ring-rose-500/40'
           : hasMonopolyWarning
@@ -110,7 +110,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
         type="button"
         onClick={handleSnippetToggle}
         aria-label={isPlaying ? `Pause snippet for ${displayTitle}` : `Play snippet for ${displayTitle}`}
-        className="relative w-[72px] h-[72px] sm:w-24 sm:h-24 lg:w-full lg:h-auto lg:aspect-square flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shadow-black/50 cursor-pointer"
+        className="relative w-16 h-16 sm:w-24 sm:h-24 lg:w-full lg:h-auto lg:aspect-square flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shadow-black/50 cursor-pointer"
       >
         <SongCover song={song} hidden={isMystery} sizes="(min-width: 1024px) 240px, 96px" />
         <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/10 transition-colors">
@@ -137,7 +137,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-bold">
           {gameMode === 'budget' && (
             <span className={`rounded-full px-2 py-0.5 ${isOverBudget ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
-              {songPrice === 0 ? 'Free' : `$${songPrice}`}
+              {song.onSale ? '🏷️ ' : ''}{songPrice === 0 ? 'Free' : `$${songPrice}`}{song.onSale ? ' sale' : ''}
             </span>
           )}
           <span className="flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-200" title="Energy">
@@ -188,7 +188,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
           disabled={isOverBudget}
           onClick={handleDraftClick}
           aria-label={`Pick ${displayTitle}`}
-          className={`h-14 lg:h-11 min-w-[68px] lg:flex-1 rounded-xl px-3 text-base lg:text-sm font-black flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+          className={`h-12 lg:h-11 min-w-[68px] lg:flex-1 rounded-xl px-3 text-base lg:text-sm font-black flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
             isOverBudget
               ? 'bg-zinc-800 text-zinc-400 cursor-not-allowed'
               : hasMonopolyWarning

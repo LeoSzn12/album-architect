@@ -92,6 +92,8 @@ export interface CandidateContext {
 }
 
 export interface Song {
+  /** Budget mode: marked down so the round has something to buy. */
+  onSale?: boolean;
   id: string;
   title: string;
   artist: string; // Solo primary artist used for Monopoly calculation

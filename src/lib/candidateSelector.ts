@@ -1,6 +1,7 @@
 import type { Song, CandidateContext, CandidateDebugInfo, SlotId } from '../types/draft.ts';
 import { SONG_LIBRARY, filterByEra, songsInTheme, songsNearTheme } from '../data/songs.ts';
-import { getSongBudgetPrice } from './budgetEngine.ts';
+import { getSongBudgetPrice, putOnSale } from './budgetEngine.ts';
+import { seededShuffle } from './seededRandom.ts';
 import { categoryPool } from './firstWeek/categories.ts';
 
 function createPrng(seedStr: string) {
@@ -100,7 +101,7 @@ function enforceCinematicIntroRequirements(selected: Song[], pool: Song[], conte
     .filter((s) => !result.some((r) => r.id === s.id) && getSlotAffinity(s, 'cinematic-intro') >= 60)
     .map((s) => {
       const pen = getRecentExposurePenalty(s, context);
-      const jitter = 0.7 + prng() * 0.6;
+      const jitter = 0.4 + prng() * 1.2;
       const score = ((s.isActualAlbumOpener ? 40 : 0) + s.recognition + s.impact) * pen * jitter;
       return { song: s, score };
     })
@@ -145,7 +146,7 @@ function enforceCinematicOutroRequirements(selected: Song[], pool: Song[], conte
     .filter((s) => !result.some((r) => r.id === s.id) && getSlotAffinity(s, 'cinematic-outro') >= 50)
     .map((s) => {
       const pen = getRecentExposurePenalty(s, context);
-      const jitter = 0.7 + prng() * 0.6;
+      const jitter = 0.4 + prng() * 1.2;
       const score = ((s.isActualAlbumOutro ? 40 : 0) + s.recognition + s.impact) * pen * jitter;
       return { song: s, score };
     })
@@ -271,7 +272,8 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     const affinity = getSlotAffinity(song, slotId);
     const recentPenalty = getRecentExposurePenalty(song, context);
     const freshnessBoost = context.seed === null && !context.recentlyShownSongIds.includes(song.id) ? 1.25 : 1.0;
-    const jitter = 0.7 + prng() * 0.6; // Computed once per candidate in array order
+    // Computed once per candidate in array order. Wide enough that a spot's best-known song isn't in every game.
+    const jitter = 0.4 + prng() * 1.2;
 
     const baseWeight = affinity * recentPenalty * freshnessBoost;
     const finalWeight = baseWeight * (draftedArtists.includes(song.artist) ? 0.5 : 1.0);
@@ -329,11 +331,14 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     alt.song.archetypes.forEach((arch) => usedArchetypes.add(arch));
   }
 
-  // Bucket 4: Sleeper
+  // Bucket 4: Sleeper. The lesser-known half for this spot: a fixed cut-off left
+  // some spots with one or two sleepers that turned up in every game.
+  const byRecognition = scored.map((c) => c.song.recognition).sort((x, y) => x - y);
+  const sleeperLine = Math.max(85, byRecognition[Math.floor(byRecognition.length / 2)] ?? 0);
   const sleeperCandidates = [...scored].sort((a, b) => b.altScore - a.altScore).filter(
     (c) =>
       !selected.some((s) => s.id === c.song.id) &&
-      (c.song.recognition <= 85 || c.song.archetypes.includes('value-pick'))
+      (c.song.recognition <= sleeperLine || c.song.archetypes.includes('value-pick'))
   );
 
   const sleeper = sleeperCandidates.find((c) => !usedArtists.has(c.song.artist)) ||
@@ -362,21 +367,25 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     finalPool = enforceCinematicOutroRequirements(deduped, candidatePool, context, prng);
   }
 
-  // 6b. Budget mode: always at least two songs the player can pay for, never one that's already taken.
+  // 6b. A small theme that's running out shows every song it has left, and only
+  // then songs from the years around it.
+  if (themed) {
+    const own = themed.filter((s) => !draftedSongIds.includes(s.id));
+    if (own.length < count) {
+      const near = seededShuffle(songsNearTheme(SONG_LIBRARY, context.theme).filter((s) => !draftedSongIds.includes(s.id) && !own.some((o) => o.id === s.id)), `${seed ?? 'solo'}::near::${slotId}::${rerollIndex}`)
+        .sort((a, b) => Number(getSlotAffinity(b, slotId) >= 60) - Number(getSlotAffinity(a, slotId) >= 60));
+      finalPool = [...own, ...near, ...finalPool.filter((s) => !own.includes(s) && !near.includes(s))].slice(0, count);
+    }
+  }
+
+  // 6c. Budget mode: at least two songs the player can pay for. When the round
+  // has fewer, random ones go on sale for what's left.
   if (typeof context.budgetRemaining === 'number') {
     const cap = context.budgetRemaining;
-    const payable = (s: Song) => getSongBudgetPrice(s) <= cap;
     const want = Math.min(2, finalPool.length);
-    for (let at = finalPool.length - 1; at >= 0 && finalPool.filter(payable).length < want; at--) {
-      if (payable(finalPool[at])) continue;
-      const shown = new Set(finalPool.map((s) => s.id));
-      const artists = new Set(finalPool.filter((_, i) => i !== at).map((s) => s.artist));
-      const open = (list: Song[]) => list.filter((s) => payable(s) && !shown.has(s.id) && !draftedSongIds.includes(s.id));
-      const choices = [...open(candidatePool), ...open(library)];
-      const next = choices.find((s) => !artists.has(s.artist)) ?? choices[0];
-      // Nothing cheap enough left in this category: this one goes on sale for what's left.
-      finalPool[at] = next ?? { ...finalPool[at], budgetCost: Math.max(0, cap) };
-    }
+    const dear = seededShuffle(finalPool.filter((s) => getSongBudgetPrice(s) > cap), `${seed ?? 'solo'}::sale::${slotId}::${rerollIndex}`);
+    const onSale = new Set(dear.slice(0, Math.max(0, want - (finalPool.length - dear.length))).map((s) => s.id));
+    finalPool = finalPool.map((s) => (onSale.has(s.id) ? putOnSale(s, cap) : s));
   }
 
   // 7. Attach development CandidateDebugInfo

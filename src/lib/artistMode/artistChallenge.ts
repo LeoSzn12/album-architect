@@ -287,6 +287,9 @@ export function matchForWeek(catalog: ArtistCatalog, level: CpuLevel, weekKey: s
   return { ...match, weekKey, market: dealMarket(catalog, weekKey, matchSeed) };
 }
 
+/** Dollars an older link may be over because a song costs more now. */
+const PRICE_DRIFT = 2;
+
 export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: ArtistCatalog[]): Parsed<ResolvedArtistChallenge> {
   const fullCatalog = catalogs.find((entry) => entry.id === challenge.artistId);
   if (!fullCatalog) return { ok: false, problem: 'unknown-artist' };
@@ -305,8 +308,9 @@ export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: Art
       ...(extra?.wildcard ? { wildcard: true } : {}),
     };
   });
-  // Songs plus reshuffle and Wildcard fees must fit the $22.
-  if (totalSpent(picks) > ARTIST_BUDGET) return { ok: false, problem: 'over-budget' };
+  // Songs plus reshuffle and Wildcard fees must fit the $22, give or take a song
+  // whose price moved after the link was made.
+  if (totalSpent(picks) > ARTIST_BUDGET + PRICE_DRIFT) return { ok: false, problem: 'over-budget' };
   if (!challenge.songIds.includes(challenge.leadSingleId)) return { ok: false, problem: 'malformed' };
 
   const rescored = simulateArtistAlbum(picks, challenge.leadSingleId, {
@@ -411,9 +415,9 @@ export function rematchChallenge(resolved: ResolvedArtistChallenge): ArtistMatch
   return startChallengeMatch(resolved);
 }
 
-/** After a challenge, a computer game with the same artist and the sender's level, this week. */
-export function computerMatchAfterChallenge(resolved: ResolvedArtistChallenge, date: Date, matchSeed: string): ArtistMatch {
-  return startMatch(resolved.catalog, resolved.challenge.level, date, matchSeed);
+/** After a challenge, a computer game with the same artist and the sender's level, this week, on the full board. */
+export function computerMatchAfterChallenge(resolved: ResolvedArtistChallenge, date: Date, matchSeed: string, board: ArtistCatalog = resolved.catalog): ArtistMatch {
+  return startMatch(board, resolved.challenge.level, date, matchSeed);
 }
 
 // ── Results copy ──

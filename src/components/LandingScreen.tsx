@@ -42,27 +42,26 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
 }) => {
   const { audioEnabled, savedMode, savedSlots, challengeTheme, draftedTracks } = useDraftStore(useShallow((s) => ({ audioEnabled: s.audioEnabled, savedMode: s.gameMode, savedSlots: s.slots, challengeTheme: s.challengeTheme, draftedTracks: s.draftedTracks })));
   // Only a choice until Start is pressed, so looking at formats never touches a saved album.
-  const [gameMode, setGameMode] = React.useState<GameMode>(savedMode);
+  const [chosenMode, setGameMode] = React.useState<GameMode | null>(null);
+  const gameMode = chosenMode ?? savedMode;
   const slots = SLOTS[gameMode];
   const projectLabel = gameMode === 'draft' ? 'Draft' : gameMode === 'ep' ? 'EP' : gameMode === 'budget' ? '$15 Budget' : 'Album';
   const isBuilder = gameMode !== 'draft';
   // Fourteen spots need more 90s songs than the catalog has.
   const categories = CATEGORIES.filter((item) => gameMode !== 'album' || item.id !== 'era-90s');
-  const [chosen, setCategory] = React.useState<ChallengeTheme>(
-    () => (CATEGORIES.some((item) => item.id === challengeTheme) ? challengeTheme : 'standard'),
-  );
+  const [picked, setCategory] = React.useState<ChallengeTheme | null>(null);
+  const chosen = picked ?? challengeTheme;
   const category = categories.some((item) => item.id === chosen) ? chosen : 'standard';
   const categoryLabel = CATEGORIES.find((item) => item.id === category)?.label ?? 'Anything goes';
   const startLabel = category === 'standard' ? 'Draft an album' : `Draft a ${categoryLabel} album`;
 
   // The row scrolls sideways on phones: a category picked last time starts in view.
-  const placed = React.useRef(false);
-  const keepInView = (node: HTMLElement) => {
-    if (placed.current) return;
-    placed.current = true;
-    const row = node.parentElement;
-    if (row) row.scrollLeft = Math.max(0, node.offsetLeft - row.offsetLeft - 16);
-  };
+  const rowRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const row = rowRef.current;
+    const chip = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && chip && !picked) row.scrollLeft += chip.getBoundingClientRect().left - row.getBoundingClientRect().left - 16;
+  }, [category, picked]);
 
   const handleStart = () => {
     playDraftLockSound(audioEnabled);
@@ -140,14 +139,13 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
           <ChevronRight className="h-5 w-5 shrink-0 text-rose-300" aria-hidden="true" />
         </Link>
 
-        <fieldset className="w-full">
+        <fieldset className="w-full min-w-0">
           <legend className="mb-2.5 w-full text-center text-sm font-bold text-zinc-300">Choose a category</legend>
-          <div className="-mx-4 px-4 flex gap-2 overflow-x-auto scrollbar-none pb-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center sm:overflow-visible">
+          <div ref={rowRef} className="-mx-4 px-4 flex gap-2 overflow-x-auto scrollbar-none pb-1 sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center sm:overflow-visible">
             {categories.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                ref={(node) => { if (node && category === item.id) keepInView(node); }}
                 aria-pressed={category === item.id}
                 title={item.blurb}
                 onClick={() => {

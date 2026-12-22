@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
@@ -14,7 +14,7 @@ import { readChallengeTarget, saveChallengeTarget, type ChallengeTarget } from '
 import { formatUnits } from '@/lib/firstWeek/ladder';
 import type { SetupPreferences } from '@/components/SetupPanel';
 import { MobileBottomNav } from '@/components/MobileBottomNav';
-import type { ChallengeTheme, GameMode } from '@/types/draft';
+import type { ChallengeTheme, DifficultyTier, GameMode } from '@/types/draft';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { countPlay } from '@/lib/playCounter';
 import {
@@ -32,6 +32,15 @@ import {
   getLoadedResultsPanel,
   preloadResultsScreen,
 } from '@/components/lazyPanels';
+
+const replaceMessage = (picks: number) => `This replaces the ${picks} ${picks === 1 ? 'song' : 'songs'} you already picked.`;
+
+/** The album on this device is this very challenge, started or finished. */
+function canResumeInvite(invite: ChallengeInvite): boolean {
+  const saved = useDraftStore.getState();
+  return saved.draftSeed === invite.seed && saved.gameMode === invite.mode && saved.difficulty === invite.difficulty
+    && saved.selectedEra === invite.era && saved.challengeTheme === invite.theme && saved.draftedTracks.length > 0;
+}
 
 export default function Home() {
   const {
@@ -95,7 +104,7 @@ export default function Home() {
     if (!isMidDraft) { go(); return; }
     setReplaceDraft({
       title: 'Start a new album?',
-      message: `This replaces the ${draftedTracks.length} ${draftedTracks.length === 1 ? 'song' : 'songs'} you already picked.`,
+      message: replaceMessage(draftedTracks.length),
       confirm: 'Start new',
       go,
     });
@@ -107,6 +116,20 @@ export default function Home() {
     if (isMidDraft) queueMicrotask(() => setHasStarted(true));
   }, [isMidDraft]);
 
+  /** Plays a friend's songs, or carries on if that challenge is already under way. */
+  const playInvite = useCallback((invite: ChallengeInvite) => {
+    if (invite.toBeat) saveChallengeTarget({ seed: invite.seed, units: invite.toBeat, ...(invite.from ? { from: invite.from } : {}) });
+    if (!canResumeInvite(invite)) startNewDraft(invite.mode, invite.era, invite.difficulty, invite.seed, invite.theme);
+    // The challenge applies to this one game: take it out of the address so a
+    // reload, Play again or a later visit doesn't replay the friend's songs.
+    const cleaned = stripChallengeParams(window.location.href);
+    if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
+    setHasStarted(true);
+    setCelebrateResults(false);
+    setActiveSurface('game');
+    setFriendTarget(readChallengeTarget(invite.seed));
+  }, [startNewDraft]);
+
   // Auto-initialize challenge seed from URL search params on mount.
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -114,37 +137,19 @@ export default function Home() {
     if (!invite) return;
     openedFromChallengeRef.current = true;
     countPlay('challenge-opened');
-    // The challenge applies to this one game: take it out of the address so a
-    // reload, Play again or a later visit doesn't replay the friend's songs.
-    const cleanAddress = () => {
-      const cleaned = stripChallengeParams(window.location.href);
-      if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
-    };
-    const playInvite = (invite: ChallengeInvite) => {
-      const saved = useDraftStore.getState();
-      const canResume = saved.draftSeed === invite.seed && saved.gameMode === invite.mode
-        && saved.difficulty === invite.difficulty && saved.selectedEra === invite.era
-        && saved.challengeTheme === invite.theme && saved.draftedTracks.length > 0;
-      if (!canResume) startNewDraft(invite.mode, invite.era, invite.difficulty, invite.seed, invite.theme);
-      const target: ChallengeTarget | null = invite.toBeat ? { seed: invite.seed, units: invite.toBeat, ...(invite.from ? { from: invite.from } : {}) } : null;
-      if (target) saveChallengeTarget(target);
-      cleanAddress();
-      queueMicrotask(() => {
-        setHasStarted(true);
-        setFriendTarget(readChallengeTarget(invite.seed) ?? target);
+    // Someone's album is half made here: opening a link mustn't wipe it. The link
+    // stays in the address until they choose.
+    const { draftedTracks: picks, evaluationResult: finished } = useDraftStore.getState();
+    queueMicrotask(() => {
+      if (picks.length === 0 || finished || canResumeInvite(invite)) { playInvite(invite); return; }
+      setReplaceDraft({
+        title: `Play ${invite.from ? `${invite.from}\u2019s` : 'this'} challenge?`,
+        message: replaceMessage(picks.length),
+        confirm: 'Play the challenge',
+        go: () => playInvite(invite),
       });
-    };
-    const { draftSeed: savedSeed, draftedTracks: picks, evaluationResult: finished } = useDraftStore.getState();
-    if (picks.length === 0 || finished || savedSeed === invite.seed) { playInvite(invite); return; }
-    // Someone else's album is half made here: opening a link mustn't wipe it. The
-    // link stays in the address until they choose.
-    queueMicrotask(() => setReplaceDraft({
-      title: `Play ${invite.from ? `${invite.from}\u2019s` : 'this'} challenge?`,
-      message: `It replaces the ${picks.length} ${picks.length === 1 ? 'song' : 'songs'} you already picked.`,
-      confirm: 'Play the challenge',
-      go: () => playInvite(invite),
-    }));
-  }, [startNewDraft]);
+    });
+  }, [playInvite]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -199,6 +204,7 @@ export default function Home() {
     if (showingResults) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [showingResults]);
 
+  const hasScores = useDraftStore((s) => s.leaderboard.length > 0);
   const [leaderboardRequested, setLeaderboardRequested] = useState(0);
 
   const handleScrollToLeaderboard = () => {
@@ -225,6 +231,11 @@ export default function Home() {
     startNewDraft(mode, 'all', 'standard', null, theme);
     openGame();
   });
+  const handleChangeFormat = (mode: GameMode, theme: ChallengeTheme, difficulty: DifficultyTier) => askBeforeReplacing(() => {
+    startNewDraft(mode, 'all', difficulty, null, theme);
+    openGame();
+  });
+  const handleRestart = () => { startNewDraft(); openGame(); };
   const handleStartDaily = () => askBeforeReplacing(() => {
     startDailyDrop();
     openGame();
@@ -264,6 +275,7 @@ export default function Home() {
         onOpenLibrary={() => setActiveSurface('library')}
         onOpenProfile={() => setActiveSurface('profile')}
         onOpenHowToPlay={() => setActiveSurface('how-to-play')}
+        onRestart={handleRestart}
         // Picks are kept: the home screen offers to continue the draft.
         onGoHome={handleGoHome}
       />
@@ -335,12 +347,12 @@ export default function Home() {
         )}
 
         {/* Scores and history: on the landing and results screens, kept out of the way mid-draft */}
-        {activeSurface === 'game' && (showLanding || isCompleted || leaderboardRequested > 0) && (
+        {activeSurface === 'game' && ((showLanding && hasScores) || hasFinishedAlbum || leaderboardRequested > 0) && (
           <>
             <div ref={leaderboardRef} tabIndex={-1} aria-label="Leaderboard" className="scroll-mt-28 rounded-3xl">
               <LeaderboardPanel key={leaderboardRequested} defaultOpen={leaderboardRequested > 0} />
             </div>
-            {!showLanding && isCompleted && <DraftHistoryPanel />}
+            {!showLanding && hasFinishedAlbum && <DraftHistoryPanel />}
           </>
         )}
       </main>
@@ -361,10 +373,12 @@ export default function Home() {
       {isModeSelectorOpen && <ModeSelectorModal
         isOpen={isModeSelectorOpen}
         onClose={() => setIsModeSelectorOpen(false)}
+        onStart={handleChangeFormat}
       />}
 
       {isFriendsModalOpen && <PlayAgainstFriendsModal
-        onStarted={() => { setHasStarted(true); setActiveSurface('game'); }}
+        onPlaySongs={(seed) => askBeforeReplacing(() => { startNewDraft(undefined, undefined, undefined, seed); openGame(); })}
+        onJoin={(invite) => { if (canResumeInvite(invite)) playInvite(invite); else askBeforeReplacing(() => playInvite(invite)); }}
         isOpen={isFriendsModalOpen}
         onClose={() => setIsFriendsModalOpen(false)}
       />}

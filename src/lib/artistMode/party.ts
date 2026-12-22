@@ -127,6 +127,7 @@ export function partyView(party: PartyMatch): ArtistMatch {
     hand: party.hand,
     reshuffles: party.reshuffles,
     dealt: party.dealt,
+    others: party.players.length - 1,
   };
 }
 
@@ -149,6 +150,7 @@ function dealFor(party: PartyMatch, player: number, redeals: number, avoid: Set<
     roundsLeftAfterThis: roundsLeftAfter(party.round),
     seed: `${party.matchSeed}::party::${player}::${party.round}::${redeals}`,
     avoid,
+    others: party.players.length - 1,
   });
 }
 
@@ -202,8 +204,8 @@ export function canPartyReshuffle(party: PartyMatch): boolean {
   if (isPartyDone(party) || party.handoff) return false;
   const view = partyView(party);
   const seen = new Set(party.dealt);
-  if (!hasFreshHand(party.available, seen, ARTIST_ROLES[party.round].id, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE)) return false;
-  return canStillFinish(party.available, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE);
+  if (!hasFreshHand(party.available, seen, ARTIST_ROLES[party.round].id, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE, view.others)) return false;
+  return canStillFinish(party.available, playerMoney(view), roundsLeftAfter(party.round), RESHUFFLE_FEE, view.others);
 }
 
 /** The current player pays RESHUFFLE_FEE for a new hand. */

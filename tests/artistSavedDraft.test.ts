@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ARTIST_CATALOGS, getArtistCatalog } from '../src/data/artistCatalogs.ts';
-import { challengeFromMatch, challengePick, resolveArtistChallenge, startChallengeMatch } from '../src/lib/artistMode/artistChallenge.ts';
+import { challengeFromMatch, challengePick, computerMatchAfterChallenge, resolveArtistChallenge, startChallengeMatch } from '../src/lib/artistMode/artistChallenge.ts';
 import { currentPlayer, isPartyDone, openHand, partyPick, partyReshuffle, partyView, startParty } from '../src/lib/artistMode/party.ts';
 import { parseSavedDraft, resumeDraft, saveParty, saveSolo } from '../src/lib/artistMode/savedDraft.ts';
 import { canReshuffle, finishMatch, isDraftDone, playerPick, reshuffle, startMatch, suggestions, wildcardSongs } from '../src/lib/artistMode/session.ts';
@@ -77,4 +77,19 @@ test('a damaged, old or no longer matching save is dropped instead of breaking t
   assert.equal(resumeDraft({ ...good, artistId: 'nobody' }, ARTIST_CATALOGS), null);
   assert.equal(resumeDraft({ ...good, moves: [['kanye-west:made-up', 0, 0]] }, ARTIST_CATALOGS), null);
   assert.equal(resumeDraft({ ...good, solo: { ...good.solo!, rival: ['kanye-west:made-up'] } }, ARTIST_CATALOGS), null);
+});
+
+test('a computer game started from an old challenge link survives a reload', () => {
+  const full = getArtistCatalog('sza')!;
+  let own = startMatch(playableCatalog(full), 'normal', DATE, 'old-link');
+  while (!isDraftDone(own)) own = playerPick(own, suggestions(own)[0].song.id);
+  const resolved = resolveArtistChallenge(challengeFromMatch(own, finishMatch(own)!, 'Leo')!, ARTIST_CATALOGS);
+  assert.ok(resolved.ok);
+  let match = computerMatchAfterChallenge(resolved.value, DATE, 'after', playableCatalog(full));
+  for (let round = 0; round < 3; round += 1) match = playerPick(match, suggestions(match)[0].song.id);
+  const back = resumeDraft(reload(saveSolo(match, null, null, NOW)), ARTIST_CATALOGS);
+  assert.ok(back?.kind === 'solo');
+  assert.deepEqual(back.match.hand, match.hand);
+  // A save whose hand no longer matches is dropped instead of showing other songs.
+  assert.equal(resumeDraft(reload({ ...saveSolo(match, null, null, NOW), hand: ['x'] }), ARTIST_CATALOGS), null);
 });

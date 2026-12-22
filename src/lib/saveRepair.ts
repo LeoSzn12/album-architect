@@ -51,12 +51,12 @@ const CHECKS: Record<string, (value: unknown) => boolean> = {
   mysteryRoundIndex: (v) => v === null || Number.isInteger(v),
   rivalPrePick: (v) => v === null || isSong(v),
   releaseSeed: (v) => typeof v === 'string' && v.length > 0,
-  surpriseUsed: (v) => typeof v === 'boolean',
+  surprise: (v) => v === null || (isObject(v) && Number.isInteger(v.round) && isSong(v.song)),
 };
 
 /** What a draft in progress is made of. If one part is damaged the draft restarts, but history and streak stay. */
 const DRAFT_PARTS = ['gameMode', 'currentRoundIndex', 'draftedTracks', 'opponentDraftedTracks', 'eraSequence', 'candidateHistory', 'monopolyReport', 'energyMetrics', 'evaluationResult', 'budgetRemaining', 'releaseSeed'];
-const DRAFT_KEYS = [...DRAFT_PARTS, 'draftSeed', 'opponentEvaluationResult', 'versusMatchup', 'lastOpponentReveal', 'sessionId', 'rerollTokens', 'rerollCount', 'rivalPrePick', 'mysteryRoundIndex', 'ruleCardIds', 'surpriseUsed'];
+const DRAFT_KEYS = [...DRAFT_PARTS, 'draftSeed', 'opponentEvaluationResult', 'versusMatchup', 'lastOpponentReveal', 'sessionId', 'rerollTokens', 'rerollCount', 'rivalPrePick', 'mysteryRoundIndex', 'ruleCardIds', 'surprise'];
 
 /**
  * Only the parts of a saved game that are what they claim to be. A half-written

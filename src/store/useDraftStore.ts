@@ -149,8 +149,8 @@ interface DraftStoreState {
   mysteryRoundIndex: number | null;
   rivalPrePick: Song | null;
   releaseSeed: string;
-  /** The one surprise song a draft allows has been drawn. */
-  surpriseUsed: boolean;
+  /** The one surprise song of this draft and the round it's for, once drawn. */
+  surprise: { round: number; song: Song } | null;
 
   // Actions
   setGameMode: (mode: GameMode) => void;
@@ -255,7 +255,7 @@ export const useDraftStore = create<DraftStoreState>()(
       mysteryRoundIndex: null,
       rivalPrePick: null,
       releaseSeed: 'FIRST-WEEK',
-      surpriseUsed: false,
+      surprise: null,
 
       fetchOptions: (slotId: SlotId, era: EraFilter, seed: string | null, rerollIndex: number = 0, avoidSongIds: string[] = []) => {
         const { draftedTracks, recentlyShownSongIds, recentlyShownArtists, soloDraftNonce, challengeTheme, budgetRemaining, gameMode } = get();
@@ -407,7 +407,7 @@ export const useDraftStore = create<DraftStoreState>()(
           mysteryRoundIndex,
           rivalPrePick: null,
           releaseSeed,
-          surpriseUsed: false,
+          surprise: null,
         });
 
         void createGameSession({
@@ -592,9 +592,10 @@ export const useDraftStore = create<DraftStoreState>()(
       },
 
       drawSurprise: () => {
-        const { surpriseUsed, slots, currentRoundIndex, draftedTracks, opponentDraftedTracks, currentOptions, rivalPrePick, challengeTheme, releaseSeed, gameMode, budgetRemaining } = get();
+        const { surprise, slots, currentRoundIndex, draftedTracks, opponentDraftedTracks, currentOptions, rivalPrePick, challengeTheme, releaseSeed, gameMode, budgetRemaining } = get();
         const slot = slots[currentRoundIndex];
-        if (surpriseUsed || !slot) return null;
+        if (surprise?.round === currentRoundIndex) return surprise.song;
+        if (surprise || !slot) return null;
         const song = drawSurpriseSong({
           slotId: slot.id,
           theme: challengeTheme,
@@ -603,7 +604,7 @@ export const useDraftStore = create<DraftStoreState>()(
           draftedArtists: draftedTracks.map((track) => track.song.artist),
           maxPrice: gameMode === 'budget' ? budgetCap(budgetRemaining, slots.length - currentRoundIndex - 1) : undefined,
         });
-        if (song) set({ surpriseUsed: true });
+        if (song) set({ surprise: { round: currentRoundIndex, song } });
         return song;
       },
 
@@ -1066,7 +1067,7 @@ export const useDraftStore = create<DraftStoreState>()(
         mysteryRoundIndex: state.mysteryRoundIndex,
         rivalPrePick: state.rivalPrePick,
         releaseSeed: state.releaseSeed,
-        surpriseUsed: state.surpriseUsed,
+        surprise: state.surprise,
       }),
     }
   )

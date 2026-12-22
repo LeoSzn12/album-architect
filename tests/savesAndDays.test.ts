@@ -3,7 +3,7 @@ import test from 'node:test';
 import { SONG_LIBRARY } from '../src/data/songs.ts';
 import { DRAFT_SLOTS } from '../src/data/slots.ts';
 import { parseChallengeInvite } from '../src/lib/challengeInvite.ts';
-import { currentStreak, dailySeedDate, getDailySeed, getDailyTheme } from '../src/lib/dailyDrop.ts';
+import { calculateDailyStreak, currentStreak, dailySeedDate, getDailySeed, getDailyTheme } from '../src/lib/dailyDrop.ts';
 import { repairSave } from '../src/lib/saveRepair.ts';
 
 const track = (at: number) => ({ song: SONG_LIBRARY[at], slot: DRAFT_SLOTS[at], roundDrafted: at + 1, isWildcard: false });
@@ -56,4 +56,12 @@ test('the streak shown ends after a missed day', () => {
   assert.equal(currentStreak('DAILY-2025-12-31', 5, today), 5);
   assert.equal(currentStreak('DAILY-2025-12-30', 5, today), 0);
   assert.equal(currentStreak(null, 0, today), 0);
+  // Saves from before the switch to local days can be a day ahead.
+  assert.equal(currentStreak('DAILY-2026-01-02', 5, today), 5);
+});
+
+test("a friend's older daily link never resets the streak", () => {
+  assert.equal(calculateDailyStreak('DAILY-2026-12-22', 7, 'DAILY-2026-12-21').newStreak, 7);
+  assert.equal(calculateDailyStreak('DAILY-2026-12-22', 7, 'DAILY-2026-12-23').newStreak, 8);
+  assert.equal(calculateDailyStreak('DAILY-2026-12-20', 7, 'DAILY-2026-12-22').newStreak, 1);
 });

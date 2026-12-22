@@ -32,12 +32,20 @@ function artistMatches(candidate?: string, target?: string): boolean {
   return c.includes(t) || t.includes(c) || (firstWord.length >= 3 && c.includes(firstWord));
 }
 
-/** The song's own artist, or, for a guest verse, someone else on the record as long as the title matches too. */
-function isSong(track: { title?: string; artist?: string }, title: string, artist: string, others: string[]): boolean {
-  if (artistMatches(track.artist, artist)) return true;
-  const have = normalize(track.title?.replace(/\(.*?\)|\[.*?\]/g, ''));
-  const want = normalize(title.replace(/\(.*?\)|\[.*?\]/g, ''));
-  return have.length > 0 && have === want && others.some((name) => artistMatches(track.artist, name));
+const plainTitle = (value?: string) => normalize(value?.replace(/\(.*?\)|\[.*?\]/g, ''));
+
+/**
+ * The store result that is this song: right title first, then a title that
+ * contains it (remasters, features), and only then another title under exactly
+ * this artist (censored spellings). Never someone who just shares a first name.
+ */
+export function bestMatch<T>(results: T[], read: (result: T) => { title?: string; artist?: string }, title: string, artist: string, others: string[] = []): T | undefined {
+  const want = plainTitle(title);
+  const byArtist = (result: T) => [artist, ...others].some((name) => artistMatches(read(result).artist, name));
+  const titleOf = (result: T) => plainTitle(read(result).title);
+  return results.find((result) => want && titleOf(result) === want && byArtist(result))
+    ?? results.find((result) => want.length > 3 && titleOf(result).includes(want) && byArtist(result))
+    ?? results.find((result) => normalize(read(result).artist) === normalize(artist));
 }
 
 let jsonpCounter = 0;
@@ -76,9 +84,8 @@ export async function deezerPreview(title: string, artist: string, others: strin
   const data = await jsonp<{ data?: DeezerTrack[] }>(
     (callback) => `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&output=jsonp&callback=${callback}`,
   );
-  const match = (Array.isArray(data?.data) ? data.data : []).find(
-    (track) => typeof track.preview === 'string' && track.preview.startsWith('https://') && isSong({ title: track.title, artist: track.artist?.name }, title, artist, others),
-  );
+  const playable = (Array.isArray(data?.data) ? data.data : []).filter((track) => typeof track.preview === 'string' && track.preview.startsWith('https://'));
+  const match = bestMatch(playable, (track) => ({ title: track.title, artist: track.artist?.name }), title, artist, others);
   return match?.preview ? { previewUrl: match.preview, artworkUrl: match.album?.cover_xl ?? null } : EMPTY;
 }
 
@@ -107,7 +114,7 @@ export async function lookupPreview(title: string, artist: string, others: strin
   try {
     if (STATIC_SITE) {
       const results = await itunesJsonp(`${title} ${artist}`.slice(0, 100));
-      const match = results.find((r) => r.previewUrl && isSong({ title: r.trackName, artist: r.artistName }, title, artist, others));
+      const match = bestMatch(results.filter((r) => r.previewUrl), (r) => ({ title: r.trackName, artist: r.artistName }), title, artist, others);
       if (!match?.previewUrl) return deezerPreview(title, artist, others);
       return {
         previewUrl: match.previewUrl,

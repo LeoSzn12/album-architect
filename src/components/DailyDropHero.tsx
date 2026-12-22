@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Calendar, Flame, ArrowRight, Trophy } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
@@ -14,10 +14,18 @@ interface DailyDropHeroProps {
 export const DailyDropHero: React.FC<DailyDropHeroProps> = ({ onStart }) => {
   const { dailyStreak: savedStreak, lastDailyCompletedDate, audioEnabled } = useDraftStore(useShallow((s) => ({ dailyStreak: s.dailyStreak, lastDailyCompletedDate: s.lastDailyCompletedDate, audioEnabled: s.audioEnabled })));
 
-  const todaySeed = getDailySeed();
-  const dailyTheme = getDailyTheme();
-  const dailyStreak = currentStreak(lastDailyCompletedDate, savedStreak);
-  const isCompletedToday = lastDailyCompletedDate === todaySeed;
+  // The page is built once and opened on any day, so the day is only known here in the browser.
+  const [today, setToday] = useState<Date | null>(null);
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') setToday(new Date()); };
+    queueMicrotask(refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, []);
+  const todaySeed = today ? getDailySeed(today) : null;
+  const dailyTheme = today ? getDailyTheme(today) : null;
+  const dailyStreak = today ? currentStreak(lastDailyCompletedDate, savedStreak, today) : 0;
+  const isCompletedToday = todaySeed !== null && lastDailyCompletedDate === todaySeed;
 
   const handlePlayDaily = () => {
     playDraftLockSound(audioEnabled);
@@ -33,9 +41,9 @@ export const DailyDropHero: React.FC<DailyDropHeroProps> = ({ onStart }) => {
         <div className="flex flex-col gap-2 max-w-xl">
           {/* Tagline bar */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <span suppressHydrationWarning className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
+            <span className="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300 text-[11px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
               <Calendar className="w-3.5 h-3.5 text-rose-500" />
-              Today’s Drop · {dailyTheme.subtitle}
+              Today’s Drop{dailyTheme ? ` · ${dailyTheme.subtitle}` : ''}
             </span>
 
             {dailyStreak > 0 && (
@@ -55,7 +63,7 @@ export const DailyDropHero: React.FC<DailyDropHeroProps> = ({ onStart }) => {
 
           {/* Title & Description */}
           <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight">
-            {dailyTheme.title}
+            {dailyTheme?.title ?? '\u00a0'}
           </h2>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
             Everyone gets the same songs today.

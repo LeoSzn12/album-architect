@@ -40,6 +40,8 @@ export interface SavedDraft {
   moves: SavedMove[];
   /** Reshuffles paid this round, before the next pick. */
   pending: number;
+  /** The hand on screen, to be sure the draft comes back as it was. */
+  hand?: string[];
   /** Vs the computer or a friend's album. */
   solo?: { level: CpuLevel; rival: string[]; lead: string | null; daily?: string; challenge?: string; by?: string };
   /** Pass the phone. */
@@ -61,6 +63,7 @@ export function saveSolo(match: ArtistMatch, challenge: ResolvedArtistChallenge 
     seed: match.matchSeed,
     moves: match.player.map(move),
     pending: match.reshuffles,
+    hand: match.hand,
     solo: {
       level: match.cpu.level,
       rival: match.rival.map((pick) => pick.song.id),
@@ -81,9 +84,12 @@ export function saveParty(party: PartyMatch, now: number): SavedDraft {
     seed: party.matchSeed,
     moves: party.moves.map((entry) => move(entry.pick)),
     pending: party.reshuffles,
+    hand: party.hand,
     party: { names: party.players.map((player) => player.name) },
   };
 }
+
+const sameHand = (hand: string[], saved: SavedDraft) => !saved.hand || saved.hand.join() === hand.join();
 
 function resumeSolo(saved: SavedDraft, catalog: ArtistCatalog, catalogs: ArtistCatalog[]): ResumedDraft | null {
   const solo = saved.solo!;
@@ -114,7 +120,7 @@ function resumeSolo(saved: SavedDraft, catalog: ArtistCatalog, catalogs: ArtistC
   }
   if (!isDraftDone(match) && !redeal(saved.pending)) return null;
   // The computer has to have made the picks the player saw.
-  if (match.rival.map((pick) => pick.song.id).join() !== solo.rival.join()) return null;
+  if (match.rival.map((pick) => pick.song.id).join() !== solo.rival.join() || !sameHand(match.hand, saved)) return null;
   if (solo.lead) match = chooseLeadSingle(match, solo.lead);
   return { kind: 'solo', match, challenge, daily: solo.daily ?? null };
 }
@@ -145,7 +151,7 @@ function resumeParty(saved: SavedDraft, catalog: ArtistCatalog): ResumedDraft | 
     party = { ...party, handoff: true };
   }
   if (!isPartyDone(party) && !party.handoff) party = { ...party, handoff: true };
-  return { kind: 'party', party };
+  return sameHand(party.hand, saved) ? { kind: 'party', party } : null;
 }
 
 /** Plays the saved moves again. Null when they no longer give the same draft. */
@@ -170,6 +176,7 @@ export function parseSavedDraft(raw: string | null, now: number): SavedDraft | n
     if (!data || data.v !== VERSION || typeof data.at !== 'number' || now - data.at > MAX_AGE_MS) return null;
     if (![data.artistId, data.weekKey, data.seed].every(isText) || !Array.isArray(data.moves) || !isCount(data.pending)) return null;
     if (!data.moves.every((entry) => Array.isArray(entry) && isText(entry[0]) && isCount(entry[1]) && (entry[2] === 0 || entry[2] === 1))) return null;
+    if (data.hand !== undefined && (!Array.isArray(data.hand) || !data.hand.every(isText))) return null;
     if (data.party) {
       if (!Array.isArray(data.party.names) || !data.party.names.every(isText) || data.moves.length > data.party.names.length * ARTIST_ROLES.length) return null;
       return data;

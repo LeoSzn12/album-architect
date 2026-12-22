@@ -33,9 +33,11 @@ test('a category only offers its own songs, never the same song twice', () => {
         slots.forEach((slot, round) => {
           const offered = pool(slot, eras[round], seed, picks, theme);
           assert.equal(new Set(offered.map((song) => song.id)).size, 5, `${theme} round ${round + 1} has five songs`);
+          const left = [...allowed].filter((id) => !picks.some((pick) => pick.id === id)).length;
+          assert.ok(offered.filter((song) => allowed.has(song.id)).length >= Math.min(5, left), `${theme} round ${round + 1} shows its own songs before any others`);
           for (const song of offered) {
             assert.ok(!picks.some((pick) => pick.id === song.id), `${theme}: ${song.title} was already picked`);
-            assert.ok(allowed.has(song.id) || (allowed.size < 60 && near.has(song.id)), `${theme}: ${song.title} (${song.year}) doesn't belong`);
+            assert.ok(allowed.has(song.id) || (left < 5 && near.has(song.id)), `${theme}: ${song.title} (${song.year}) doesn't belong`);
           }
           picks.push(offered[game % 5]);
           // A rival takes one too.
@@ -94,7 +96,36 @@ test('the surprise song fits the category and the money, and is never already ta
       assert.ok(!allowed || allowed.has(song.id), `${theme}: ${song.title}`);
       assert.equal(drawSurpriseSong(ask)?.id, song.id);
       const cheap = drawSurpriseSong({ ...ask, maxPrice: 1 });
-      assert.ok(!cheap || getSongBudgetPrice(cheap) <= 1);
+      assert.ok(cheap && getSongBudgetPrice(cheap) <= 1, 'there is always a surprise the player can pay for');
     }
   }
+});
+
+test('budget games don\'t all end on the same bargain, and no song is in nearly every game', () => {
+  const last = new Map<string, number>();
+  const games = 60;
+  for (let game = 0; game < games; game += 1) {
+    const seed = `BARGAIN-${game}`;
+    const eras = generateEraSequence(BUDGET_SLOTS, seed);
+    const picks: Song[] = [];
+    let left = INITIAL_BUDGET;
+    BUDGET_SLOTS.forEach((slot, round) => {
+      const cap = budgetCap(left, BUDGET_SLOTS.length - round - 1);
+      const payable = pool(slot, eras[round], seed, picks, 'standard', { budgetRemaining: cap }).filter((song) => getSongBudgetPrice(song) <= cap);
+      if (round === BUDGET_SLOTS.length - 1) for (const song of payable) last.set(song.id, (last.get(song.id) ?? 0) + 1);
+      const pick = [...payable].sort((a, b) => getSongBudgetPrice(b) - getSongBudgetPrice(a))[0];
+      left -= getSongBudgetPrice(pick);
+      picks.push(pick);
+    });
+  }
+  assert.ok(Math.max(...last.values()) <= games * 0.6, `one song closes ${Math.max(...last.values())} of ${games} games`);
+  DRAFT_SLOTS.forEach((slot, round) => {
+    const shown = new Map<string, number>();
+    for (let game = 0; game < games; game += 1) {
+      const seed = `VARIETY-${game}`;
+      for (const song of pool(slot, generateEraSequence(DRAFT_SLOTS, seed)[round], seed, [], 'standard')) shown.set(song.id, (shown.get(song.id) ?? 0) + 1);
+    }
+    const most = Math.max(...shown.values());
+    assert.ok(most <= games * 0.75, `${slot.name}: one song is offered in ${most} of ${games} games`);
+  });
 });

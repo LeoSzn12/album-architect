@@ -44,6 +44,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
       <div
         ref={modalRef}
         {...modalProps}
+        aria-labelledby="confirm-title"
         className="bg-[#0e0e12]/95 border border-white/[0.08] rounded-3xl p-6 max-w-md w-full shadow-2xl relative overflow-hidden flex flex-col gap-4"
       >
         <div className="flex justify-between items-start">
@@ -58,13 +59,14 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-lg font-black text-white">{title}</h3>
-              <p className="text-xs text-zinc-400 mt-0.5">{message}</p>
+              <h3 id="confirm-title" className="text-lg font-black text-white">{title}</h3>
+              <p className="text-sm text-zinc-300 mt-0.5">{message}</p>
             </div>
           </div>
           <button
             onClick={onCancel}
-            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-400 hover:text-white transition cursor-pointer border border-white/[0.08]"
+            aria-label="Close"
+            className="w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-400 hover:text-white transition cursor-pointer border border-white/[0.08]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -77,7 +79,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               onCancel();
             }}
             onMouseEnter={() => playHoverSound(audioEnabled)}
-            className="px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 font-bold text-xs transition cursor-pointer border border-white/[0.08] active:scale-95"
+            className="px-4 min-h-11 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-300 font-bold text-sm transition cursor-pointer border border-white/[0.08] active:scale-95"
           >
             {cancelText}
           </button>
@@ -87,7 +89,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
               onConfirm();
             }}
             onMouseEnter={() => playHoverSound(audioEnabled)}
-            className={`px-5 py-2 rounded-full font-black text-xs transition cursor-pointer shadow-md active:scale-95 ${
+            className={`px-5 min-h-11 rounded-full font-black text-sm transition cursor-pointer shadow-md active:scale-95 ${
               isDestructive
                 ? 'bg-rose-600 hover:bg-rose-500 text-white'
                 : 'bg-white hover:bg-zinc-200 text-black'

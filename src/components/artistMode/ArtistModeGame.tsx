@@ -6,6 +6,7 @@ import { CalendarDays, ChevronLeft, Loader2, Pause, Play, Search, Share2, Shuffl
 import { ARTIST_CATALOGS, getArtistCatalog } from '@/data/artistCatalogs';
 import { playableCatalog } from '@/lib/artistMode/songCheck';
 import { loadSavedDraft, resumeDraft, saveParty, saveSolo, storeDraft, type ResumedDraft } from '@/lib/artistMode/savedDraft';
+import { useModalA11y } from '@/hooks/useModalA11y';
 import {
   artistChallengeHeadline,
   buildArtistChallengeUrl,
@@ -15,6 +16,7 @@ import {
   computerMatchAfterChallenge,
   finishChallenge,
   loadArtistChallenge,
+  matchForWeek,
   rematchChallenge,
   rematchMatch,
   startChallengeMatch,
@@ -76,6 +78,7 @@ import {
   playerMoney,
   playerPick,
   priceCap,
+  redealHand,
   reshuffle,
   reshuffleBlock,
   songsForRound,
@@ -180,6 +183,8 @@ export function ArtistModeGame() {
   const [daily, setDaily] = useState<string | null>(null);
   const [dailyRecord, setDailyRecord] = useState<DailyRecord>({ best: {} });
   const [today, setToday] = useState<string | null>(null);
+  /** A new start waiting for a yes, because it would replace the saved draft. */
+  const [replacing, setReplacing] = useState<{ go: () => void } | null>(null);
   const snippet = useSnippet();
 
   // The daily artist and your scores come from this device's date and storage, so read them after the page loads.
@@ -192,6 +197,12 @@ export function ArtistModeGame() {
       if (draft && !resumed) storeDraft(null);
       setSaved(resumed);
     });
+  }, []);
+  // A page left open overnight moves on to the new day's artist.
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') setToday(dailyKey(new Date())); };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
   }, []);
   const sound = useSound();
 
@@ -239,6 +250,7 @@ export function ArtistModeGame() {
     setDaily(null);
     setChallenge(null);
     setChallengeNotice(null);
+    setToday(dailyKey(new Date()));
     window.scrollTo({ top: 0 });
   }, [match, result, party, standings, challenge, daily, snippet]);
 
@@ -252,14 +264,25 @@ export function ArtistModeGame() {
     const back = () => {
       if (!inHistory.current) return;
       inHistory.current = false;
+      leaving.current = false;
       onBack.current();
     };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
+  const leaving = useRef(false);
   const leave = () => {
-    if (inHistory.current) window.history.back();
-    else goHome();
+    // A double tap is one step back, not two.
+    if (leaving.current) return;
+    if (!inHistory.current) { goHome(); return; }
+    leaving.current = true;
+    window.history.back();
+  };
+  /** Runs a new start, after asking when it would replace picks already made. */
+  const startOver = (go: () => void) => {
+    const picks = saved?.kind === 'party' ? saved.party.moves.length : saved?.match.player.length ?? 0;
+    if (picks > 0) setReplacing({ go });
+    else go();
   };
 
   /** Common to every way into a draft: the challenge link leaves the address, and Back leads here. */
@@ -354,7 +377,8 @@ export function ArtistModeGame() {
   const rematch = () => {
     if (!match) return;
     if (daily) {
-      begin(startMatch(match.catalog, 'normal', new Date(), dailySeed(daily)));
+      // The same week as before, so a replay after midnight is still the same game.
+      begin(redealHand(matchForWeek(match.catalog, 'normal', match.weekKey, dailySeed(daily))));
       return;
     }
     begin(challenge ? rematchChallenge(challenge) : rematchMatch(match, new Date(), newSeed()));
@@ -362,7 +386,8 @@ export function ArtistModeGame() {
 
   const playComputer = () => {
     if (!challenge) return;
-    const next = computerMatchAfterChallenge(challenge, new Date(), newSeed());
+    const full = getArtistCatalog(challenge.catalog.id);
+    const next = computerMatchAfterChallenge(challenge, new Date(), newSeed(), full ? playableCatalog(full) : undefined);
     setChallenge(null);
     begin(next);
   };
@@ -403,9 +428,7 @@ export function ArtistModeGame() {
               <span aria-hidden="true">🏠</span> Home
             </button>
           ) : (
-            <Link href="/" className="flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white">
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" /> First Week
-            </Link>
+            <BackToFirstWeek />
           )}
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-widest text-rose-400">Artist mode · Beta</span>
@@ -418,7 +441,7 @@ export function ArtistModeGame() {
             {challengeNotice}
           </p>
         )}
-        {!playing && challenge && <ChallengeIntro challenge={challenge} onStart={() => begin(startChallengeMatch(challenge))} onDecline={declineChallenge} />}
+        {!playing && challenge && <ChallengeIntro challenge={challenge} saved={saved} onResume={resume} onStart={() => startOver(() => begin(startChallengeMatch(challenge)))} onDecline={declineChallenge} />}
         {!playing && !challenge && (
           <Setup
             artistId={artistId}
@@ -429,10 +452,10 @@ export function ArtistModeGame() {
             setMode={setMode}
             names={names}
             setNames={setNames}
-            onStart={start}
+            onStart={() => startOver(start)}
             today={today}
             dailyRecord={dailyRecord}
-            onDaily={startDaily}
+            onDaily={() => startOver(startDaily)}
             saved={saved}
             onResume={resume}
           />
@@ -488,12 +511,48 @@ export function ArtistModeGame() {
           />
         )}
 
+        <ReplaceDraftDialog open={replacing !== null} onKeep={() => setReplacing(null)} onReplace={() => { setReplacing(null); replacing?.go(); }} />
+
         <p className="text-center text-[11px] leading-5 text-zinc-400">
           Previews from Apple Music, or Deezer when Apple has none. Song ratings and sales are game numbers. Fan-made game, not
           affiliated with any artist or label.
         </p>
       </div>
     </main>
+  );
+}
+
+/** False for a moment after a screen opens, so the second half of a double tap can't press its button. */
+function useSettled(): boolean {
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return settled;
+}
+
+function BackToFirstWeek() {
+  const settled = useSettled();
+  return (
+    <Link href="/" className={`flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white ${settled ? '' : 'pointer-events-none'}`}>
+      <ChevronLeft className="h-4 w-4" aria-hidden="true" /> First Week
+    </Link>
+  );
+}
+
+function ReplaceDraftDialog({ open, onKeep, onReplace }: { open: boolean; onKeep: () => void; onReplace: () => void }) {
+  const { modalRef, handleBackdropClick, modalProps } = useModalA11y({ isOpen: open, onClose: onKeep });
+  if (!open) return null;
+  return (
+    <div onClick={handleBackdropClick} className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 animate-fade-in">
+      <div ref={modalRef} {...modalProps} aria-labelledby="replace-title" className="flex w-full max-w-sm flex-col gap-3 rounded-3xl border border-white/10 bg-[#121216] p-5 text-center">
+        <p className="text-4xl" aria-hidden="true">💿</p>
+        <h2 id="replace-title" className="text-xl font-black text-white">Replace the album you started?</h2>
+        <button type="button" onClick={onKeep} className="min-h-12 rounded-full bg-white text-base font-black text-black hover:bg-zinc-200">Keep it</button>
+        <button type="button" onClick={onReplace} className="min-h-12 rounded-full border border-white/15 text-base font-bold text-zinc-200 hover:border-white/40">Start new</button>
+      </div>
+    </div>
   );
 }
 
@@ -755,10 +814,11 @@ function ResumeCard({ saved, onResume }: { saved: ResumedDraft; onResume: () => 
   );
 }
 
-function ChallengeIntro({ challenge, onStart, onDecline }: { challenge: ResolvedArtistChallenge; onStart: () => void; onDecline: () => void }) {
+function ChallengeIntro({ challenge, saved, onResume, onStart, onDecline }: { challenge: ResolvedArtistChallenge; saved: ResumedDraft | null; onResume: () => void; onStart: () => void; onDecline: () => void }) {
   const market = challenge.rescored.market;
   return (
     <section aria-labelledby="challenge-title" className="flex flex-col gap-5">
+      {saved && <ResumeCard saved={saved} onResume={onResume} />}
       <header className="flex flex-col gap-2">
         <p className="text-xs font-bold uppercase tracking-widest text-rose-300">Challenge</p>
         <h1 id="challenge-title" className="text-3xl font-black leading-tight text-white">
@@ -1043,6 +1103,10 @@ function DraftRound({
     snippet.stop();
     setWildOpen(false);
     onReshuffle();
+    // A double tap mustn't pay for two hands.
+    setBusy(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setBusy(false), SETTLE_MS);
   };
 
   const fit = lastPick ? fitWords(lastPick.song, lastPick.role) : null;
@@ -1304,6 +1368,7 @@ function LeadSinglePick({
   onDrop: () => void;
 }) {
   const left = budgetLeft(match.player);
+  const settled = useSettled();
   useEffect(() => {
     playDraftCompleteFanfare(soundOn);
     // Only when the screen opens.
@@ -1366,7 +1431,7 @@ function LeadSinglePick({
         <button
           type="button"
           onClick={onDrop}
-          disabled={!match.leadSingleId}
+          disabled={!match.leadSingleId || !settled}
           className="mx-auto block min-h-14 w-full max-w-xl rounded-full bg-white px-8 py-4 text-lg font-black text-black transition hover:bg-zinc-200 active:scale-[0.98] disabled:bg-white/20"
         >
           Drop the album
@@ -1847,6 +1912,7 @@ function HandOff({ party, onReady }: { party: PartyMatch; onReady: () => void })
   const moves = movesSinceLastTurn(party, seat);
   const money = budgetLeft(party.players[seat]?.picks ?? []);
   const first = party.moves.length === 0;
+  const settled = useSettled();
   return (
     <section aria-labelledby="handoff-title" className="flex flex-col gap-5">
       <div className="flex flex-col items-center gap-3 pt-6 text-center">
@@ -1888,6 +1954,7 @@ function HandOff({ party, onReady }: { party: PartyMatch; onReady: () => void })
         <button
           type="button"
           onClick={onReady}
+          disabled={!settled}
           className="mx-auto block min-h-14 w-full max-w-xl truncate rounded-full bg-white px-8 py-4 text-lg font-black text-black transition hover:bg-zinc-200 active:scale-[0.98]"
         >
           I&apos;m {name}, show my hand

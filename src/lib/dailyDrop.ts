@@ -105,7 +105,9 @@ export function dailySeedDate(seed: string | null | undefined): Date | null {
 /** The streak to show today: it's over once a whole day has been missed. */
 export function currentStreak(lastDailyCompletedDate: string | null, streak: number, today: Date = new Date()): number {
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
-  return lastDailyCompletedDate === getDailySeed(today) || lastDailyCompletedDate === getDailySeed(yesterday) ? streak : 0;
+  // Older saves used the UTC date, which can be a day ahead of this one.
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  return lastDailyCompletedDate === getDailySeed(tomorrow) || lastDailyCompletedDate === getDailySeed(today) || lastDailyCompletedDate === getDailySeed(yesterday) ? streak : 0;
 }
 
 /**
@@ -135,7 +137,8 @@ export function calculateDailyStreak(
 
     if (diffDays === 1) {
       return { newStreak: currentStreak + 1, wasAlreadyCompleted: false, streakBroken: false };
-    } else if (diffDays === 0) {
+    } else if (diffDays <= 0) {
+      // Today again, or an older drop from a friend's link: the streak stands.
       return { newStreak: currentStreak, wasAlreadyCompleted: true, streakBroken: false };
     } else {
       // Missed a day

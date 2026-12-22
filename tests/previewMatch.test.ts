@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { bestMatch } from '../src/lib/previewLookup.ts';
+
+const read = (song: { title: string; artist: string }) => song;
+
+test('a lookup takes the right song, not a namesake or the artist\'s other hit', () => {
+  const luke = [{ title: 'Country Girl (Shake It for Me)', artist: 'Luke Bryan' }, { title: 'Beautiful Crazy', artist: 'Luke Combs' }];
+  assert.equal(bestMatch(luke, read, 'Beautiful Crazy', 'Luke Combs'), luke[1]);
+  assert.equal(bestMatch(luke.slice(0, 1), read, 'Beautiful Crazy', 'Luke Combs'), undefined);
+  const drake = [{ title: 'One Dance', artist: 'Drake' }, { title: 'Hotline Bling', artist: 'Drake' }];
+  assert.equal(bestMatch(drake, read, 'Hotline Bling', 'Drake'), drake[1]);
+});
+
+test('remasters, features, guests and censored spellings still match', () => {
+  assert.ok(bestMatch([{ title: 'Jolene (Remastered)', artist: 'Dolly Parton' }], read, 'Jolene', 'Dolly Parton'));
+  assert.ok(bestMatch([{ title: 'Lean On (feat. MØ)', artist: 'Major Lazer & DJ Snake' }], read, 'Lean On', 'Major Lazer'));
+  assert.ok(bestMatch([{ title: 'American Boy (feat. Kanye West)', artist: 'Estelle' }], read, 'American Boy', 'Kanye West', ['Estelle']));
+  assert.ok(bestMatch([{ title: "F**kin' Problems", artist: 'A$AP Rocky' }], read, "Fuckin' Problems", 'A$AP Rocky'));
+});

@@ -57,6 +57,10 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
       await page.goBack();
       await page.getByRole('button', { name: /Continue/ }).waitFor();
       await shot(page, 'artist-continue');
+      await page.getByRole('button', { name: /Today's artist/ }).click();
+      await page.getByRole('button', { name: 'Keep it' }).waitFor();
+      await shot(page, 'artist-replace');
+      await page.getByRole('button', { name: 'Keep it' }).click();
       await tapUntil(page, page.getByRole('button', { name: /Continue/ }), pickCards(page));
       await page.getByRole('button', { name: /^Wildcard: pick/ }).click();
       await page.getByPlaceholder('Search songs, albums, features').fill('a');
@@ -137,7 +141,8 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
       await tapUntil(page, start, pick(page));
       await shot(page, 'main-round-1');
       const cards = await page.getByRole('article').evaluateAll((list) => list.map((card) => card.getBoundingClientRect().bottom));
-      check(cards.length === 5 && Math.max(...cards) <= 844, `main: all five songs fit on one screen (${Math.round(Math.max(...cards))}px of 844)`);
+      const menuTop = await page.getByRole('navigation', { name: 'Mobile Navigation Dock' }).evaluate((nav) => nav.getBoundingClientRect().top);
+      check(cards.length === 5 && Math.max(...cards) <= menuTop, `main: all five songs fit above the menu (${Math.round(Math.max(...cards))}px of ${Math.round(menuTop)})`);
       // A fast double tap is one pick, not two.
       const first = await pick(page).first().boundingBox();
       await page.touchscreen.tap(first.x + 20, first.y + 20);
@@ -238,6 +243,15 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
       await page.getByRole('button', { name: /How to Play/ }).click();
       await page.getByRole('heading', { name: 'How to play' }).waitFor();
       await shot(page, 'how-to-play', true);
+      await page.getByRole('button', { name: 'Open Menu' }).click();
+      await page.getByRole('button', { name: /Change format/ }).click();
+      await page.getByRole('heading', { name: 'New album' }).waitFor();
+      await shot(page, 'format');
+      await page.getByRole('button', { name: /^\$15 Budget/ }).click();
+      await page.getByRole('button', { name: 'Start', exact: true }).click();
+      await pick(page).first().waitFor();
+      await shot(page, 'format-budget');
+      check((await saved(page)).gameMode === 'budget', 'format: the new album uses the chosen format');
       for (const where of ['privacy', 'terms', 'share', 'nowhere']) {
         await page.goto(`${origin}/${where}/`);
         await page.waitForTimeout(300);

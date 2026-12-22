@@ -13,14 +13,11 @@ import {
   Sparkles,
   Undo2,
   AlertCircle,
-  Swords,
   ArrowRightLeft,
   Flame,
   Dice5,
   X,
   Plus,
-  DollarSign,
-  Crown,
   ChevronDown,
   ListMusic,
   Loader2,
@@ -43,9 +40,8 @@ import { FirstWeekHud } from './FirstWeekHud';
 import { DraftTelemetryBar } from './DraftTelemetryBar';
 import { RIVALS } from '@/lib/firstWeek/rivals';
 import type { Song } from '@/types/draft';
-import { isSoloSeed } from '@/lib/soloSeed';
 import { SongCover } from './SongCover';
-import { budgetCap, getSongBudgetPrice } from '@/lib/budgetEngine';
+import { budgetCap, getSongBudgetPrice, INITIAL_BUDGET } from '@/lib/budgetEngine';
 import { describePickFit } from '@/lib/pickReveal';
 import { countPlay } from '@/lib/playCounter';
 import { ROUND_SCROLL_HEADER_OFFSET, shouldScrollToRound } from '@/lib/roundScroll';
@@ -60,7 +56,7 @@ interface DraftBoardProps {
 const DOUBLE_TAP_MS = 400;
 
 export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpenTracklist }) => {
-  const { slots, currentRoundIndex, currentOptions, draftSong, draftedTracks, undoLastPick, rerollTokens, useRerollToken: triggerRerollToken, difficulty, draftSeed, audioEnabled, eraSequence, gameMode, lastOpponentReveal, rivalId, challengeTheme, budgetRemaining, monopolyReport, activeSynergies, crowdHype, mysteryRoundIndex, surpriseUsed, drawSurprise } = useDraftStore(useShallow((s) => ({ slots: s.slots, currentRoundIndex: s.currentRoundIndex, currentOptions: s.currentOptions, draftSong: s.draftSong, draftedTracks: s.draftedTracks, undoLastPick: s.undoLastPick, rerollTokens: s.rerollTokens, useRerollToken: s.useRerollToken, difficulty: s.difficulty, draftSeed: s.draftSeed, audioEnabled: s.audioEnabled, eraSequence: s.eraSequence, gameMode: s.gameMode, lastOpponentReveal: s.lastOpponentReveal, rivalId: s.rivalId, challengeTheme: s.challengeTheme, budgetRemaining: s.budgetRemaining, monopolyReport: s.monopolyReport, activeSynergies: s.activeSynergies, crowdHype: s.crowdHype, mysteryRoundIndex: s.mysteryRoundIndex, surpriseUsed: s.surpriseUsed, drawSurprise: s.drawSurprise })));
+  const { slots, currentRoundIndex, currentOptions, draftSong, draftedTracks, undoLastPick, rerollTokens, useRerollToken: triggerRerollToken, difficulty, audioEnabled, eraSequence, gameMode, lastOpponentReveal, rivalPrePick, rivalId, challengeTheme, budgetRemaining, monopolyReport, activeSynergies, crowdHype, mysteryRoundIndex, drawnSurprise, drawSurprise } = useDraftStore(useShallow((s) => ({ slots: s.slots, currentRoundIndex: s.currentRoundIndex, currentOptions: s.currentOptions, draftSong: s.draftSong, draftedTracks: s.draftedTracks, undoLastPick: s.undoLastPick, rerollTokens: s.rerollTokens, useRerollToken: s.useRerollToken, difficulty: s.difficulty, audioEnabled: s.audioEnabled, eraSequence: s.eraSequence, gameMode: s.gameMode, lastOpponentReveal: s.lastOpponentReveal, rivalId: s.rivalId, rivalPrePick: s.rivalPrePick, challengeTheme: s.challengeTheme, budgetRemaining: s.budgetRemaining, monopolyReport: s.monopolyReport, activeSynergies: s.activeSynergies, crowdHype: s.crowdHype, mysteryRoundIndex: s.mysteryRoundIndex, drawnSurprise: s.surprise, drawSurprise: s.drawSurprise })));
 
   const { toggleSong, isSongPlaying, isSongActive, isLoading, stop } = useSnippetAudio();
 
@@ -71,15 +67,13 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
 
   // Surprise Wildcard Spin state
   const [surpriseOpen, setSurpriseOpen] = useState(false);
-  const [surprise, setSurprise] = useState<Song | null>(null);
   const [isSpinning, setIsSpinning] = useState(false);
   const closeSurprise = () => { stop(); setSurpriseOpen(false); };
   const { modalRef: surpriseRef, handleBackdropClick: handleSurpriseBackdrop, modalProps: surpriseModalProps } = useModalA11y({ isOpen: surpriseOpen, onClose: closeSurprise });
   const lastPickAt = useRef(0);
   const isCompleted = currentRoundIndex >= slots.length;
   const currentSlot = slots[currentRoundIndex];
-  const projectLabel = gameMode === 'draft' ? 'Draft' : gameMode === 'ep' ? 'EP' : gameMode === 'budget' ? '$15 Budget' : 'Album';
-  const trackLabel = gameMode === 'draft' ? 'Round' : `${projectLabel} Track`;
+
 
   // Auto-assigned era for this round
   const currentEra = eraSequence[currentRoundIndex];
@@ -87,6 +81,8 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
   const isThemed = Boolean(challengeTheme && challengeTheme !== 'standard');
   const currentEraLabel = currentEra && !isThemed ? eraLabel(currentEra) : null;
   const isMysteryRound = mysteryRoundIndex === currentRoundIndex;
+  // Drawn once per album, and on offer until its round is over.
+  const surprise = drawnSurprise?.round === currentRoundIndex ? drawnSurprise.song : null;
   const maxPrice = gameMode === 'budget' ? budgetCap(budgetRemaining, slots.length - currentRoundIndex - 1) : undefined;
 
   // Adjust selection before rendering a new round; no stale comparison frame.
@@ -96,7 +92,6 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
     setCompareSelection([]);
     setIsCompareOpen(false);
     setHoveredCandidate(null);
-    setSurprise(null);
     setSurpriseOpen(false);
   }
 
@@ -147,7 +142,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
 
       // Space: Toggle Snippet Play/Pause
       if (e.code === 'Space') {
-        if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLAnchorElement) return;
+        if (e.target instanceof Element && e.target.closest('button, a, summary')) return;
         e.preventDefault();
         const activeSong = currentOptions.find((s) => isSongPlaying(s.id)) || currentOptions[0];
         if (activeSong) {
@@ -180,6 +175,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
       // Key 'r': Reroll
       if (e.key.toLowerCase() === 'r' && rerollTokens > 0 && !isCompleted) {
         e.preventDefault();
+        setCompareSelection([]);
         playRerollSound(audioEnabled);
         triggerRerollToken();
         return;
@@ -204,6 +200,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
 
   const handleReroll = () => {
     if (rerollTokens > 0) {
+      setCompareSelection([]);
       stop();
       playRerollSound(audioEnabled);
       triggerRerollToken();
@@ -271,7 +268,6 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
   };
 
 
-  // One surprise song a draft: it stays on offer until the round is over.
   const handleSurprise = () => {
     if (isCompleted || !currentSlot || isSpinning) return;
     stop();
@@ -279,15 +275,11 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
     setIsSpinning(true);
     playRerollSound(audioEnabled);
     setTimeout(() => {
-      const song = drawSurprise();
-      if (song) {
-        setSurprise(song);
-        setSurpriseOpen(true);
-      }
+      if (drawSurprise()) setSurpriseOpen(true);
       setIsSpinning(false);
     }, 450);
   };
-  const canSurprise = Boolean(surprise) || !surpriseUsed;
+  const canSurprise = Boolean(surprise) || !drawnSurprise;
 
   if (isCompleted) {
     return (
@@ -328,15 +320,16 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
 
   const pickedCount = draftedTracks.length;
   const lastPick = pickedCount > 0 ? draftedTracks[pickedCount - 1] : null;
-  const rivalLastPick = gameMode === 'draft' ? lastOpponentReveal?.song ?? null : null;
+  // When the rival opens a round, that pick is the news; otherwise it's their answer to yours.
+  const rivalLastPick = gameMode === 'draft' ? rivalPrePick ?? lastOpponentReveal?.song ?? null : null;
 
   return (
-    <div className="w-full flex flex-col gap-4 my-4">
+    <div className="w-full flex flex-col gap-2 sm:gap-4 sm:my-4">
       {/* Round header: where you are, what to pick, and the two round tools */}
       <section
         ref={roundSectionRef}
         aria-labelledby="current-slot-heading"
-        className="relative bg-[#111117]/90 border border-white/[0.08] rounded-3xl p-4 sm:p-5 flex flex-col gap-3 shadow-2xl"
+        className="relative bg-[#111117]/90 border border-white/[0.08] rounded-2xl sm:rounded-3xl p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-3 shadow-2xl"
       >
         <div className="flex gap-1" aria-hidden="true">
           {slots.map((slot, i) => (
@@ -350,9 +343,9 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
         </div>
 
         {/* Last round at a glance: your pick beside the rival's */}
-        {lastPick && (
-          <div key={lastPick.song.id} className={`grid gap-2 animate-fade-in ${rivalLastPick ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <div role="status" className="flex min-w-0 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-1.5 pr-2">
+        {(lastPick || rivalLastPick) && (
+          <div key={lastPick?.song.id ?? 'rival'} className={`grid gap-2 animate-fade-in ${lastPick && rivalLastPick ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {lastPick && <div role="status" className="flex min-w-0 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-1.5 pr-2">
               <span className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg"><SongCover song={lastPick.song} /></span>
               <span className="min-w-0 text-xs leading-tight">
                 <span className="sr-only">You picked </span>
@@ -361,32 +354,35 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
                   {pickReveal?.songId === lastPick.song.id ? pickReveal.fit : 'Your pick'}
                 </span>
               </span>
-            </div>
+            </div>}
             {rivalLastPick && (
               <div className="flex min-w-0 items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.08] p-1.5 pr-2">
                 <span className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg"><SongCover song={rivalLastPick} /></span>
                 <span className="min-w-0 text-xs leading-tight">
                   <span className="block truncate text-sm font-black text-white">{rivalLastPick.title}</span>
-                  <span className="block truncate font-bold text-rose-300">{RIVALS[rivalId]?.name ?? 'Your rival'}</span>
+                  <span className="block truncate font-bold text-rose-300">{rivalPrePick ? 'Rival went first' : RIVALS[rivalId]?.name ?? 'Your rival'}</span>
                 </span>
               </div>
             )}
           </div>
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold text-zinc-400">
-              {trackLabel} {currentSlot.roundNumber} of {slots.length}
-              {currentEraLabel ? ` · ${currentEraLabel}` : ''}
+            <p className="flex items-center justify-between gap-2 text-xs font-bold text-zinc-300 sm:justify-start">
+              <span className="truncate">
+                {currentSlot.roundNumber} of {slots.length}
+                {currentEraLabel ? ` · ${currentEraLabel}` : ''}
+                {isThemed ? ` · ${getCategoryLabel(challengeTheme) ?? challengeTheme}` : ''}
+              </span>
+              <span className="flex flex-shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-200">
+                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
+                {difficulty === 'hardcore' ? 'Energy hidden' : `Aim for ${currentSlot.targetEnergy.ideal}%`}
+              </span>
             </p>
-            <h2 id="current-slot-heading" className="mt-1 text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Pick your {currentSlot.name.toLowerCase()}
+            <h2 id="current-slot-heading" className="mt-1 text-xl sm:text-3xl font-black text-white tracking-tight leading-tight">
+              <span className="sr-only">Pick your </span>{currentSlot.name}
             </h2>
-            <p className="mt-1.5 flex items-center gap-2 text-sm font-bold text-zinc-200">
-              <Flame className="w-4 h-4 flex-shrink-0 text-rose-400" aria-hidden="true" />
-              {difficulty === 'hardcore' ? 'Energy target hidden' : `Aim for ${currentSlot.targetEnergy.ideal}% energy`}
-            </p>
             <p className="mt-1 hidden sm:block text-sm text-zinc-400 max-w-2xl leading-snug">{currentSlot.description}</p>
           </div>
 
@@ -399,7 +395,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
                 title="Undo your last pick (Cmd+Z / Ctrl+Z)"
               >
                 <Undo2 className="w-4 h-4" aria-hidden="true" />
-                <span>Undo</span>
+                <span className="sr-only sm:not-sr-only">Undo</span>
               </button>
             )}
             <button
@@ -433,24 +429,15 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
           </div>
         </div>
 
-        {(gameMode === 'budget' || isThemed || (draftSeed && !isSoloSeed(draftSeed))) && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-            {gameMode === 'budget' && (
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                <DollarSign className="w-3 h-3" aria-hidden="true" /> ${budgetRemaining} left
-              </span>
-            )}
-            {challengeTheme && challengeTheme !== 'standard' && (
-              <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 flex items-center gap-1">
-                <Crown className="w-3 h-3" aria-hidden="true" /> {getCategoryLabel(challengeTheme) ?? challengeTheme}
-              </span>
-            )}
-            {draftSeed && !isSoloSeed(draftSeed) && (
-              <span className="px-2.5 py-1 rounded-full bg-white/[0.04] text-zinc-300 border border-white/[0.08] flex items-center gap-1 font-mono">
-                <Swords className="w-3 h-3" aria-hidden="true" /> {draftSeed}
-              </span>
-            )}
-          </div>
+        {gameMode === 'budget' && (
+          <p className="flex items-center gap-2 text-sm font-black text-emerald-300">
+            <span className="flex gap-0.5" aria-hidden="true">
+              {Array.from({ length: INITIAL_BUDGET }, (_, dollar) => (
+                <span key={dollar} className={`h-3 w-3 rounded-full ${dollar < budgetRemaining ? 'bg-emerald-400' : 'bg-white/10'}`} />
+              ))}
+            </span>
+            ${budgetRemaining} left
+          </p>
         )}
       </section>
 
@@ -473,7 +460,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
         </div>
       ) : (
         <section aria-label={`${enrichedOptions.length} songs to choose from`} className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3 items-stretch">
             {enrichedOptions.map((song, idx) => (
               <DraftCard
                 key={song.id}
