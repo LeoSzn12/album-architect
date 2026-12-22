@@ -232,3 +232,29 @@
   animation: equalizerDance 0.7s ease-in-out infinite 0.1s;
 }
 
+
+/* Bidding war */
+@keyframes bidClock {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes bidDrop {
+  from { opacity: 0; transform: translateY(-28px) scale(0.88) rotate(-4deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bidPop {
+  from { transform: scale(1.35); }
+  to { transform: scale(1); }
+}
+@keyframes bidStamp {
+  from { opacity: 0; transform: scale(2.2) rotate(-14deg); }
+  to { opacity: 1; transform: scale(1) rotate(-8deg); }
+}
+.bid-clock { transform-origin: left; animation: bidClock 4s linear forwards; }
+.bid-drop { animation: bidDrop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); }
+.bid-pop { animation: bidPop 0.22s ease-out; }
+.bid-stamp { transform: rotate(-8deg); animation: bidStamp 0.28s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  /* "Going once, going twice" carries the countdown instead. */
+  .bid-clock { animation: none; }
+}

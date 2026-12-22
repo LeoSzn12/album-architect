@@ -1,0 +1,90 @@
+/** Plays whole bidding war matches in the phone-sized browser, in real time. */
+export default async function bidSteps({ origin, phone, shot, step, check, preview }) {
+  const bidOn = (page) => page.getByRole('button', { name: /^Bid \$\d+$/ });
+  const board = (page) => page.getByRole('button', { name: /^Put up / }).and(page.locator(':enabled'));
+  const placing = (page) => page.getByRole('heading', { name: /where does it go/i });
+  const again = (page) => page.getByRole('button', { name: 'Run it back' });
+
+  /** Plays to the result. cap is the most it bids on any song. */
+  async function playMatch(page, name, { cap = 8, friends = 0 } = {}) {
+    const began = Date.now();
+    const seen = new Set();
+    const once = async (label, full = false) => { if (!seen.has(label)) { seen.add(label); await shot(page, `${name}-${label}`, full); } };
+    let turns = 0;
+    let bids = 0;
+    while (Date.now() - began < 420_000) {
+      if (await again(page).count()) break;
+      if (await page.getByText('SOLD', { exact: true }).count()) await once('sold');
+      if (await page.getByRole('heading', { name: 'Track by track' }).count()) { await page.waitForTimeout(3800); await once('reveal'); }
+      else if (await placing(page).count()) {
+        await once('place');
+        await page.locator('section button').first().click({ timeout: 1500 }).catch(() => {});
+      } else if (await board(page).count()) {
+        turns += 1;
+        await once(turns > 2 ? 'board-later' : 'board');
+        const list = board(page);
+        await list.nth(turns % (await list.count())).click({ timeout: 1500 }).catch(() => {});
+      } else if (friends) {
+        const pads = page.getByRole('button', { name: /\$\d+$/ }).and(page.locator(':enabled'));
+        const count = await pads.count();
+        if (count) {
+          const text = (await pads.first().textContent({ timeout: 500 }).catch(() => '')) ?? '';
+          if (Number(text.split('$')[1] ?? 99) <= 3 + (turns % 5)) { await pads.nth(bids % count).click({ timeout: 500 }).catch(() => {}); bids += 1; if (bids > 2) await once('lot'); }
+        }
+      } else if (await bidOn(page).count()) {
+        const price = Number(((await bidOn(page).textContent({ timeout: 500 }).catch(() => '')) ?? '').replace(/\D/g, '') || 99);
+        if (bids > 1) await once('lot');
+        if (price <= cap) { await bidOn(page).click({ timeout: 500 }).catch(() => {}); bids += 1; }
+        else await page.getByRole('button', { name: 'Pass', exact: true }).click({ timeout: 500 }).catch(() => {});
+      }
+      await page.waitForTimeout(120);
+    }
+    check((await again(page).count()) === 1, `${name}: the match reaches a result`);
+    const seconds = Math.round((Date.now() - began) / 1000);
+    check(seconds < 420, `${name}: ${seconds} seconds, ${bids} bids from us`);
+    await shot(page, `${name}-result`, true);
+  }
+
+  const start = async (page, url) => {
+    await page.goto(url);
+    const go = page.getByRole('button', { name: 'Start the bidding' });
+    await go.waitFor();
+    return go;
+  };
+  const finish = async ({ context, errors }, name) => { check(errors.length === 0, `${name}: no page errors ${errors.join(' | ')}`); await context.close(); };
+
+  await Promise.all([
+    step('bidding war against the computer', async () => {
+      const p = await phone({ motion: 'no-preference' });
+      const go = await start(p.page, `${origin}/bid/`);
+      await shot(p.page, 'bid-setup', true);
+      await p.page.getByRole('button', { name: 'Drake' }).click();
+      await go.click();
+      await playMatch(p.page, 'bid-cpu');
+      await again(p.page).click();
+      await board(p.page).or(bidOn(p.page)).first().waitFor();
+      await finish(p, 'bidding war');
+    }),
+    step('bidding war with four friends', async () => {
+      const p = await phone({ width: 360, height: 640 });
+      const go = await start(p.page, `${origin}/bid/`);
+      await p.page.getByRole('button', { name: /Friends, one phone/ }).click();
+      await p.page.getByRole('button', { name: '+ Player' }).click();
+      await p.page.getByRole('button', { name: '+ Player' }).click();
+      for (const [index, name] of ['Maya', 'Dev', 'Sam', 'Jo'].entries()) await p.page.getByPlaceholder(`Player ${index + 1}`).fill(name);
+      await shot(p.page, 'bid-friends-setup', true);
+      await go.click();
+      await playMatch(p.page, 'bid-friends', { friends: 4 });
+      await finish(p, 'bidding war with friends');
+    }),
+    ...(preview
+      ? [step('bidding war preview file', async () => {
+          const p = await phone();
+          const go = await start(p.page, `${origin}/bid-preview/`);
+          await go.click();
+          await playMatch(p.page, 'bid-preview', { cap: 6 });
+          await finish(p, 'bidding war preview');
+        })]
+      : []),
+  ]);
+}

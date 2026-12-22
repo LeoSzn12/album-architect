@@ -38,9 +38,9 @@ const server = await serve(outDir);
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 
-async function phone({ width = 390, height = 844 } = {}) {
+async function phone({ width = 390, height = 844, motion = 'reduce' } = {}) {
   const context = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: motion,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36',
   });
   const lookups = { apple: 0, deezer: 0 };
@@ -100,6 +100,8 @@ async function step(name, run) {
 const pickCards = (page) => page.getByRole('button', { name: /^Pick .* for \$/ });
 const PLAY = await import(path.resolve('scripts/phone-play-steps.mjs'));
 await PLAY.default({ origin, phone, shot, step, check, pickCards });
+const BID = await import(path.resolve('scripts/bid-play-steps.mjs'));
+await BID.default({ origin, phone, shot, step, check, preview: fs.existsSync(path.join(outDir, 'bid-preview')) });
 
 await browser.close();
 server.close();
