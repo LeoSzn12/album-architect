@@ -5,17 +5,19 @@ import { Song } from '@/types/draft';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { useSnippetAudio } from '@/hooks/useSnippetAudio';
-import { Play, Pause, Flame, Disc, AlertTriangle, Plus, Maximize2, GitCompare, Loader2 } from 'lucide-react';
+import { Play, Pause, Flame, AlertTriangle, Plus, Maximize2, GitCompare, Loader2 } from 'lucide-react';
 import {
   playHoverSound,
   playDraftLockSound,
 } from '@/lib/audioEngine';
 import { getSongBudgetPrice } from '@/lib/budgetEngine';
-import { coverSrc, coverSrcSet } from '@/lib/coverArt';
+import { SongCover } from './SongCover';
 
 interface DraftCardProps {
   song: Song;
   candidateIndex?: number;
+  /** Budget mode: the most a pick can cost right now. */
+  maxPrice?: number;
   onDraft: (song: Song) => void;
   onCompareToggle?: (song: Song) => void;
   isComparing?: boolean;
@@ -25,12 +27,13 @@ interface DraftCardProps {
 export const DraftCard: React.FC<DraftCardProps> = ({
   song,
   candidateIndex,
+  maxPrice,
   onDraft,
   onCompareToggle,
   isComparing = false,
   onHoverCandidate,
 }) => {
-  const { audioEnabled, monopolyReport, setActivePlayingSongId, openRealSongPlayer, gameMode, budgetRemaining, mysteryRoundIndex, currentRoundIndex } = useDraftStore(useShallow((s) => ({ audioEnabled: s.audioEnabled, monopolyReport: s.monopolyReport, setActivePlayingSongId: s.setActivePlayingSongId, openRealSongPlayer: s.openRealSongPlayer, gameMode: s.gameMode, budgetRemaining: s.budgetRemaining, mysteryRoundIndex: s.mysteryRoundIndex, currentRoundIndex: s.currentRoundIndex })));
+  const { audioEnabled, monopolyReport, setActivePlayingSongId, openRealSongPlayer, gameMode, mysteryRoundIndex, currentRoundIndex } = useDraftStore(useShallow((s) => ({ audioEnabled: s.audioEnabled, monopolyReport: s.monopolyReport, setActivePlayingSongId: s.setActivePlayingSongId, openRealSongPlayer: s.openRealSongPlayer, gameMode: s.gameMode, mysteryRoundIndex: s.mysteryRoundIndex, currentRoundIndex: s.currentRoundIndex })));
   // Snippet Round: titles, artists and covers stay hidden until the pick.
   const isMystery = mysteryRoundIndex !== null && mysteryRoundIndex === currentRoundIndex;
   const mysteryName = `Mystery track ${candidateIndex !== undefined ? candidateIndex + 1 : ''}`.trim();
@@ -40,9 +43,9 @@ export const DraftCard: React.FC<DraftCardProps> = ({
     isSongPlaying,
     isSongActive,
     toggleSong,
-    currentTime,
     progressPercent,
     isLoading,
+    error,
     stop,
   } = useSnippetAudio();
 
@@ -50,13 +53,11 @@ export const DraftCard: React.FC<DraftCardProps> = ({
   const isActive = isSongActive(song.id);
 
   const songPrice = getSongBudgetPrice(song);
-  const isOverBudget = gameMode === 'budget' && songPrice > budgetRemaining;
+  const isOverBudget = maxPrice !== undefined && songPrice > maxPrice;
 
   // Solo Monopoly calculations
   const currentSoloCount = monopolyReport.artistCounts[song.artist]?.solo || 0;
-  const isNewMonopolyRisk = !isMystery && currentSoloCount === 1;
-  const isExtendingMonopoly = !isMystery && currentSoloCount >= 2;
-  const hasMonopolyWarning = isNewMonopolyRisk || isExtendingMonopoly;
+  const hasMonopolyWarning = !isMystery && currentSoloCount >= 1;
 
   const handleSnippetToggle = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -88,14 +89,13 @@ export const DraftCard: React.FC<DraftCardProps> = ({
 
   return (
     <article
-      aria-label={isMystery ? mysteryName : `Candidate ${candidateIndex !== undefined ? candidateIndex + 1 : ''}: ${song.title} by ${song.artist}`}
+      aria-label={isMystery ? mysteryName : `${song.title} by ${song.artist}`}
       onMouseEnter={() => {
         playHoverSound(audioEnabled);
         onHoverCandidate?.(song);
       }}
       onMouseLeave={() => onHoverCandidate?.(null)}
-      onTouchStart={() => onHoverCandidate?.(song)}
-      className={`group relative h-full rounded-2xl border p-3 flex flex-col gap-3 overflow-hidden transition-colors duration-200 ${
+      className={`group relative h-full rounded-2xl border p-2.5 lg:p-3 flex items-center gap-3 lg:flex-col lg:items-stretch overflow-hidden transition-colors duration-200 ${
         isPlaying
           ? 'bg-[#1a1622] border-rose-500/80 ring-1 ring-rose-500/40'
           : hasMonopolyWarning
@@ -105,106 +105,67 @@ export const DraftCard: React.FC<DraftCardProps> = ({
     >
       <div className={`absolute inset-0 bg-gradient-to-br ${song.gradient} opacity-[0.12] pointer-events-none`} aria-hidden="true" />
 
-      {/* Cover + text: side by side on phones, stacked in the desktop grid */}
-      <div className="relative flex gap-3 lg:flex-col">
-        <div className="relative w-20 h-20 sm:w-24 sm:h-24 lg:w-full lg:h-auto lg:aspect-square flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shadow-black/50">
-          {song.artwork && !isMystery ? (
-            <img
-              src={coverSrc(song.artwork)}
-              srcSet={coverSrcSet(song.artwork)}
-              sizes="(min-width: 1024px) 240px, 96px"
-              alt=""
-              className="w-full h-full object-cover"
-              loading="lazy"
-              onError={(e) => {
-                (e.currentTarget as HTMLElement).style.display = 'none';
-                const fb = (e.currentTarget as HTMLElement).nextElementSibling as HTMLElement;
-                if (fb) fb.classList.remove('hidden');
-              }}
-            />
-          ) : null}
-          <div className={`w-full h-full bg-gradient-to-br ${song.gradient} items-center justify-center ${song.artwork && !isMystery ? 'hidden' : 'flex'}`}>
-            {isMystery ? <span className="text-3xl font-black text-white/80">?</span> : <Disc className="w-8 h-8 text-white/60" aria-hidden="true" />}
-          </div>
+      {/* Phones: cover, words and Pick on one line, so all five songs fit on the screen. */}
+      <button
+        type="button"
+        onClick={handleSnippetToggle}
+        aria-label={isPlaying ? `Pause snippet for ${displayTitle}` : `Play snippet for ${displayTitle}`}
+        className="relative w-[72px] h-[72px] sm:w-24 sm:h-24 lg:w-full lg:h-auto lg:aspect-square flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shadow-black/50 cursor-pointer"
+      >
+        <SongCover song={song} hidden={isMystery} sizes="(min-width: 1024px) 240px, 96px" />
+        <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/10 transition-colors">
+          <span className={`flex items-center justify-center rounded-full shadow-xl w-9 h-9 lg:w-12 lg:h-12 transition-transform group-hover:scale-105 ${isPlaying ? 'bg-rose-500 text-white' : 'bg-white/90 text-black'}`}>
+            {isLoading && isActive ? (
+              <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+            ) : isPlaying ? (
+              <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
+            ) : (
+              <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
+            )}
+          </span>
+        </span>
+      </button>
 
-          <button
-            type="button"
-            onClick={handleSnippetToggle}
-            aria-label={isPlaying ? `Pause snippet for ${displayTitle}` : `Play snippet for ${displayTitle}`}
-            className="absolute inset-0 flex items-center justify-center bg-black/25 hover:bg-black/10 transition-colors cursor-pointer"
-          >
-            <span className={`flex items-center justify-center rounded-full shadow-xl w-10 h-10 lg:w-12 lg:h-12 transition-transform group-hover:scale-105 ${isPlaying ? 'bg-rose-500 text-white' : 'bg-white text-black'}`}>
-              {isLoading && isActive ? (
-                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-              ) : isPlaying ? (
-                <Pause className="w-4 h-4 fill-current" aria-hidden="true" />
-              ) : (
-                <Play className="w-4 h-4 fill-current ml-0.5" aria-hidden="true" />
-              )}
-            </span>
-          </button>
-
-          {isPlaying && (
-            <span className="absolute bottom-1.5 left-1.5 rounded-md bg-black/80 px-1.5 py-0.5 text-[10px] font-black text-rose-300">
-              {Math.floor(currentTime)}s
+      <div className="relative min-w-0 flex-1 flex flex-col gap-0.5">
+        <h3 className="text-base font-black text-white leading-tight line-clamp-2">{displayTitle}</h3>
+        <p className="text-sm text-zinc-300 truncate">
+          {isMystery ? song.genre : song.artist}
+          {!isMystery && song.featuredArtists.length > 0 && (
+            <span className="text-zinc-400"> ft. {song.featuredArtists.join(', ')}</span>
+          )}
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-bold">
+          {gameMode === 'budget' && (
+            <span className={`rounded-full px-2 py-0.5 ${isOverBudget ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
+              {songPrice === 0 ? 'Free' : `$${songPrice}`}
             </span>
           )}
-
-        </div>
-
-        <div className="min-w-0 flex-1 flex flex-col gap-1">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="text-base font-black text-white leading-tight line-clamp-2">{displayTitle}</h3>
-              <p className="text-sm text-zinc-300 truncate">
-                {isMystery ? 'Artist hidden' : song.artist}
-                {!isMystery && song.featuredArtists.length > 0 && (
-                  <span className="text-zinc-500"> ft. {song.featuredArtists.join(', ')}</span>
-                )}
-              </p>
-              <p className="text-xs text-zinc-500 truncate">
-                {isMystery ? song.genre : <>{song.year ? `${song.year} · ` : ''}{song.genre}</>}
-              </p>
-            </div>
-            {candidateIndex !== undefined && (
-              <span className="hidden lg:flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md bg-white/[0.06] text-[11px] font-bold text-zinc-400" title={`Press ${candidateIndex + 1} to hear it`}>
-                {candidateIndex + 1}
-              </span>
-            )}
-          </div>
-
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs font-bold">
-            {gameMode === 'budget' && (
-              <span className={`rounded-full px-2 py-0.5 ${isOverBudget ? 'bg-rose-500/15 text-rose-300' : 'bg-emerald-500/15 text-emerald-300'}`}>
-                {songPrice === 0 ? 'Free' : `$${songPrice}`}
-              </span>
-            )}
-            <span className="flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-200" title="Energy">
-              <Flame className="w-3 h-3 text-rose-400" aria-hidden="true" /> {song.energy}%
+          <span className="flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-200" title="Energy">
+            <Flame className="w-3 h-3 text-rose-400" aria-hidden="true" /> <span className="sr-only">Energy </span>{song.energy}%
+          </span>
+          {hasMonopolyWarning && (
+            <span className="flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-300" title="You already have a song by this artist. Another costs points.">
+              <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Same artist
             </span>
-            {hasMonopolyWarning && (
-              <span className="flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-300" title="You already have a song by this artist. Another costs points.">
-                <AlertTriangle className="w-3 h-3" aria-hidden="true" /> Same artist
-              </span>
-            )}
-          </div>
+          )}
+          {isActive && error && <span role="status" className="text-zinc-400">{error}</span>}
         </div>
       </div>
 
       {insight && (
-        <p className="relative hidden sm:block text-xs leading-5 text-zinc-400 line-clamp-2">{insight}</p>
+        <p className="relative hidden lg:block text-xs leading-5 text-zinc-400 line-clamp-2">{insight}</p>
       )}
 
       {/* Actions */}
-      <div className="relative mt-auto flex items-center gap-2">
+      <div className="relative flex flex-shrink-0 items-center gap-2 lg:mt-auto">
         {onCompareToggle && !isMystery && (
           <button
             type="button"
             onClick={handleCompare}
             aria-pressed={isComparing}
             title={isComparing ? 'Remove from compare' : 'Compare with another song'}
-            aria-label={isComparing ? 'Remove from compare' : 'Compare'}
-            className={`h-12 w-12 lg:h-11 lg:w-11 flex-shrink-0 rounded-xl border flex items-center justify-center transition cursor-pointer ${
+            aria-label={`Compare ${song.title}`}
+            className={`hidden sm:flex h-11 w-11 flex-shrink-0 rounded-xl border items-center justify-center transition cursor-pointer ${
               isComparing ? 'bg-white text-black border-white' : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 hover:text-white'
             }`}
           >
@@ -216,7 +177,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
             type="button"
             onClick={handleOpenModal}
             title="Open the full song player"
-            aria-label="Open the full song player"
+            aria-label={`Open the full player for ${song.title}`}
             className="hidden lg:flex h-11 w-11 flex-shrink-0 rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white items-center justify-center transition cursor-pointer"
           >
             <Maximize2 className="w-4 h-4" aria-hidden="true" />
@@ -226,16 +187,17 @@ export const DraftCard: React.FC<DraftCardProps> = ({
           type="button"
           disabled={isOverBudget}
           onClick={handleDraftClick}
-          className={`h-12 lg:h-11 min-h-[44px] flex-1 rounded-xl px-3 text-base lg:text-sm font-black flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
+          aria-label={`Pick ${displayTitle}`}
+          className={`h-14 lg:h-11 min-w-[68px] lg:flex-1 rounded-xl px-3 text-base lg:text-sm font-black flex items-center justify-center gap-1.5 transition active:scale-95 cursor-pointer ${
             isOverBudget
-              ? 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
+              ? 'bg-zinc-800 text-zinc-400 cursor-not-allowed'
               : hasMonopolyWarning
               ? 'bg-rose-600 hover:bg-rose-500 text-white'
               : 'bg-white hover:bg-zinc-200 text-black'
           }`}
         >
-          <Plus className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-          <span className="truncate">{isOverBudget ? `Over budget ($${songPrice})` : 'Pick'}</span>
+          <Plus className="hidden lg:block w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+          <span>{isOverBudget ? 'Too much' : 'Pick'}</span>
         </button>
       </div>
 

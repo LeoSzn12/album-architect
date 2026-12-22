@@ -31,6 +31,14 @@ export function calculateRemainingBudget(
 }
 
 /**
+ * Most a pick can cost: every spot still to fill after it keeps $1, so a
+ * budget draft can always be finished.
+ */
+export function budgetCap(budgetRemaining: number, spotsAfterThis: number): number {
+  return Math.max(0, budgetRemaining - Math.max(0, spotsAfterThis));
+}
+
+/**
  * Checks if a candidate song can be drafted given the remaining budget.
  */
 export function canAffordSong(song: Song, budgetRemaining: number): boolean {

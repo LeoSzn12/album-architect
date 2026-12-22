@@ -87,6 +87,8 @@ export interface CandidateContext {
   recentlyShownArtists: string[];
   theme?: ChallengeTheme;
   budgetRemaining?: number;
+  /** Songs just shown in this round, left out of the next deal when there are enough others. */
+  avoidSongIds?: string[];
 }
 
 export interface Song {

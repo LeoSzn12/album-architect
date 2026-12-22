@@ -39,7 +39,7 @@ Run the following after deployment:
 npm test
 npm run lint
 npm run build
-BASE_URL=https://<production-origin> npm run test:e2e
+npm run test:e2e
 curl --fail https://<production-origin>/api/health
 ```
 

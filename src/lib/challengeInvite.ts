@@ -1,4 +1,4 @@
-import { getDailyTheme } from './dailyDrop.ts';
+import { dailySeedDate, getDailyTheme } from './dailyDrop.ts';
 import type { ChallengeTheme, DifficultyTier, EraFilter, GameMode } from '../types/draft.ts';
 import { cleanChallengerName, parseUnitsToBeat } from './firstWeek/weekOneChallenge.ts';
 
@@ -40,8 +40,7 @@ export function parseChallengeInvite(value: string): ChallengeInvite | null {
     difficulty: difficulty === 'veteran' || difficulty === 'hardcore' ? difficulty : 'standard',
     era: era === '2020s' || era === '2010s' || era === '2000s' ? era : 'all',
     theme: theme && themes.includes(theme) ? theme
-      : /^DAILY-\d{4}-\d{2}-\d{2}$/.test(seed) && !Number.isNaN(Date.parse(seed.slice(6)))
-        ? getDailyTheme(new Date(seed.slice(6))).theme : 'standard',
+      : dailySeedDate(seed) ? getDailyTheme(dailySeedDate(seed) ?? undefined).theme : 'standard',
   };
 }
 

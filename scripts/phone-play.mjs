@@ -71,6 +71,11 @@ async function phone({ width = 390, height = 844 } = {}) {
     }
     return route.abort();
   });
+  // Sharing goes to a variable instead of the phone's share sheet, so the links can be opened.
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => { window.__copied = text; } }, configurable: true });
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const errors = [];
@@ -89,7 +94,7 @@ async function shot(page, name, fullPage = false) {
 }
 
 async function step(name, run) {
-  try { await run(); } catch (error) { check(false, `${name}: ${String(error.message).split('\n')[0]}`); }
+  try { await run(); } catch (error) { check(false, `${name}: ${String(error.message).split('\n').slice(0, 4).join(' ')} ${String(error.stack).match(/phone-play-steps\.mjs:\d+/g)?.join(' ') ?? ''}`); }
 }
 
 const pickCards = (page) => page.getByRole('button', { name: /^Pick .* for \$/ });

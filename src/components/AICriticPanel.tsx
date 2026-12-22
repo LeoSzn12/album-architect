@@ -6,7 +6,6 @@ import { useDraftStore } from '@/store/useDraftStore';
 import confetti from 'canvas-confetti';
 import {
   Sparkles,
-  Disc,
   AlertTriangle,
   RotateCcw,
   RefreshCw,
@@ -26,6 +25,7 @@ import {
 import { playHoverSound, playDraftCompleteFanfare } from '@/lib/audioEngine';
 import { scoreToVerdict } from '@/lib/scoringEngine';
 import { deriveCuratorPersona } from '@/lib/curatorPersona';
+import { SongCover } from './SongCover';
 import { ReleaseWeekPanel } from './ReleaseWeekPanel';
 import { isSoloSeed } from '@/lib/soloSeed';
 
@@ -91,6 +91,7 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
         spread: 70,
         origin: { y: 0.6 },
         colors: ['#ffffff', '#fa233b', '#71717a', '#fbbf24'],
+        disableForReducedMotion: true,
       });
     }
   }, [evaluationResult, audioEnabled, celebrate]);
@@ -121,10 +122,10 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
       <div className="w-full bg-[#0e0e12]/95 border border-white/[0.08] rounded-3xl p-12 flex flex-col items-center justify-center text-center shadow-2xl my-6">
         <div className="w-16 h-16 rounded-full border-4 border-white/[0.08] border-t-rose-500 animate-spin mb-4" />
         <h3 className="text-xl font-black text-white mb-1">
-          Scoring Your {projectLabel}…
+          Releasing your {projectLabel === 'EP' ? 'EP' : 'album'}…
         </h3>
         <p className="text-xs text-zinc-400 max-w-sm mb-4">
-          Calculating Slot Fit, Album Flow, Cohesion, and Impact. Then the A&R critics narrate.
+          Counting week-one sales.
         </p>
 
         {showTimeoutFallback && (
@@ -136,7 +137,7 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
             className="px-4 py-2 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-200 text-xs font-extrabold transition flex items-center gap-2 cursor-pointer animate-fade-in active:scale-95"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Taking a while? Use Instant Score</span>
+            <span>Show it now</span>
           </button>
         )}
       </div>
@@ -244,7 +245,7 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
           className="min-h-[44px] px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-zinc-200 font-extrabold text-sm transition border border-white/[0.08] flex items-center justify-center gap-2 cursor-pointer active:scale-95"
         >
           <Music2 className="w-4 h-4" />
-          <span>Save as playlist</span>
+          <span>Tracklist</span>
         </button>
       </div>
 
@@ -360,11 +361,7 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
                 <span className="w-6 h-6 rounded-lg bg-white/[0.06] text-zinc-300 text-xs font-black flex items-center justify-center flex-shrink-0 group-hover:bg-rose-500 group-hover:text-white transition">
                   {i + 1}
                 </span>
-                <div
-                  className={`w-8 h-8 rounded-lg bg-zinc-900 border border-white/10 flex-shrink-0 flex items-center justify-center`}
-                >
-                  <Disc className="w-4 h-4 text-white" />
-                </div>
+                <span className="h-11 w-11 flex-shrink-0 overflow-hidden rounded-lg"><SongCover song={dt.song} /></span>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-white truncate group-hover:text-rose-400 transition">
                     {dt.song.title}

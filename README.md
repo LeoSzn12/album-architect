@@ -40,7 +40,7 @@ Preview any candidate or drafted track through one of three sources:
 - Google Generative AI SDK (A&R critic evaluation)
 - Provider adapter boundary with demo, Spotify, and YouTube capability discovery (`GET /api/providers`)
 - Server-side provider adapters for Spotify Web API and YouTube Data API v3, with encrypted OAuth cookies and import/search/export routes
-- Playwright CLI smoke coverage under `tests/e2e/` and GitHub Actions CI under `.github/workflows/ci.yml`
+- A phone-sized browser run of both games (`scripts/phone-play.mjs`) and GitHub Actions CI under `.github/workflows/`
 - lucide-react icons
 
 ## Deployment
@@ -117,7 +117,7 @@ The provider endpoints are:
 
 ## Automated browser smoke test
 
-With the app running, execute `npm run test:e2e`. The CLI smoke flow covers landing, Setup, Library search, Profile, share-link degradation, provider capability discovery, and disabled-provider behavior. GitHub Actions runs it after lint, unit tests, and the production build.
+Build the static game with `bash scripts/build-static.sh`, then run `npm run test:e2e`. It plays every mode start to finish in phone-sized Chrome (artist mode, pass the phone, daily, challenge links, EP, album, budget), checks reloads, damaged saves and sideways scroll, and saves screenshots to `shots/`. GitHub Actions runs it on every pull request.
 
 ## Deployment
 

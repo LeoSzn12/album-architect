@@ -5271,8 +5271,13 @@ export function filterByEra(library: Song[], eraFilter: EraFilter): Song[] {
  * Filter songs by challenge gauntlet theme.
  */
 export function filterByChallengeTheme(library: Song[], theme?: ChallengeTheme): Song[] {
-  if (!theme || theme === 'standard') return library;
+  const filtered = songsInTheme(library, theme);
+  // Gracefully fallback to full library if filter produces too few candidates
+  return filtered.length >= 8 ? filtered : library;
+}
 
+/** Exactly the songs that belong to a theme, however few. */
+export function songsInTheme(library: Song[], theme?: ChallengeTheme): Song[] {
   let filtered: Song[];
   switch (theme) {
     case 'era-90s':
@@ -5305,9 +5310,20 @@ export function filterByChallengeTheme(library: Song[], theme?: ChallengeTheme):
     default:
       filtered = library;
   }
+  return filtered;
+}
 
-  // Gracefully fallback to full library if filter produces too few candidates
-  return filtered.length >= 8 ? filtered : library;
+/** Songs from the years around a decade or year theme, for when its own songs run out. */
+export function songsNearTheme(library: Song[], theme?: ChallengeTheme): Song[] {
+  const span: Partial<Record<ChallengeTheme, [number, number]>> = {
+    'era-90s': [1980, 2003],
+    'era-2000s': [1997, 2012],
+    'era-2010s': [2007, 2022],
+    'era-2020s': [2017, 2100],
+    'year-2016': [2014, 2018],
+  };
+  const years = theme ? span[theme] : undefined;
+  return years ? library.filter((s) => s.year !== undefined && s.year >= years[0] && s.year <= years[1]) : [];
 }
 
 
@@ -5362,6 +5378,7 @@ export function getOptionsForSlot(
     recentlyShownArtists: context?.recentlyShownArtists ?? [],
     theme: context?.theme,
     budgetRemaining: context?.budgetRemaining,
+    avoidSongIds: context?.avoidSongIds,
   };
   return generateCandidatePool(fullContext, count);
 }

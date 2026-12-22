@@ -31,15 +31,19 @@ import { computeMonopolyReport, computeEnergyMetrics } from '@/lib/draftMetrics'
 import { reorderTracklist } from '@/lib/tracklistOrder';
 import {
   INITIAL_BUDGET,
+  budgetCap,
   calculateRemainingBudget,
+  getSongBudgetPrice,
   computeBudgetReport,
 } from '@/lib/budgetEngine';
-import { getDailySeed, getDailyTheme, calculateDailyStreak } from '@/lib/dailyDrop';
+import { getDailySeed, getDailyTheme, calculateDailyStreak, dailySeedDate } from '@/lib/dailyDrop';
 import { detectSynergies, computeCrowdHype } from '@/lib/synergyEngine';
 import { dealRival, isRivalFirstRound, isRivalId, rivalPick, RIVALS, type RivalId } from '@/lib/firstWeek/rivals';
 import { dealRuleCards, isRuleCardId, pickMysteryRound, type RuleCardId } from '@/lib/firstWeek/ruleCards';
 import { relabelSlotsForCategory } from '@/lib/firstWeek/categories';
 import { nextDraftSeed } from '@/lib/soloSeed';
+import { drawSurpriseSong } from '@/lib/surpriseSong';
+import { repairSave } from '@/lib/saveRepair';
 
 let sessionRequestCounter = 0;
 let sessionWriteQueue = Promise.resolve();
@@ -145,6 +149,8 @@ interface DraftStoreState {
   mysteryRoundIndex: number | null;
   rivalPrePick: Song | null;
   releaseSeed: string;
+  /** The one surprise song a draft allows has been drawn. */
+  surpriseUsed: boolean;
 
   // Actions
   setGameMode: (mode: GameMode) => void;
@@ -154,7 +160,7 @@ interface DraftStoreState {
   setSelectedEra: (era: EraFilter) => void;
   setChallengeTheme: (theme: ChallengeTheme) => void;
   startDailyDrop: () => void;
-  fetchOptions: (slotId: SlotId, era: EraFilter, seed: string | null, rerollIndex?: number) => Song[];
+  fetchOptions: (slotId: SlotId, era: EraFilter, seed: string | null, rerollIndex?: number, avoidSongIds?: string[]) => Song[];
   startNewDraft: (
     mode?: GameMode,
     era?: EraFilter,
@@ -165,6 +171,8 @@ interface DraftStoreState {
   draftSong: (song: Song, isWildcard?: boolean) => void;
   undoLastPick: () => boolean;
   useRerollToken: () => boolean;
+  /** One surprise song per draft that suits this round, or null when there is none. */
+  drawSurprise: () => Song | null;
   toggleAudio: () => void;
   setActivePlayingSongId: (id: string | null) => void;
   setAudioSourcePreference: (pref: AudioSourcePreference) => void;
@@ -247,8 +255,9 @@ export const useDraftStore = create<DraftStoreState>()(
       mysteryRoundIndex: null,
       rivalPrePick: null,
       releaseSeed: 'FIRST-WEEK',
+      surpriseUsed: false,
 
-      fetchOptions: (slotId: SlotId, era: EraFilter, seed: string | null, rerollIndex: number = 0) => {
+      fetchOptions: (slotId: SlotId, era: EraFilter, seed: string | null, rerollIndex: number = 0, avoidSongIds: string[] = []) => {
         const { draftedTracks, recentlyShownSongIds, recentlyShownArtists, soloDraftNonce, challengeTheme, budgetRemaining, gameMode } = get();
         // Songs on either album are taken; only the player's artists count toward their own repeats.
         const draftedSongIds = [...draftedTracks, ...get().opponentDraftedTracks].map((d) => d.song.id);
@@ -261,7 +270,8 @@ export const useDraftStore = create<DraftStoreState>()(
           recentlyShownSongIds,
           recentlyShownArtists,
           theme: challengeTheme,
-          budgetRemaining: gameMode === 'budget' ? budgetRemaining : undefined,
+          budgetRemaining: gameMode === 'budget' ? budgetCap(budgetRemaining, get().slots.length - draftedTracks.length - 1) : undefined,
+          avoidSongIds,
         });
 
         if (seed === null) {
@@ -327,7 +337,7 @@ export const useDraftStore = create<DraftStoreState>()(
         // A new draft replays a song pool only when a seed is passed in;
         // otherwise it's a fresh solo pool (see nextDraftSeed).
         const { seed: newSeed, isSolo } = nextDraftSeed(seed);
-        const newTheme = theme ?? (newSeed && newSeed.startsWith('DAILY-') ? getDailyTheme().theme : get().challengeTheme);
+        const newTheme = theme ?? (newSeed && newSeed.startsWith('DAILY-') ? getDailyTheme(dailySeedDate(newSeed) ?? undefined).theme : get().challengeTheme);
         const slots   = relabelSlotsForCategory(
           newMode === 'draft' ? DRAFT_SLOTS : newMode === 'ep' ? EP_SLOTS : newMode === 'budget' ? BUDGET_SLOTS : ALBUM_SLOTS,
           newTheme,
@@ -397,6 +407,7 @@ export const useDraftStore = create<DraftStoreState>()(
           mysteryRoundIndex,
           rivalPrePick: null,
           releaseSeed,
+          surpriseUsed: false,
         });
 
         void createGameSession({
@@ -418,6 +429,9 @@ export const useDraftStore = create<DraftStoreState>()(
           gameMode,
         } = get();
         if (currentRoundIndex >= slots.length) return;
+        // However the pick was made (card, compare, surprise), it can't be a taken song or break the budget.
+        if ([...draftedTracks, ...get().opponentDraftedTracks].some((track) => track.song.id === song.id)) return;
+        if (gameMode === 'budget' && getSongBudgetPrice(song) > budgetCap(get().budgetRemaining, slots.length - currentRoundIndex - 1)) return;
 
         const currentSlot   = slots[currentRoundIndex];
         const { rivalId, rivalPrePick } = get();
@@ -558,7 +572,7 @@ export const useDraftStore = create<DraftStoreState>()(
         const currentEra  = eraSequence[currentRoundIndex] ?? 'all';
 
         const prePick = get().rivalPrePick;
-        const freshOptions = get().fetchOptions(currentSlot.id, currentEra, draftSeed, rerollCount + 1)
+        const freshOptions = get().fetchOptions(currentSlot.id, currentEra, draftSeed, rerollCount + 1, get().currentOptions.map((song) => song.id))
           .filter((song) => song.id !== prePick?.id);
 
         // Append the rerolled pool to the current round's history
@@ -575,6 +589,22 @@ export const useDraftStore = create<DraftStoreState>()(
           candidateHistory: updatedHistory,
         });
         return true;
+      },
+
+      drawSurprise: () => {
+        const { surpriseUsed, slots, currentRoundIndex, draftedTracks, opponentDraftedTracks, currentOptions, rivalPrePick, challengeTheme, releaseSeed, gameMode, budgetRemaining } = get();
+        const slot = slots[currentRoundIndex];
+        if (surpriseUsed || !slot) return null;
+        const song = drawSurpriseSong({
+          slotId: slot.id,
+          theme: challengeTheme,
+          seed: `${releaseSeed}::surprise::${currentRoundIndex}`,
+          takenSongIds: [...draftedTracks, ...opponentDraftedTracks].map((track) => track.song.id).concat(currentOptions.map((option) => option.id), rivalPrePick ? [rivalPrePick.id] : []),
+          draftedArtists: draftedTracks.map((track) => track.song.artist),
+          maxPrice: gameMode === 'budget' ? budgetCap(budgetRemaining, slots.length - currentRoundIndex - 1) : undefined,
+        });
+        if (song) set({ surpriseUsed: true });
+        return song;
       },
 
       toggleAudio: () => {
@@ -692,15 +722,18 @@ export const useDraftStore = create<DraftStoreState>()(
         result.crowdHype = computeCrowdHype(draftedTracksSnapshot, result.achievedSynergies);
 
         // Daily Drop Streak tracking
-        const todaySeed = getDailySeed();
-        const isDailyDrop = Boolean(draftSeed && draftSeed === todaySeed);
+        // A drop started before midnight still counts for its own day.
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const dropSeed = draftSeed ?? '';
+        const isDailyDrop = dropSeed === getDailySeed() || dropSeed === getDailySeed(yesterday);
         let newDailyStreak = get().dailyStreak;
         let newLastDailyDate = get().lastDailyCompletedDate;
 
         if (isDailyDrop) {
-          const streakRes = calculateDailyStreak(get().lastDailyCompletedDate, get().dailyStreak, todaySeed);
+          const streakRes = calculateDailyStreak(get().lastDailyCompletedDate, get().dailyStreak, dropSeed);
           newDailyStreak = streakRes.newStreak;
-          newLastDailyDate = todaySeed;
+          newLastDailyDate = newLastDailyDate && newLastDailyDate > dropSeed ? newLastDailyDate : dropSeed;
         }
 
         // Curator Badges
@@ -834,7 +867,10 @@ export const useDraftStore = create<DraftStoreState>()(
       },
 
       reorderDraftedTracks: (fromIndex: number, toIndex: number) => {
-        const { draftedTracks } = get();
+        const { draftedTracks, currentRoundIndex, slots, evaluationResult } = get();
+        // The order is set between the last pick and the release. Mid-draft it would mix up Undo,
+        // and after the release it would let an album be released again for a luckier number.
+        if (currentRoundIndex < slots.length || evaluationResult) return;
         if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= draftedTracks.length || toIndex >= draftedTracks.length) return;
         const reordered = reorderTracklist(draftedTracks, fromIndex, toIndex)
           .map((track, index) => ({ ...track, roundDrafted: index + 1 }));
@@ -960,7 +996,7 @@ export const useDraftStore = create<DraftStoreState>()(
         return persisted;
       },
       merge: (persistedState, currentState) => {
-        const restored = { ...currentState, ...(persistedState as Partial<DraftStoreState>) };
+        const restored = { ...currentState, ...repairSave(persistedState) } as DraftStoreState;
         if (!isRivalId(restored.rivalId)) restored.rivalId = 'hitmaker';
         restored.ruleCardIds = Array.isArray(restored.ruleCardIds) ? restored.ruleCardIds.filter(isRuleCardId) : [];
         if (typeof restored.mysteryRoundIndex !== 'number') restored.mysteryRoundIndex = null;
@@ -979,7 +1015,7 @@ export const useDraftStore = create<DraftStoreState>()(
             recentlyShownSongIds: restored.recentlyShownSongIds,
             recentlyShownArtists: restored.recentlyShownArtists,
             theme: restored.challengeTheme,
-            budgetRemaining: restored.gameMode === 'budget' ? restored.budgetRemaining : undefined,
+            budgetRemaining: restored.gameMode === 'budget' ? budgetCap(restored.budgetRemaining, slots.length - index - 1) : undefined,
           },
         );
         const activeSynergies = detectSynergies(restored.draftedTracks);
@@ -1030,6 +1066,7 @@ export const useDraftStore = create<DraftStoreState>()(
         mysteryRoundIndex: state.mysteryRoundIndex,
         rivalPrePick: state.rivalPrePick,
         releaseSeed: state.releaseSeed,
+        surpriseUsed: state.surpriseUsed,
       }),
     }
   )

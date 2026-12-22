@@ -7,6 +7,7 @@ import { X, Music, Flame, Play, Radio, Music2, ArrowUp, ArrowDown } from 'lucide
 import { playHoverSound } from '@/lib/audioEngine';
 import { generateBulkPlaylistUrl } from '@/lib/musicBridge';
 
+import { SongCover } from './SongCover';
 import { useModalA11y } from '@/hooks/useModalA11y';
 
 interface TracklistDrawerProps {
@@ -18,7 +19,7 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
   isOpen,
   onClose,
 }) => {
-  const { draftedTracks, slots, energyMetrics, monopolyReport, audioEnabled, openRealSongPlayer, reorderDraftedTracks, gameMode, sessionId } = useDraftStore(useShallow((s) => ({ draftedTracks: s.draftedTracks, slots: s.slots, energyMetrics: s.energyMetrics, monopolyReport: s.monopolyReport, audioEnabled: s.audioEnabled, openRealSongPlayer: s.openRealSongPlayer, reorderDraftedTracks: s.reorderDraftedTracks, gameMode: s.gameMode, sessionId: s.sessionId })));
+  const { evaluationResult, draftedTracks, slots, energyMetrics, monopolyReport, audioEnabled, openRealSongPlayer, reorderDraftedTracks } = useDraftStore(useShallow((s) => ({ evaluationResult: s.evaluationResult, draftedTracks: s.draftedTracks, slots: s.slots, energyMetrics: s.energyMetrics, monopolyReport: s.monopolyReport, audioEnabled: s.audioEnabled, openRealSongPlayer: s.openRealSongPlayer, reorderDraftedTracks: s.reorderDraftedTracks })));
 
   const { modalRef, handleBackdropClick, modalProps } = useModalA11y({
     isOpen,
@@ -27,9 +28,9 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
 
   if (!isOpen) return null;
 
+  // The order is yours to set between the last pick and the release.
+  const canReorder = draftedTracks.length === slots.length && !evaluationResult;
   const draftedSongs = draftedTracks.map((t) => t.song);
-  const projectLabel = gameMode === 'draft' ? 'Draft' : gameMode === 'ep' ? 'EP' : 'Album';
-  const builderLabel = gameMode === 'draft' ? 'Draft Stage' : `${projectLabel} Builder`;
   const ytBulkUrl = generateBulkPlaylistUrl(draftedSongs, 'youtube');
   const spotifyBulkUrl = generateBulkPlaylistUrl(draftedSongs, 'spotify');
 
@@ -50,15 +51,12 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
                 <Music className="w-4 h-4 text-rose-500" />
               </div>
               <div>
-                <h2 className="text-xl font-black text-white tracking-tight">{projectLabel} Tracklist</h2>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                  {gameMode === 'draft' ? 'Live sequence' : sessionId ? 'Session saved · resume ready' : 'Autosaved locally'}
-                </p>
+                <h2 className="text-xl font-black text-white tracking-tight">Your tracklist</h2>
               </div>
             </div>
             <button
               onClick={onClose}
-              className="w-9 h-9 flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-400 hover:text-white transition cursor-pointer"
+              className="w-11 h-11 flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-zinc-400 hover:text-white transition cursor-pointer"
               aria-label="Close tracklist drawer"
             >
               <X className="w-4 h-4" />
@@ -68,23 +66,23 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
           {/* Stats Bar */}
           <div className="bg-white/[0.04] border border-white/[0.08] rounded-xl p-3 mb-4 flex justify-between text-xs">
             <div>
-              <span className="text-zinc-500 text-[10px] uppercase tracking-wider font-bold block">Progress</span>
+              <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold block">Progress</span>
               <span className="font-extrabold text-white">
-                {draftedTracks.length} / {slots.length} {projectLabel === 'Draft' ? 'Tracks' : `${projectLabel} Tracks`}
+                {draftedTracks.length} / {slots.length}
               </span>
             </div>
             <div>
-              <span className="text-zinc-500 text-[10px] uppercase tracking-wider font-bold block">Avg Energy</span>
+              <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold block">Avg Energy</span>
               <span className="font-extrabold text-rose-400">{energyMetrics.avgEnergy}%</span>
             </div>
             <div>
-              <span className="text-zinc-500 text-[10px] uppercase tracking-wider font-bold block">Monopoly</span>
+              <span className="text-zinc-400 text-[10px] uppercase tracking-wider font-bold block">Same artist</span>
               <span
                 className={`font-extrabold ${
                   monopolyReport.hasViolation ? 'text-rose-400' : 'text-emerald-400'
                 }`}
               >
-                {monopolyReport.hasViolation ? `-${monopolyReport.totalPenaltyDeduction} pts` : 'Clean'}
+                {monopolyReport.hasViolation ? `-${monopolyReport.totalPenaltyDeduction} pts` : 'None'}
               </span>
             </div>
           </div>
@@ -93,7 +91,7 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
           {draftedTracks.length > 0 && (
             <div className="flex flex-col gap-2 mb-4 p-3 rounded-xl bg-white/[0.03] border border-white/[0.08]">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-zinc-400">
-                Streaming Integration Bridge
+                Listen to it
               </span>
               <div className="flex gap-2">
                 <a
@@ -118,19 +116,14 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
             </div>
           )}
 
-          {draftedTracks.length > 0 && (
-            <div className="mb-4 rounded-xl border border-white/[0.08] bg-white/[0.02] px-3 py-2 text-[11px] leading-relaxed text-zinc-400">
-              Use the up/down arrows to set the final listening order. Reordering updates the sequence used by the review.
-            </div>
+          {canReorder && (
+            <p className="mb-3 text-sm font-bold text-zinc-300">Use the arrows to change the order.</p>
           )}
 
           {/* List of Drafted Tracks */}
           {draftedTracks.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/[0.1] px-4 py-12 text-center">
-              <p className="text-sm font-bold text-zinc-300">No {projectLabel} tracks yet</p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Return to the {builderLabel.toLowerCase()} to choose the first position.
-              </p>
+              <p className="text-sm font-bold text-zinc-300">Nothing picked yet</p>
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -140,32 +133,28 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
                   onMouseEnter={() => playHoverSound(audioEnabled)}
                   onClick={() => openRealSongPlayer(dt.song)}
                   className="bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.15] rounded-xl p-3 flex items-center justify-between transition group cursor-pointer"
-                  title="Click to play real track in Music Bridge"
+                  title="Open this song"
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
-                    <span className="w-6 h-6 rounded-lg bg-white/[0.06] text-zinc-300 border border-white/[0.08] text-xs font-black flex items-center justify-center flex-shrink-0 group-hover:bg-rose-500 group-hover:text-white group-hover:border-rose-500 transition">
-                      {idx + 1}
-                    </span>
+                    <span className="w-4 flex-shrink-0 text-center text-xs font-black text-zinc-400">{idx + 1}</span>
+                    <span className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg"><SongCover song={dt.song} /></span>
                     <div className="min-w-0">
                       <h4 className="text-sm font-bold text-white group-hover:text-rose-400 transition flex items-center gap-1.5 truncate">
                         <span className="truncate">{dt.song.title}</span>
                         <Play className="w-3 h-3 text-rose-500 fill-current opacity-0 group-hover:opacity-100 transition flex-shrink-0" />
                       </h4>
                       <p className="text-xs text-zinc-400 truncate">{dt.song.rawArtistString}</p>
-                      <span className="text-[10px] text-zinc-500 font-semibold block mt-0.5">
-                        Pos {idx + 1} · {dt.slot.name}
+                      <span className="text-[10px] text-zinc-400 font-semibold block mt-0.5">
+                        {dt.slot.name}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-white/[0.06] text-zinc-300 font-bold border border-white/[0.08]">
-                      {dt.song.bpm} BPM
-                    </span>
                     <span className="text-[10px] text-rose-400 font-bold flex items-center gap-0.5">
                       <Flame className="w-3 h-3 inline" /> {dt.song.energy}%
                     </span>
-                    <div className="flex gap-1 mt-1">
+                    {canReorder && <div className="flex gap-1 mt-1">
                       <button
                         aria-label={`Move ${dt.song.title} up`}
                         title={`Move ${dt.song.title} to position ${idx}`}
@@ -174,9 +163,9 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
                           event.stopPropagation();
                           reorderDraftedTracks(idx, idx - 1);
                         }}
-                        className="p-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-zinc-400 hover:text-white disabled:opacity-30 transition"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/[0.06] border border-white/[0.08] text-zinc-200 hover:text-white disabled:opacity-30 transition cursor-pointer"
                       >
-                        <ArrowUp className="w-3 h-3" />
+                        <ArrowUp className="w-4 h-4" />
                       </button>
                       <button
                         aria-label={`Move ${dt.song.title} down`}
@@ -186,11 +175,11 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
                           event.stopPropagation();
                           reorderDraftedTracks(idx, idx + 1);
                         }}
-                        className="p-1.5 rounded-lg bg-white/[0.06] border border-white/[0.08] text-zinc-400 hover:text-white disabled:opacity-30 transition"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/[0.06] border border-white/[0.08] text-zinc-200 hover:text-white disabled:opacity-30 transition cursor-pointer"
                       >
-                        <ArrowDown className="w-3 h-3" />
+                        <ArrowDown className="w-4 h-4" />
                       </button>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               ))}
@@ -203,7 +192,7 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
             onClick={onClose}
             className="w-full py-3 bg-white hover:bg-zinc-200 text-black font-extrabold rounded-full text-xs shadow-lg transition active:scale-95 cursor-pointer"
           >
-            Back to {builderLabel}
+            Done
           </button>
         </div>
       </div>

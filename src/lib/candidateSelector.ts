@@ -1,5 +1,5 @@
 import type { Song, CandidateContext, CandidateDebugInfo, SlotId } from '../types/draft.ts';
-import { SONG_LIBRARY, filterByEra, filterByChallengeTheme } from '../data/songs.ts';
+import { SONG_LIBRARY, filterByEra, songsInTheme, songsNearTheme } from '../data/songs.ts';
 import { getSongBudgetPrice } from './budgetEngine.ts';
 import { categoryPool } from './firstWeek/categories.ts';
 
@@ -223,29 +223,20 @@ export function dedupeArtists(
 export function generateCandidatePool(context: CandidateContext, count: number = 5): Song[] {
   const { slotId, era, seed, rerollIndex, draftedSongIds, draftedArtists } = context;
 
-  // 1. Initial era & theme filtering. Genre and year categories draft from
-  // their own song list and ignore the per-slot era.
-  const categorySongs = categoryPool(context.theme, SONG_LIBRARY);
-  const library = categorySongs ?? SONG_LIBRARY;
-  let pool = categorySongs ?? filterByEra(SONG_LIBRARY, era);
-  if (!categorySongs && context.theme && context.theme !== 'standard') {
-    pool = filterByChallengeTheme(pool, context.theme);
-  }
-
-  // Fallback to full library if era pool is completely empty
-  if (pool.length === 0) {
-    pool = context.theme && !categorySongs ? filterByChallengeTheme(SONG_LIBRARY, context.theme) : library;
-  }
-  if (pool.length === 0) {
-    pool = library;
-  }
+  // 1. Initial era & theme filtering. A category, decade or genre is the whole
+  // pool: it ignores the per-slot era, so a 90s draft only offers 90s songs.
+  const themed = context.theme && context.theme !== 'standard' ? categoryPool(context.theme, SONG_LIBRARY) ?? songsInTheme(SONG_LIBRARY, context.theme) : null;
+  const library = themed ?? SONG_LIBRARY;
+  let pool = themed ?? filterByEra(SONG_LIBRARY, era);
+  if (pool.length === 0) pool = library;
 
   // 2. Strict eligibility hierarchy
   const { tier1, tier2, tier3, tier4 } = getEligiblePool(slotId, pool);
 
   // Songs already drafted this playthrough are left out first; the pool widens
   // (weaker slot fits, then the whole library) before a taken song is shown again.
-  const undrafted = (songs: Song[]) => songs.filter((s) => !draftedSongIds.includes(s.id));
+  const avoid = context.avoidSongIds ?? [];
+  const undrafted = (songs: Song[]) => songs.filter((s) => !draftedSongIds.includes(s.id) && !avoid.includes(s.id));
   let eligible = [...tier1, ...tier2, ...tier3];
   if (undrafted(eligible).length < count) {
     eligible = [...eligible, ...tier4];
@@ -254,9 +245,20 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     // Global fallback to ensure minimum count
     eligible = library.filter((s) => getSlotAffinity(s, slotId) >= 40);
   }
+  // A small theme can run out late in a draft. Top it up with every themed song
+  // left, then songs from the years around it, then anything, never a taken song.
+  if (themed) {
+    for (const wider of [themed, songsNearTheme(SONG_LIBRARY, context.theme), SONG_LIBRARY]) {
+      if (undrafted(eligible).length >= count) break;
+      const have = new Set(eligible.map((s) => s.id));
+      eligible = [...eligible, ...wider.filter((s) => !have.has(s.id))];
+    }
+  }
 
   const undraftedEligible = undrafted(eligible);
-  const candidatePool = undraftedEligible.length >= count ? undraftedEligible : eligible;
+  // A redeal avoids the songs just shown; if that leaves too few, they may come back, but a drafted song never does.
+  const notTaken = eligible.filter((s) => !draftedSongIds.includes(s.id));
+  const candidatePool = undraftedEligible.length >= count ? undraftedEligible : notTaken.length >= count ? notTaken : eligible;
 
   // 3. PRNG setup
   const prngKey = seed
@@ -360,37 +362,20 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     finalPool = enforceCinematicOutroRequirements(deduped, candidatePool, context, prng);
   }
 
-  // 6b. Ensure at least one affordable option when budget mode is active
+  // 6b. Budget mode: always at least two songs the player can pay for, never one that's already taken.
   if (typeof context.budgetRemaining === 'number') {
-    const hasAffordable = finalPool.some((s) => getSongBudgetPrice(s) <= context.budgetRemaining!);
-    if (!hasAffordable) {
-      const keptArtists = new Set(finalPool.slice(0, -1).map((f) => f.artist));
-      const affordableIn = (list: Song[]) =>
-        list.find(
-          (s) =>
-            getSongBudgetPrice(s) <= context.budgetRemaining! &&
-            !finalPool.some((f) => f.id === s.id) &&
-            !keptArtists.has(s.artist)
-        ) ||
-        list.find((s) => getSongBudgetPrice(s) <= context.budgetRemaining! && !finalPool.some((f) => f.id === s.id));
-      let affordableOption = affordableIn(candidatePool);
-
-      // Fallback across the broader catalog if the current slot/theme pool lacks affordable options
-      if (!affordableOption) {
-        affordableOption = affordableIn(library);
-      }
-
-      // If budget is completely exhausted, provide an emergency rookie waiver pick ($0 cost)
-      if (!affordableOption && context.budgetRemaining <= 0) {
-        const sleeper = library.find((s) => !finalPool.some((f) => f.id === s.id));
-        if (sleeper) {
-          affordableOption = { ...sleeper, budgetCost: 0 };
-        }
-      }
-
-      if (affordableOption && finalPool.length > 0) {
-        finalPool[finalPool.length - 1] = affordableOption;
-      }
+    const cap = context.budgetRemaining;
+    const payable = (s: Song) => getSongBudgetPrice(s) <= cap;
+    const want = Math.min(2, finalPool.length);
+    for (let at = finalPool.length - 1; at >= 0 && finalPool.filter(payable).length < want; at--) {
+      if (payable(finalPool[at])) continue;
+      const shown = new Set(finalPool.map((s) => s.id));
+      const artists = new Set(finalPool.filter((_, i) => i !== at).map((s) => s.artist));
+      const open = (list: Song[]) => list.filter((s) => payable(s) && !shown.has(s.id) && !draftedSongIds.includes(s.id));
+      const choices = [...open(candidatePool), ...open(library)];
+      const next = choices.find((s) => !artists.has(s.artist)) ?? choices[0];
+      // Nothing cheap enough left in this category: this one goes on sale for what's left.
+      finalPool[at] = next ?? { ...finalPool[at], budgetCost: Math.max(0, cap) };
     }
   }
 

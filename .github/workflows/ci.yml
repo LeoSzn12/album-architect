@@ -48,7 +48,7 @@ jobs:
         run: npm audit --omit=dev
 
   e2e:
-    name: Playwright smoke
+    name: Server build starts
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: verify
@@ -66,7 +66,7 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build app for browser smoke
+      - name: Build app
         run: npm run build
 
       - name: Start local app
@@ -80,22 +80,7 @@ jobs:
           cat /tmp/trackdraft-vinext.log
           exit 1
 
-      - name: Install browser
-        run: npx playwright install --with-deps chrome
-
-      - name: Run browser smoke flow
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          PWCLI: ${{ github.workspace }}/scripts/playwright-cli.sh
-        run: npm run test:e2e
-
       - name: Check production health contract
         run: |
           curl --fail --silent http://127.0.0.1:3000/api/health | tee /tmp/trackdraft-health.json
           grep -q '"status":"ok"' /tmp/trackdraft-health.json
-
-      - name: Run browser QA gap flow
-        env:
-          BASE_URL: http://127.0.0.1:3000
-          PWCLI: ${{ github.workspace }}/scripts/playwright-cli.sh
-        run: npm run test:e2e:gaps

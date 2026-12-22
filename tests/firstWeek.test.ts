@@ -6,7 +6,7 @@ import { DRAFT_SLOTS, ALBUM_SLOTS } from '../src/data/slots.ts';
 import { generateCandidatePool } from '../src/lib/candidateSelector.ts';
 import type { DraftedTrack, Song } from '../src/types/draft.ts';
 import { simulateRelease, qualityUnits } from '../src/lib/firstWeek/releaseSim.ts';
-import { WEEKLY_TRENDS, getWeeklyTrend } from '../src/lib/firstWeek/weeklyTrend.ts';
+import { WEEKLY_TRENDS, trendForSeed } from '../src/lib/firstWeek/weeklyTrend.ts';
 import { RULE_CARDS, RULE_CARD_IDS, dealRuleCards, pickMysteryRound, evaluateRuleCards } from '../src/lib/firstWeek/ruleCards.ts';
 import { RIVAL_IDS, dealRival, isRivalFirstRound, rivalPick } from '../src/lib/firstWeek/rivals.ts';
 import { milestoneFor, formatUnits, LADDER_MILESTONES } from '../src/lib/firstWeek/ladder.ts';
@@ -66,11 +66,10 @@ describe('First Week release simulation', () => {
     assert.strictEqual(formatUnits(1_250_000), '1.25M');
   });
 
-  it('rotates the weekly trend by week', () => {
-    const friday = new Date(Date.UTC(2026, 10, 20));
-    const nextFriday = new Date(Date.UTC(2026, 10, 27));
-    assert.notStrictEqual(getWeeklyTrend(friday).id, getWeeklyTrend(nextFriday).id);
-    assert.strictEqual(getWeeklyTrend(friday).id, getWeeklyTrend(new Date(Date.UTC(2026, 10, 26))).id);
+  it('gives the same songs the same trend, whatever week it is', () => {
+    assert.strictEqual(trendForSeed('NEON-90').id, trendForSeed('NEON-90').id);
+    const dealt = new Set(Array.from({ length: 200 }, (_, i) => trendForSeed(`SEED-${i}`).id));
+    assert.strictEqual(dealt.size, WEEKLY_TRENDS.length);
   });
 });
 

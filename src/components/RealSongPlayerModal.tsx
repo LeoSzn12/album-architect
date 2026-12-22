@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import {
@@ -14,7 +14,6 @@ import {
   resolveBestSource,
   getAvailableSources,
 } from '@/lib/musicBridge';
-import { playSongPreview, stopSongPreview } from '@/lib/audioEngine';
 import {
   X,
   Play,
@@ -32,28 +31,14 @@ import { useModalA11y } from '@/hooks/useModalA11y';
 import { useSpotifyPlayer } from '@/hooks/useSpotifyPlayer';
 
 export const RealSongPlayerModal: React.FC = () => {
-  const { isPlayerModalOpen, closeRealSongPlayer, selectedRealSong, audioSourcePreference, setAudioSourcePreference, draftedTracks, playNextDraftedTrack, playPrevDraftedTrack, audioEnabled } = useDraftStore(useShallow((s) => ({ isPlayerModalOpen: s.isPlayerModalOpen, closeRealSongPlayer: s.closeRealSongPlayer, selectedRealSong: s.selectedRealSong, audioSourcePreference: s.audioSourcePreference, setAudioSourcePreference: s.setAudioSourcePreference, draftedTracks: s.draftedTracks, playNextDraftedTrack: s.playNextDraftedTrack, playPrevDraftedTrack: s.playPrevDraftedTrack, audioEnabled: s.audioEnabled })));
-
-  const [isSynthPlaying, setIsSynthPlaying] = useState(false);
+  const { isPlayerModalOpen, closeRealSongPlayer, selectedRealSong, audioSourcePreference, setAudioSourcePreference, draftedTracks, playNextDraftedTrack, playPrevDraftedTrack } = useDraftStore(useShallow((s) => ({ isPlayerModalOpen: s.isPlayerModalOpen, closeRealSongPlayer: s.closeRealSongPlayer, selectedRealSong: s.selectedRealSong, audioSourcePreference: s.audioSourcePreference, setAudioSourcePreference: s.setAudioSourcePreference, draftedTracks: s.draftedTracks, playNextDraftedTrack: s.playNextDraftedTrack, playPrevDraftedTrack: s.playPrevDraftedTrack })));
 
   const spotify = useSpotifyPlayer();
 
   const { modalRef, handleBackdropClick, modalProps } = useModalA11y({
     isOpen: isPlayerModalOpen,
-    onClose: () => {
-      stopSongPreview();
-      setIsSynthPlaying(false);
-      closeRealSongPlayer();
-    },
+    onClose: closeRealSongPlayer,
   });
-
-  useEffect(() => {
-    // Stop synth on song change or modal close
-    queueMicrotask(() => setIsSynthPlaying(false));
-    return () => {
-      stopSongPreview();
-    };
-  }, [selectedRealSong?.id, isPlayerModalOpen]);
 
   useEffect(() => {
     // Auto-fallback: if the user's preferred source isn't available for this
@@ -80,19 +65,7 @@ export const RealSongPlayerModal: React.FC = () => {
   // Local snapshot so TS keeps narrowing inside nested JSX closures.
   const spState = spotify.currentState;
 
-  const handleToggleSynth = () => {
-    if (isSynthPlaying) {
-      stopSongPreview();
-      setIsSynthPlaying(false);
-    } else {
-      playSongPreview(selectedRealSong.audioSynthFreq, 6, audioEnabled);
-      setIsSynthPlaying(true);
-    }
-  };
-
   const handleSourceSwitch = (pref: typeof audioSourcePreference) => {
-    stopSongPreview();
-    setIsSynthPlaying(false);
     setAudioSourcePreference(pref);
   };
 
@@ -119,11 +92,9 @@ export const RealSongPlayerModal: React.FC = () => {
         <div className="relative p-6 bg-gradient-to-b from-[#181822] to-[#0e0e12] border-b border-white/[0.08] text-white flex flex-col gap-1">
           <button
             onClick={() => {
-              stopSongPreview();
-              setIsSynthPlaying(false);
               closeRealSongPlayer();
             }}
-            className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-zinc-300 hover:text-white transition cursor-pointer border border-white/[0.08]"
+            className="absolute top-4 right-4 w-11 h-11 flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-zinc-300 hover:text-white transition cursor-pointer border border-white/[0.08]"
             aria-label="Close player"
           >
             <X className="w-4 h-4" />
@@ -203,18 +174,6 @@ export const RealSongPlayerModal: React.FC = () => {
             <span>Apple Music</span>
           </button>
 
-          <button
-            onClick={() => handleSourceSwitch('synth')}
-            className={`flex-1 py-2 px-3 rounded-lg text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-2 ${
-              audioSourcePreference === 'synth'
-                ? 'bg-white text-black shadow-md'
-                : 'text-zinc-400 hover:text-white'
-            }`}
-            aria-label="Preview via Synth tone"
-          >
-            <Disc className="w-4 h-4 text-zinc-400" />
-            <span>Synth Tone</span>
-          </button>
         </div>
 
         {/* Active Player View Area */}
@@ -411,40 +370,7 @@ export const RealSongPlayerModal: React.FC = () => {
           )}
 
           {audioSourcePreference === 'synth' && (
-            <div className="w-full py-8 px-4 rounded-2xl bg-white/[0.03] border border-white/[0.08] flex flex-col items-center justify-center gap-4 text-center">
-              <div className="p-4 rounded-full bg-white/[0.06] border border-white/[0.1] text-zinc-300">
-                <Disc className={`w-10 h-10 ${isSynthPlaying ? 'animate-spin' : ''}`} />
-              </div>
-
-              <div>
-                <h4 className="text-sm font-extrabold text-white">Synthesized Frequency Tone</h4>
-                <p className="text-xs text-zinc-400 mt-1">
-                  Base: {selectedRealSong.audioSynthFreq} Hz • Pure oscillator audio
-                </p>
-              </div>
-
-              <button
-                onClick={handleToggleSynth}
-                className={`py-2.5 px-6 rounded-full font-extrabold text-xs flex items-center gap-2 transition-all cursor-pointer active:scale-95 ${
-                  isSynthPlaying
-                    ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse'
-                    : 'bg-white hover:bg-zinc-200 text-black shadow-lg'
-                }`}
-                aria-label={isSynthPlaying ? 'Stop synth tone' : 'Play synth tone'}
-              >
-                {isSynthPlaying ? (
-                  <>
-                    <Square className="w-4 h-4" />
-                    <span>Stop Synth</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="w-4 h-4 fill-current" />
-                    <span>Play Synth</span>
-                  </>
-                )}
-              </button>
-            </div>
+            <p className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-8 text-center text-sm font-bold text-zinc-300">No preview for this song. Open it in Apple Music, Spotify or YouTube.</p>
           )}
         </div>
 
@@ -453,8 +379,6 @@ export const RealSongPlayerModal: React.FC = () => {
           <div className="p-4 bg-[#09090c] border-t border-white/[0.08] flex items-center justify-between">
             <button
               onClick={() => {
-                stopSongPreview();
-                setIsSynthPlaying(false);
                 playPrevDraftedTrack();
               }}
               disabled={currentTrackIndex <= 0}
@@ -471,8 +395,6 @@ export const RealSongPlayerModal: React.FC = () => {
 
             <button
               onClick={() => {
-                stopSongPreview();
-                setIsSynthPlaying(false);
                 playNextDraftedTrack();
               }}
               disabled={currentTrackIndex >= draftedTracks.length - 1}

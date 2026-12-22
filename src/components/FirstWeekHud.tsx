@@ -6,13 +6,14 @@ import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { RIVALS } from '@/lib/firstWeek/rivals';
 import { RULE_CARDS } from '@/lib/firstWeek/ruleCards';
-import { getWeeklyTrend } from '@/lib/firstWeek/weeklyTrend';
+import { trendForSeed } from '@/lib/firstWeek/weeklyTrend';
+import { SongCover } from './SongCover';
 
-/** Rival, rule cards and this week's trend, shown above the pick pool. */
+/** Rival, rule cards and the trend for this draft, shown above the pick pool. */
 export const FirstWeekHud: React.FC = () => {
-  const { gameMode, rivalId, ruleCardIds, mysteryRoundIndex, currentRoundIndex, rivalPrePick } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, rivalId: s.rivalId, ruleCardIds: s.ruleCardIds, mysteryRoundIndex: s.mysteryRoundIndex, currentRoundIndex: s.currentRoundIndex, rivalPrePick: s.rivalPrePick })));
+  const { gameMode, rivalId, ruleCardIds, mysteryRoundIndex, currentRoundIndex, rivalPrePick, releaseSeed } = useDraftStore(useShallow((s) => ({ gameMode: s.gameMode, rivalId: s.rivalId, ruleCardIds: s.ruleCardIds, mysteryRoundIndex: s.mysteryRoundIndex, currentRoundIndex: s.currentRoundIndex, rivalPrePick: s.rivalPrePick, releaseSeed: s.releaseSeed })));
   const rival = RIVALS[rivalId];
-  const trend = React.useMemo(() => getWeeklyTrend(), []);
+  const trend = React.useMemo(() => trendForSeed(releaseSeed), [releaseSeed]);
   const isMysteryRound = mysteryRoundIndex === currentRoundIndex;
   const cards = ruleCardIds.map((id) => RULE_CARDS[id]).filter(Boolean);
 
@@ -34,7 +35,7 @@ export const FirstWeekHud: React.FC = () => {
               <TrendingUp className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" /> {trend.name}
             </span>
           </span>
-          <span className="flex items-center gap-1 text-xs font-bold text-zinc-500 flex-shrink-0">
+          <span className="flex items-center gap-1 text-xs font-bold text-zinc-400 flex-shrink-0">
             Rules <ChevronDown className="w-3.5 h-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
           </span>
         </summary>
@@ -45,14 +46,17 @@ export const FirstWeekHud: React.FC = () => {
           {cards.map((card) => (
             <div key={card.id}><div className="font-black text-amber-200">{card.name}</div><div className="text-zinc-300">{card.description}</div></div>
           ))}
-          <div><div className="font-black text-emerald-300">This week: {trend.name}</div><div className="text-zinc-400">{trend.description}</div></div>
+          <div><div className="font-black text-emerald-300">Trend: {trend.name}</div><div className="text-zinc-400">{trend.description}</div></div>
         </div>
       </details>
 
       {gameMode === 'draft' && rivalPrePick && rival && (
-        <div role="status" className="rounded-xl border border-rose-500/30 bg-rose-500/[0.08] px-3 py-2 text-xs text-zinc-200 animate-fade-in">
-          <span className="font-black text-rose-300">{rival.name} picked first this round</span> and took{' '}
-          <span className="font-bold text-white">{rivalPrePick.title}</span> by {rivalPrePick.artist}.<span className="hidden sm:inline"> {rival.pickReason(rivalPrePick)}</span>
+        <div role="status" className="flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/[0.08] p-1.5 pr-3 text-sm animate-fade-in">
+          <span className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-lg"><SongCover song={rivalPrePick} /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-bold text-rose-300">{rival.name} went first and took</span>
+            <span className="block truncate font-black text-white">{rivalPrePick.title}</span>
+          </span>
         </div>
       )}
 
@@ -60,7 +64,7 @@ export const FirstWeekHud: React.FC = () => {
         <div role="status" className="rounded-xl border border-violet-500/30 bg-violet-500/[0.08] px-3 py-2 text-xs text-zinc-200 flex items-center gap-2">
           <EyeOff className="w-4 h-4 text-violet-300 flex-shrink-0" aria-hidden="true" />
           <span>
-            <span className="font-black text-violet-200">Snippet Round.</span> Titles and covers are hidden. Play the snippets and pick by ear.
+            <span className="font-black text-violet-200">Snippet Round.</span> Listen, then pick by ear.
           </span>
         </div>
       )}

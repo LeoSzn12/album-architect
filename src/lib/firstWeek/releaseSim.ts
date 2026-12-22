@@ -93,7 +93,7 @@ export function simulateRelease(input: ReleaseInput): ReleaseResult {
   const low = round1k(projected * (1 - RANGE));
   const high = round1k(projected * (1 + RANGE));
 
-  const random = createSeededRandom(`${seedKey}::${tracks.map((track) => track.song.id).join('|')}`);
+  const random = createSeededRandom(`${seedKey}::${tracks.map((track) => track.song.id).sort().join('|')}`);
   const finalUnits = round1k(Math.min(high, Math.max(low, projected * (0.93 + random() * 0.14))));
 
   const weights = DAY_SHARES.map((dayShare) => dayShare * (0.9 + random() * 0.2));
