@@ -165,9 +165,13 @@ export function BiddingWar({ catalogs, sound, home, siteUrl }: BiddingWarProps) 
     stop();
     if (!inHistory.current) {
       // The friend's link leaves the address, so Back and a reload don't ask twice.
-      window.history.replaceState(window.history.state, '', window.location.pathname);
-      window.history.pushState(window.history.state, '', window.location.pathname);
-      inHistory.current = true;
+      try {
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+        window.history.pushState(window.history.state, '', window.location.pathname);
+        inHistory.current = true;
+      } catch {
+        // Some embedded pages have no address of their own. The Home button still works.
+      }
     }
     setPlay(next);
     window.scrollTo({ top: 0 });

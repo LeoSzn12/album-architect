@@ -128,6 +128,25 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
           await go.click();
           await playMatch(p.page, 'bid-preview', { cap: 6 });
           await finish(p, 'bidding war preview');
+
+          // The preview is opened inside a locked-down frame: no storage, no address.
+          const boxed = await phone();
+          await boxed.page.goto(`${origin}/terms/`);
+          const html = await (await boxed.page.request.get(`${origin}/bid-preview/`)).text();
+          await boxed.page.evaluate((source) => {
+            document.body.innerHTML = '';
+            const frame = document.createElement('iframe');
+            frame.setAttribute('sandbox', 'allow-scripts');
+            frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+            frame.srcdoc = source;
+            document.body.append(frame);
+          }, html);
+          const inside = boxed.page.frameLocator('iframe');
+          await inside.getByRole('button', { name: 'Start the bidding' }).click();
+          await inside.getByRole('button', { name: /^Put up / }).first().click();
+          await inside.getByText('SOLD', { exact: true }).waitFor({ timeout: 40000 });
+          check(true, 'bidding war preview: plays inside a locked-down frame');
+          await finish(boxed, 'bidding war preview in a frame');
         })]
       : []),
   ]);
