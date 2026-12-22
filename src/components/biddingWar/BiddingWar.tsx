@@ -656,7 +656,7 @@ function Auction({ play, setPlay, snippet, soundOn }: { play: Play; setPlay: (ne
         </ul>
         {match.sales.length < match.seats.length && (
           <p className="mt-auto rounded-2xl bg-white/[0.06] px-3 py-3 text-center text-sm font-bold text-zinc-100">
-            Longer bar, more sales. Leftover money is worth nothing.
+            Longer bar, more sales. Spend it all.
           </p>
         )}
       </section>
@@ -753,12 +753,12 @@ function Lot({
       {!table && <Seats match={match} active={lot.holder} />}
       <section className={`flex flex-1 flex-col items-center gap-2 rounded-3xl text-center ${GLOW[lot.holder]}`} aria-label={hidden ? 'Mystery song up for bids' : `${song.title} up for bids`}>
         {!table && <p className={`mt-2 min-h-9 rounded-full px-4 py-1.5 text-base font-black ${said ? 'bg-sky-400 text-black' : 'invisible'}`} role="status">{said || '.'}</p>}
-        <span className={`relative block ${table ? 'mt-3 w-[min(72vw,30dvh,20rem)]' : 'w-[min(66vw,28dvh,19rem)] [@media(min-height:760px)]:w-[min(66vw,31dvh,19rem)]'}`}>
+        <span className={`relative block ${table ? 'mt-3 w-[min(72vw,26dvh,20rem)] [@media(min-height:760px)]:w-[min(72vw,30dvh,20rem)]' : 'w-[min(66vw,26dvh,19rem)] [@media(min-height:760px)]:w-[min(66vw,31dvh,19rem)]'}`}>
           <Sleeve song={song} look={lookOf(match, song)} hidden={hidden} titled={!hidden} className="bid-drop aspect-square w-full rounded-3xl shadow-2xl shadow-rose-500/20" />
           <SlotIcons song={song} className="absolute -right-2 -top-2 rounded-full bg-black px-3 py-1.5 text-2xl leading-none" />
         </span>
         {!table && !isFull(match.seats[0]) && (
-          <span className="w-[min(66vw,28dvh,19rem)]">
+          <span className="w-[min(66vw,26dvh,19rem)] [@media(min-height:760px)]:w-[min(66vw,31dvh,19rem)]">
             <WorthBar seat={match.seats[0]} tone={SEATS[0].fill} song={song} hidden={hidden} className="h-2.5" />
           </span>
         )}

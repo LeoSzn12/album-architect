@@ -91,7 +91,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await finish(p, 'bidding war with friends');
     }),
     step('bidding war is kept through a reload and Back', async () => {
-      const p = await phone();
+      const p = await phone({ motion: 'no-preference' });
       const { page } = p;
       const go = await start(page, `${origin}/bid/`);
       await page.getByRole('button', { name: /Friends, one phone/ }).click();
