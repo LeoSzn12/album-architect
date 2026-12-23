@@ -1,0 +1,37 @@
+/**
+ * Real covers and song clips, each behind its own switch. Covers are off: the
+ * game draws its own sleeves. Clips are on in this draft, so the songs can be
+ * heard. With clips off, or when a clip can't be found, the game plays a beat
+ * it makes itself, and the rules stay the same.
+ */
+export const REAL_COVERS: boolean = false;
+export const SONG_CLIPS: boolean = true;
+
+/** Seconds into a song when the first letters of its name show, and between the ones after it. */
+export const FIRST_LETTERS = 2.2;
+const NEXT_LETTER = 0.7;
+
+/** The part of a title that fits on a sleeve: no "(Remix)" and no second half after a slash. */
+export function sleeveTitle(title: string): string {
+  const short = title.split(' / ')[0].replace(/\s*[([].*$/, '').trim();
+  return short || title;
+}
+
+/** How many steps of the name are showing: 0 is none, 1 is the first letters. */
+export const nameSteps = (seconds: number) => (seconds < FIRST_LETTERS ? 0 : 1 + Math.floor((seconds - FIRST_LETTERS) / NEXT_LETTER));
+
+/**
+ * The song's name with letters missing. Nothing shows at step 0, then the
+ * first letter of every word, then one more letter each step.
+ */
+export function maskedTitle(title: string, steps: number): string {
+  const letters = [...sleeveTitle(title)];
+  const isLetter = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char);
+  const first = letters.map((char, at) => isLetter(char) && !(at > 0 && /[\p{L}\p{N}'’.]/u.test(letters[at - 1])));
+  const later = letters.flatMap((char, at) => (isLetter(char) && !first[at] ? [at] : []));
+  // Every third letter first, so the ones that turn over are spread out.
+  const order = [0, 1, 2].flatMap((start) => later.filter((_, at) => at % 3 === start));
+  // At least one letter stays hidden until the song is sold.
+  const open = new Set(order.slice(0, Math.max(0, Math.min(steps - 1, later.length - 1))));
+  return letters.map((char, at) => (!isLetter(char) || (first[at] && steps > 0) || open.has(at) ? char : '_')).join('');
+}
