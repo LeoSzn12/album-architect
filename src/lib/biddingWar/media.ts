@@ -1,10 +1,10 @@
 /**
- * Real covers and song clips, each behind its own switch. Covers are off: the
- * game draws its own sleeves. Clips are on in this draft, so the songs can be
- * heard. With clips off, or when a clip can't be found, the game plays a beat
- * it makes itself, and the rules stay the same.
+ * Real covers and song clips, each behind its own switch, both on while friends
+ * try the game. With covers off, or when no album matches for sure, the game
+ * draws its own sleeve. With clips off, or when a clip can't be found, it plays
+ * a beat it makes itself. The rules stay the same either way.
  */
-export const REAL_COVERS: boolean = false;
+export const REAL_COVERS: boolean = true;
 export const SONG_CLIPS: boolean = true;
 
 /** Seconds into a song when the first letters of its name show, and between the ones after it. */

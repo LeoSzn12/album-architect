@@ -3,9 +3,9 @@
 import { useState, type ReactNode } from 'react';
 import { useCover } from '@/components/artistMode/useCover';
 import type { ArtistSong } from '@/lib/artistMode/types';
-import { REAL_COVERS, sleeveTitle } from '@/lib/biddingWar/media';
+import { REAL_COVERS } from '@/lib/biddingWar/media';
 
-/** Sleeve colors: ground, shape, title. */
+/** Sleeve colors: ground, shape, text. */
 export const INKS: [string, string, string][] = [
   ['#ff5a3c', '#ffd166', '#2b0a05'],
   ['#1f4fe0', '#9fd0ff', '#ffffff'],
@@ -41,38 +41,25 @@ const ART: ((a: string, b: string) => ReactNode)[] = [
 
 export interface SleeveProps {
   song: ArtistSong;
-  /** Where the song sits on the board. Neighbors get different colors and drawings. */
+  /** Where the song sits in the match. Neighbors get different colors and drawings. */
   look: number;
-  hidden?: boolean;
-  titled?: boolean;
   className?: string;
 }
 
-/** A song's sleeve, drawn by the game. The mystery song shows only a question mark. */
-export function Sleeve({ song, look, hidden = false, titled = false, className = '' }: SleeveProps) {
-  const [ground, shape, ink] = hidden ? ['#ffffff', '#ff4d6d', '#16060c'] : INKS[look % INKS.length];
+/**
+ * A song's sleeve: the album's real cover once it is found, on top of one the
+ * game draws itself. Only for songs whose name is out, since a cover gives a
+ * song away. Without a sure match, the drawing stays.
+ */
+export function Sleeve({ song, look, className = '' }: SleeveProps) {
+  const [ground, shape] = INKS[look % INKS.length];
   const art = ART[(look * 5 + Math.floor(look / INKS.length)) % ART.length];
-  const title = sleeveTitle(song.title);
-  const longest = Math.max(...title.split(' ').map((word) => word.length));
-  const size = Math.min(title.length > 22 ? 10.5 : title.length > 13 ? 12.5 : title.length > 8 ? 15 : 19, 105 / longest);
   return (
-    <span aria-hidden="true" className={`relative block overflow-hidden ${className}`} style={{ background: ground, containerType: 'inline-size' }}>
+    <span aria-hidden="true" className={`relative block overflow-hidden ${className}`} style={{ background: ground }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
-        {hidden ? (
-          <text x="50" y={titled ? 62 : 78} textAnchor="middle" fontSize={titled ? 66 : 84} fontWeight="900" fill={shape}>?</text>
-        ) : (
-          <g transform={titled ? undefined : 'translate(0 17)'}>{art(ground, shape)}</g>
-        )}
+        <g transform="translate(0 17)">{art(ground, shape)}</g>
       </svg>
-      {titled && (
-        <span
-          className="absolute inset-x-0 bottom-0 px-[7%] pb-[6%] pt-[3%] text-left font-black leading-[1.1] tracking-tight [overflow-wrap:anywhere]"
-          style={{ color: ink, background: ground, minHeight: '38cqw', display: 'flex', alignItems: 'flex-end', fontSize: `max(${longest >= 9 ? 12 : 13}px, ${hidden ? 15 : size}cqw)` }}
-        >
-          <span className="line-clamp-3">{hidden ? 'Mystery' : title}</span>
-        </span>
-      )}
-      {REAL_COVERS && !hidden && <RealCover song={song} />}
+      {REAL_COVERS && <RealCover song={song} />}
     </span>
   );
 }

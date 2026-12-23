@@ -1,5 +1,7 @@
+import { findSongCover } from '@/components/artistMode/useCover';
+import { loadCover, storyCoverSrc } from '@/lib/firstWeek/shareImage';
 import { units } from '@/lib/biddingWar/challenge';
-import { sleeveTitle } from '@/lib/biddingWar/media';
+import { REAL_COVERS, sleeveTitle } from '@/lib/biddingWar/media';
 import { albumSales, revealOrder, songSales, type Match } from '@/lib/biddingWar/rules';
 import { INKS } from './Sleeve';
 import { lookOf } from './parts';
@@ -45,7 +47,14 @@ export async function resultCard(match: Match): Promise<Blob | null> {
   write(`${match.artist.name} ${units(match.record.units)}, ${match.record.album} ${match.record.year}`, line > 700 ? 1020 : line, 625, 40, '#fcd34d', 900);
   pen.textAlign = 'left';
 
-  revealOrder(match.seats[0]).reverse().forEach((win, row) => {
+  const album = revealOrder(match.seats[0]).reverse();
+  const covers = await Promise.all(
+    album.map(async (win) => {
+      const url = REAL_COVERS ? await Promise.race([findSongCover(win.song), new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))]) : null;
+      return url ? loadCover(storyCoverSrc(url)) : null;
+    }),
+  );
+  album.forEach((win, row) => {
     const y = 680 + row * 112;
     const [ground, shape] = INKS[lookOf(match, win.song) % INKS.length];
     pen.fillStyle = ground;
@@ -54,6 +63,8 @@ export async function resultCard(match: Match): Promise<Blob | null> {
     pen.beginPath();
     pen.arc(106, y + 46, 26, 0, Math.PI * 2);
     pen.fill();
+    const cover = covers[row];
+    if (cover) pen.drawImage(cover, 60, y, 92, 92);
     write(`${sleeveTitle(win.song.title)}`, 180, y + 62, 48, '#ffffff', 540);
     pen.textAlign = 'right';
     write(`$${win.price}`, 850, y + 62, 44, '#a1a1aa', 100);

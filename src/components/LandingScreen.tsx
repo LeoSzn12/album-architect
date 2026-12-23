@@ -11,6 +11,7 @@ import { CATEGORIES } from '@/lib/firstWeek/categories';
 import type { ChallengeTheme, GameMode } from '@/types/draft';
 import { ALBUM_SLOTS, BUDGET_SLOTS, DRAFT_SLOTS, EP_SLOTS } from '@/data/slots';
 import { SongCover } from './SongCover';
+import { OutsellReturn } from './biddingWar/outsellReturn';
 
 interface LandingScreenProps {
   onStart: (theme: ChallengeTheme, mode: GameMode) => void;
@@ -77,6 +78,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
 
   return (
     <div className="w-full flex flex-col items-center gap-8 py-2 sm:py-10">
+      <OutsellReturn className="self-start" />
       {/* Hero */}
       <section aria-labelledby="landing-title" className="flex w-full max-w-3xl flex-col items-center gap-5 text-center">
         <div className="hidden sm:flex h-16 w-16 items-center justify-center rounded-3xl border border-white/20 bg-gradient-to-br from-rose-600 via-rose-700 to-zinc-950 shadow-2xl shadow-rose-950/40">

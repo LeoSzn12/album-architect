@@ -149,6 +149,17 @@ function fetchCover(song: ArtistSong): Promise<string | null> {
   return promise;
 }
 
+/** Finds a cover ahead of time, or for a picture: the link, or null when no album matches for sure. */
+export async function findSongCover(song: ArtistSong): Promise<string | null> {
+  const key = albumKey(song);
+  wanted.set(key, (wanted.get(key) ?? 0) + 1);
+  try {
+    return await fetchCover(song);
+  } finally {
+    wanted.set(key, Math.max(0, (wanted.get(key) ?? 1) - 1));
+  }
+}
+
 /** The song's album cover link once found, or null while looking or if none was found. */
 export function useCover(song: ArtistSong): string | null {
   const key = albumKey(song);
