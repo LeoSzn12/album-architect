@@ -626,14 +626,6 @@ function Setup({
 
       {saved && <ResumeCard saved={saved} onResume={onResume} />}
 
-      <Link href="/bid/" className="flex min-h-16 items-center gap-3 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-400 px-4 py-3 text-black transition active:scale-[0.99]">
-        <span className="text-3xl" aria-hidden="true">💸</span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[17px] font-black">New: Bidding war</span>
-          <span className="block text-sm font-bold">Hear it, grab it, outsell the artist</span>
-        </span>
-      </Link>
-
       {todays && today && (
         <button
           type="button"
