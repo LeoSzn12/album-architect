@@ -23,8 +23,8 @@ const newSeed = () => `${Date.now().toString(36)}-${Math.random().toString(36).s
 export interface BiddingWarProps {
   catalogs: ArtistCatalog[];
   sound: { enabled: boolean; toggle: () => void };
-  /** The way out, on the first screen. */
-  home?: ReactNode;
+  /** The other games, on the first screen. */
+  menu?: ReactNode;
   /** One short line under the artists, for a build that has something to say. */
   note?: string;
   /** The site's address for challenge links, or null where links can't open the game. */
@@ -32,7 +32,7 @@ export interface BiddingWarProps {
 }
 
 /** Bidding war: hear a song, grab it before they do, and outsell the artist's real best week. */
-export function BiddingWar({ catalogs, sound, home, note, siteUrl }: BiddingWarProps) {
+export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarProps) {
   const [mode, setMode] = useState<Mode>('computer');
   const [level, setLevel] = useState<Level>('normal');
   const [names, setNames] = useState<string[]>(['', '']);
@@ -142,7 +142,7 @@ export function BiddingWar({ catalogs, sound, home, note, siteUrl }: BiddingWarP
           {play ? (
             <button type="button" onClick={leave} className="min-h-11 rounded-full border border-white/10 px-4 text-sm font-bold text-zinc-200">🏠 Home</button>
           ) : (
-            home ?? <span />
+            <span className="text-sm font-black text-white">First Week</span>
           )}
           <span className="flex items-center gap-1">
             {play && <span className="text-sm font-black text-amber-300">🏆 {units(play.match.record.units)}</span>}
@@ -151,6 +151,7 @@ export function BiddingWar({ catalogs, sound, home, note, siteUrl }: BiddingWarP
             </button>
           </span>
         </nav>
+        {!play && !challenge && menu}
         {!play && challenge && <Challenged challenge={challenge} onStart={() => accept(challenge)} onSkip={() => setChallenge(null)} />}
         {!play && !challenge && (
           <Setup catalogs={catalogs} mode={mode} setMode={setMode} level={level} setLevel={setLevel} names={names} setNames={setNames} slow={slow} setSlow={setSlow} saved={saved} note={note} onResume={resume} onStart={start} />

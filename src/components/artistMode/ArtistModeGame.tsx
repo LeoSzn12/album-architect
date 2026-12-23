@@ -107,6 +107,7 @@ import { useDraftStore } from '@/store/useDraftStore';
 import { ROLE_ICON, barWidth, hypeIcon, initialsOf, marketIcon, shortReason } from '@/lib/artistMode/visuals';
 import { albumQuery } from '@/lib/artistMode/albumCover';
 import { useCover } from './useCover';
+import { OutsellReturn, useCameFromOutsell } from '@/components/biddingWar/outsellReturn';
 import { useSnippet, type SnippetStatus } from './useSnippet';
 
 const LEVELS: { id: CpuLevel; label: string; detail: string }[] = [
@@ -346,6 +347,24 @@ export function ArtistModeGame() {
     else begin(startMatch(ready, level, new Date(), newSeed()));
   };
 
+  // "/artist/#daily" opens today's artist and "/artist/#party" the names for one phone. A draft
+  // left on this device is asked about first, as with any new start.
+  useEffect(() => {
+    const way = window.location.hash;
+    if (way !== '#daily' && way !== '#party') return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const draft = loadSavedDraft();
+    const resumed = draft ? resumeDraft(draft, ARTIST_CATALOGS) : null;
+    const picks = resumed?.kind === 'party' ? resumed.party.moves.length : resumed?.match.player.length ?? 0;
+    queueMicrotask(() => {
+      if (way === '#party') setMode('party');
+      else if (picks > 0) setReplacing({ go: startDaily });
+      else startDaily();
+    });
+    // Only the address the page opened with counts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const beginParty = (next: PartyMatch) => {
     enter();
     setStandings(null);
@@ -534,6 +553,7 @@ function useSettled(): boolean {
 
 function BackToFirstWeek() {
   const settled = useSettled();
+  if (useCameFromOutsell()) return <OutsellReturn />;
   return (
     <Link href="/" className={`flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white ${settled ? '' : 'pointer-events-none'}`}>
       <ChevronLeft className="h-4 w-4" aria-hidden="true" /> First Week

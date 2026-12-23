@@ -110,6 +110,12 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
     else playCrowdCheerSound(soundOn);
   }, [done, outsold, vsCpu, winner, soundOn, onDone]);
 
+  // The picture for the group chat is drawn ahead, because a phone only opens its share sheet right after a tap.
+  const picture = useRef<Promise<Blob | null> | null>(null);
+  useEffect(() => {
+    if (done && vsCpu) picture.current ??= resultCard(match).catch(() => null);
+  }, [done, vsCpu, match]);
+
   const [tab, setTab] = useState(star);
   const [name, setName] = useState('');
   const [sent, setSent] = useState<string | null>(null);
@@ -120,7 +126,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
       setSent(`"${dare(match)}" The link works once this is on the site.`);
       return;
     }
-    const outcome = await shareArtistResult(`${dare(match)} ${link}`, await resultCard(match), 'first-week.png');
+    const outcome = await shareArtistResult(`${dare(match)} ${link}`, await (picture.current ?? null), 'first-week.png');
     if (outcome === 'shared' || outcome === 'copied') countPlay('challenge-sent');
     setSent(outcome === 'copied' ? 'Copied. Paste it in your group chat.' : outcome === 'failed' ? link : null);
   };
@@ -162,8 +168,9 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
                   if (!win || (vsCpu && index !== 0)) return null;
                   return (
                     <span key={index} className="flex w-full flex-col items-center gap-1.5">
-                      <Sleeve song={win.song} look={lookOf(match, win.song)} titled className={`aspect-square rounded-2xl ${vsCpu ? 'w-[min(48vw,12rem)]' : 'w-full max-w-36'}`} />
-                      <span className={`font-black tabular-nums ${vsCpu ? 'text-5xl' : match.seats.length > 3 ? 'text-lg' : 'text-2xl'} ${SEATS[index].text}`}>+{units(songSales(match, win.song))}</span>
+                      <Sleeve song={win.song} look={lookOf(match, win.song)} className={`aspect-square rounded-2xl ${vsCpu ? 'w-[min(48vw,12rem)]' : 'w-full max-w-36'}`} />
+                      <span className={`w-full truncate font-black text-white ${vsCpu ? 'text-2xl' : 'text-sm'}`}>{win.song.title}</span>
+                      <span className={`font-black leading-none tabular-nums ${vsCpu ? 'text-5xl' : match.seats.length > 3 ? 'text-lg' : 'text-2xl'} ${SEATS[index].text}`}>+{units(songSales(match, win.song))}</span>
                     </span>
                   );
                 })}

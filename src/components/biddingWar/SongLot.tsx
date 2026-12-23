@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArtistSong } from '@/lib/artistMode/types';
+import { findSongCover } from '@/components/artistMode/useCover';
 import { playCrowdCheerSound, playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
-import { nameSteps, sleeveTitle } from '@/lib/biddingWar/media';
+import { REAL_COVERS, nameSteps } from '@/lib/biddingWar/media';
 import { bid, canBid, current, dropsLeft, hammer, isFull, openSpots, SPOTS, tierOf, type Match, type Sale } from '@/lib/biddingWar/rules';
 import { hearsAt, hunch, limitFor, thinkingTime } from '@/lib/biddingWar/rival';
 import { CPU, NameTiles, SEATS, Seats, TIERS, Vinyl, lookOf, useVisible, type Play } from './parts';
@@ -110,6 +111,8 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
       live.current.started = true;
       planRival();
       setSound(kind);
+      // Fetched out of sight, so the cover is there the moment the name is, and never before.
+      if (REAL_COVERS) void findSongCover(song).then((url) => { if (url) new Image().src = url; });
     });
     return () => {
       gone = true;
@@ -158,11 +161,11 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
         {vsCpu && <Seats match={match} holder={sale.holder} />}
         <button type="button" onClick={() => onNext(match)} aria-label="Next song" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
           <span className="relative block w-[min(58vw,15rem)]">
-            <Sleeve song={song} look={lookOf(match, song)} titled className="bid-flip aspect-square w-full rounded-2xl shadow-2xl" />
+            <Sleeve song={song} look={lookOf(match, song)} className="bid-flip aspect-square w-full rounded-2xl shadow-2xl" />
             <span className={`bid-stamp absolute -bottom-3 -right-4 rounded-lg px-3 py-1 text-2xl font-black ${tier.className}`}>{tier.label}</span>
           </span>
-          <span className={sleeveTitle(song.title) === song.title ? 'sr-only' : 'mt-2 block text-2xl font-black leading-tight text-white'} role="status">{song.title}</span>
-          <span className={`mt-2 block text-4xl font-black leading-none ${buyer?.text ?? 'text-zinc-400'}`}>
+          <span className="mt-2 block text-balance text-3xl font-black leading-tight text-white" role="status">{song.title}</span>
+          <span className={`block text-4xl font-black leading-none ${buyer?.text ?? 'text-zinc-400'}`}>
             {sale.holder === null ? 'No takers' : vsCpu && sale.holder === 0 ? `${steal ? 'Stolen' : 'Yours'} for $${sale.price}` : `${match.seats[sale.holder].name}, $${sale.price}`}
           </span>
           {sale.byEar && !(vsCpu && sale.holder === CPU) && (

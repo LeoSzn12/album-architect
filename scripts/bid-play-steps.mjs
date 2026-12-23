@@ -82,15 +82,16 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await shot(p.page, 'bid-setup', true);
       await pick(p.page);
       await shot(p.page, 'bid-intro');
+      // The picture is drawn as soon as the match ends, so listen for it before that.
+      await p.page.evaluate(() => {
+        const draw = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function (...args) { window.__card = this.toDataURL('image/jpeg', 0.6); return draw.apply(this, args); };
+      });
       await drop(p.page).click();
       await playMatch(p.page, 'bid-cpu');
       await p.page.getByRole('button', { name: /^Play / }).first().click();
       await p.page.getByRole('button', { name: /^Stop / }).waitFor();
       await p.page.getByPlaceholder('Your name').fill('Maya');
-      await p.page.evaluate(() => {
-        const draw = HTMLCanvasElement.prototype.toBlob;
-        HTMLCanvasElement.prototype.toBlob = function (...args) { window.__card = this.toDataURL('image/jpeg', 0.6); return draw.apply(this, args); };
-      });
       await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
       await p.page.getByText('Copied').waitFor();
       const card = await p.page.evaluate(() => window.__card ?? '');
@@ -123,13 +124,56 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       for (let song = 0; song < 4 && !heard; song += 1) {
         await bidOn(page).and(page.locator(':enabled')).click();
         check((await page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear: the first bid can come before the name');
+        if (song === 0) check((await page.locator('main img').count()) === 0, 'bidding war by ear: no cover on the page while the name is hidden');
         await next(page).waitFor({ timeout: 30_000 });
         heard = await page.getByText('By ear').count();
-        if (heard) { await page.waitForTimeout(500); await shot(page, 'bid-by-ear'); }
+        if (heard) {
+          await page.waitForTimeout(500);
+          check((await next(page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
+          await shot(page, 'bid-by-ear');
+        }
         await next(page).click();
       }
       check(heard > 0, 'bidding war by ear: a clip played and the song counts as bought by ear');
       await finish(p, 'bidding war by ear');
+    }),
+    step('bidding war menu', async () => {
+      const p = await phone({ motion: 'no-preference' });
+      const { page } = p;
+      const menu = page.getByRole('navigation', { name: 'More games' });
+      const back = page.getByRole('link', { name: 'Outsell' });
+      const title = page.getByRole('heading', { name: /Who can you/ });
+      // Nobody who opens the other games by themselves sees the unlisted page.
+      for (const way of ['/', '/artist/']) {
+        await page.goto(`${origin}${way}`);
+        await page.getByRole('heading', { level: 1 }).first().waitFor();
+        await page.waitForTimeout(800);
+        check((await page.locator('a[href*="/bid"]').count()) === 0, `bidding war menu: ${way} has no link to the unlisted page`);
+      }
+      await open(page, `${origin}/bid/`);
+      await menu.getByRole('link', { name: 'Artist draft' }).click();
+      await page.getByRole('heading', { name: /One artist/ }).waitFor();
+      await shot(page, 'bid-menu-artist');
+      await back.click();
+      await title.waitFor();
+      await menu.getByRole('link', { name: 'Daily artist' }).click();
+      await page.getByRole('button', { name: /^Pick .* for \$/ }).first().waitFor();
+      await shot(page, 'bid-menu-daily');
+      await page.getByRole('button', { name: /^Home/ }).click();
+      await back.click();
+      await title.waitFor();
+      await menu.getByRole('link', { name: 'Pass the phone' }).click();
+      await page.getByPlaceholder('Player 1').waitFor();
+      await shot(page, 'bid-menu-party');
+      await page.goBack();
+      await title.waitFor();
+      await menu.getByRole('link', { name: 'Album draft' }).click();
+      await page.getByRole('heading', { name: /See how it sells/ }).waitFor();
+      await shot(page, 'bid-menu-album');
+      await back.click();
+      await title.waitFor();
+      check(true, 'bidding war menu: every game opens and leads back');
+      await finish(p, 'bidding war menu');
     }),
     step('bidding war with four friends', async () => {
       const p = await phone({ width: 360, height: 640 });

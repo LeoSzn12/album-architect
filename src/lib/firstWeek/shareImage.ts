@@ -63,7 +63,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
 const TILE_COLORS = [['#fa233b', '#7c3aed'], ['#f59e0b', '#db2777'], ['#0ea5e9', '#6366f1'], ['#10b981', '#0f766e']];
 
 /** Loads a cover for drawing. Covers that can't be read (network, no CORS) resolve to null. */
-function loadCover(src: string, timeoutMs = 2500): Promise<HTMLImageElement | null> {
+export function loadCover(src: string, timeoutMs = 2500): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
     image.crossOrigin = 'anonymous';
