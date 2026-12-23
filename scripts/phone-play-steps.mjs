@@ -32,6 +32,9 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
     }
   };
   const dropArtist = async (page) => {
+    // With nobody drafted as lead single, the player picks one before the album can drop.
+    const picked = page.getByRole('radio', { checked: true });
+    if (!(await picked.count())) await page.getByRole('radio').first().check({ force: true });
     await page.getByRole('button', { name: 'Drop the album' }).click();
     await page.getByRole('button', { name: /Challenge a friend|Send my score back/ }).waitFor();
   };
