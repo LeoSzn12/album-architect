@@ -7,7 +7,7 @@ import { makeBeat } from '../src/lib/biddingWar/beat.ts';
 import { challengeUrl, dare, readChallenge, units } from '../src/lib/biddingWar/challenge.ts';
 import { FIRST_LETTERS, maskedTitle, nameSteps, sleeveTitle } from '../src/lib/biddingWar/media.ts';
 import { finishAlone, hearsAt, hunch, limitFor, startingMoney, thinkingTime, type Level } from '../src/lib/biddingWar/rival.ts';
-import { BUDGET, SPOTS, albumSales, bid, canBid, current, dropCount, gotAway, hammer, isFull, isOver, maxBid, openSpots, pull, replay, revealOrder, songSales, standings, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
+import { BUDGET, SPOTS, albumSales, bid, canBid, current, dropCount, gotAway, hammer, isOver, maxBid, openSpots, pull, replay, revealOrder, songSales, standings, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
 import { packBid, unpackBid } from '../src/lib/biddingWar/savedBid.ts';
 
 const CATALOGS = ARTIST_CATALOGS.map(playableCatalog);
@@ -24,7 +24,7 @@ const sell = (match: Match, seat: number, price: number, blind = false) => {
 /** A whole match against the computer. The player pays up to `mine` for a song it knows. */
 function playOut(match: Match, level: Level, mine: (now: Match) => number): Match {
   let now = match;
-  while (!isOver(now) && !isFull(now.seats[0])) {
+  while (!isOver(now) && maxBid(now.seats[0]) > 0) {
     const song = current(now)!;
     const limits = [mine(now), limitFor(now, 1, song, level)];
     for (let turn = 0; ; turn = 1 - turn) {
@@ -82,6 +82,48 @@ test('bids go up a dollar at a time, nobody outbids themselves, and $1 stays bac
   assert.equal(sold.seats[match.lot.holder!].cash, 4);
 });
 
+test('a full album can still bid: the best five stay, and the match goes on to the last song', () => {
+  for (let round = 0; round < 20; round += 1) {
+    let match = solo(`full-${round}`, 'normal', CATALOGS[round % CATALOGS.length]);
+    const bought: number[] = [];
+    while (!isOver(match)) {
+      bought.push(songSales(match, current(match)!));
+      match = sell(match, 0, 1);
+      assert.deepEqual(match.seats[0].album.map((win) => songSales(match, win.song)).sort((a, b) => b - a), [...bought].sort((a, b) => b - a).slice(0, SPOTS));
+    }
+    assert.equal(match.sales.length, match.drops.length);
+    assert.equal(match.seats[0].cash, BUDGET - match.drops.length);
+  }
+  // With nothing left to spend, a full album is done.
+  let broke = solo('broke');
+  for (const price of [16, 1, 1, 1, 1]) broke = sell(broke, 0, price);
+  assert.equal(maxBid(broke.seats[0]), 0);
+  assert.equal(canBid(broke, 0), false);
+  assert.equal(isOver(broke), false);
+});
+
+test('the computer still has money for the big songs in the second half', () => {
+  // A player who lets the first four go used to get nearly every late smash with nobody bidding.
+  let smashes = 0;
+  let open = 0;
+  for (let round = 0; round < 240; round += 1) {
+    let match = solo(`late-${round}`, 'normal', CATALOGS[round % CATALOGS.length]);
+    while (!isOver(match) && maxBid(match.seats[0]) > 0) {
+      const song = current(match)!;
+      const smash = tierOf(match, song) === 'smash';
+      const wants = limitFor(match, 1, song, 'normal');
+      if (smash && match.sales.length >= match.drops.length / 2) {
+        smashes += 1;
+        if (maxBid(match.seats[1]) >= 2) open += 1;
+      }
+      const mine = match.sales.length < 4 ? 0 : smash ? 6 : 0;
+      const price = Math.min(Math.max(mine, wants), 1 + Math.min(mine, wants));
+      match = price < 1 ? hammer(match) : sell(match, mine > wants && maxBid(match.seats[0]) >= price ? 0 : 1, Math.min(price, maxBid(match.seats[mine > wants ? 0 : 1])));
+    }
+  }
+  assert.ok(open / smashes > 0.9, `it could bid on ${open} of ${smashes} late smashes`);
+});
+
 test('a song nobody wants goes by, and the match ends when the songs do', () => {
   let match = solo('quiet');
   while (!isOver(match)) match = hammer(match);
@@ -121,7 +163,7 @@ test('the computer keeps to its money, hears big songs sooner, and always fills 
       assert.ok(match.seats[1].album.length >= 4, `${level} ${round}: ${match.seats[1].album.length} songs`);
       for (const song of match.drops) {
         const at = hearsAt(match, song, level);
-        assert.ok(at > 0.5 && at < 7.5);
+        assert.ok(at > 0.5 && at < 11);
         assert.ok(hunch(match, song) <= 2);
       }
     }
@@ -200,7 +242,7 @@ test('a saved match comes back as it was, and a damaged one is dropped', () => {
   const raw = packBid({ match, mode: 'computer', level: 'hard', slow: true, toBeat: null, tries: 2 });
   const back = unpackBid(raw, CATALOGS)!;
   assert.deepEqual(back.match, match);
-  assert.equal(back.match.seats[1].cash, 19);
+  assert.equal(back.match.seats[1].cash, startingMoney('hard')[1] - 7);
   assert.equal(back.slow, true);
   assert.equal(back.tries, 2);
   const data = JSON.parse(raw);

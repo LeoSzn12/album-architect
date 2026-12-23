@@ -5,12 +5,12 @@
  * money and the spots I have left? A quicker ear than its own gets songs cheap.
  */
 import type { ArtistSong } from '../artistMode/types.ts';
-import { BUDGET, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, pull, type Match } from './rules.ts';
+import { BUDGET, SPOTS, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, pull, smallest, tierOf, type Match } from './rules.ts';
 
 export type Level = 'easy' | 'normal' | 'hard';
 
 /** The money each side starts with. The hard computer brings more, and you can see it. */
-export const startingMoney = (level: Level) => [BUDGET, level === 'hard' ? 26 : BUDGET];
+export const startingMoney = (level: Level) => [BUDGET, level === 'hard' ? 23 : BUDGET];
 
 interface Ear {
   /** Seconds before it knows the song: the best and the worst it does. */
@@ -19,12 +19,14 @@ interface Ear {
   taste: number;
   /** How strongly it saves its money for the big songs. */
   focus: number;
+  /** How much it holds back for the songs still to come. It won't win them all, so less than all of it. */
+  saves: number;
 }
 
 const EARS: Record<Level, Ear> = {
-  easy: { hears: [4, 7], taste: 0.5, focus: 1.5 },
-  normal: { hears: [2.2, 4.4], taste: 0.25, focus: 2.2 },
-  hard: { hears: [0.7, 2], taste: 0.05, focus: 2.4 },
+  easy: { hears: [3.4, 10], taste: 0.45, focus: 0.9, saves: 0.75 },
+  normal: { hears: [2.6, 9], taste: 0.3, focus: 1, saves: 0.7 },
+  hard: { hears: [1.8, 8], taste: 0.15, focus: 1.1, saves: 0.6 },
 };
 
 /** Seconds into the song when the computer knows what it is. Famous songs come quicker. */
@@ -39,20 +41,38 @@ export function hunch(match: Match, song: ArtistSong): number {
   return mood < 0.25 ? 2 : mood < 0.5 ? 1 : 0;
 }
 
-/** The most it pays for a song it knows. The same every time it is asked. */
+/** What an average song of each size pulls, next to what a record-breaking album needs from each of its five. */
+const TYPICAL = { smash: 1.25, hit: 0.78, deep: 0.35 };
+/** About how many of the songs in a match are smashes and hits. Anyone who has played a few knows this. */
+const MIX = { smash: 0.42, hit: 0.33 };
+
+/** How much a song adds to an album: all of it to an open spot past a dollar song's worth, or what it beats the smallest by. */
+function gain(match: Match, index: number, size: number): number {
+  const seat = match.seats[index];
+  const bar = match.record.units / (match.perPoint * SPOTS);
+  const floor = isFull(seat) ? pull(smallest(seat)!.song) / bar : TYPICAL.deep;
+  return Math.max(0, size - floor);
+}
+
+/**
+ * The most it pays for a song it knows. The same every time it is asked. It
+ * spreads its money over the good songs it expects, without knowing what comes
+ * next: a song is worth the share of its money that matches the share of the
+ * gain still to be had. So it keeps some back, and puts it all in at the end.
+ */
 export function limitFor(match: Match, index: number, song: ArtistSong, level: Level): number {
   const seat = match.seats[index];
-  if (isFull(seat)) return 0;
-  const { taste, focus } = EARS[level];
-  const typical = match.drops.reduce((sum, drop) => sum + pull(drop), 0) / match.drops.length;
-  const open = openSpots(seat);
-  const share = seat.cash / open;
-  let value = share * (pull(song) / typical) ** focus * 0.9 * (1 + (luck(match, `limit::${song.id}`) * 2 - 1) * taste);
+  const { taste, focus, saves } = EARS[level];
+  const bar = match.record.units / (match.perPoint * SPOTS);
+  const now = gain(match, index, pull(song) / bar) ** focus;
+  const after = dropsLeft(match) - 1;
+  const seen = (tier: 'smash' | 'hit') => match.sales.filter((_, at) => tierOf(match, match.drops[at]) === tier).length + (tierOf(match, song) === tier ? 1 : 0);
+  const coming = (tier: 'smash' | 'hit') => Math.min(after, Math.max(after * 0.15, match.drops.length * MIX[tier] - seen(tier)));
+  const later = coming('smash') * gain(match, index, TYPICAL.smash) ** focus + coming('hit') * gain(match, index, TYPICAL.hit) ** focus;
+  const spare = seat.cash - openSpots(seat);
+  let value = now > 0 ? 1 + ((spare * now) / (now + later * saves)) * (1 + (luck(match, `limit::${song.id}`) * 2 - 1) * taste) : 0;
   // Fewer songs left than it can be choosy about.
-  const slack = dropsLeft(match) - open;
-  if (slack <= 1) value = Math.max(value, 2);
-  // Money left over is worth nothing, so its last spot gets most of it.
-  if (open === 1 && pull(song) > typical * 0.9) value = Math.max(value, seat.cash * 0.75);
+  if (!isFull(seat) && dropsLeft(match) - openSpots(seat) <= 1) value = Math.max(value, 2);
   return Math.max(0, Math.min(maxBid(seat), Math.round(value)));
 }
 
@@ -62,14 +82,16 @@ export function thinkingTime(price: number, limit: number, random: () => number)
   return 0.5 + random() * 0.45 + strain ** 2 * 0.9;
 }
 
-/** You are done and it isn't: it takes the best of what is left, a dollar each. */
+/** You have nothing left to bid and it does: it takes every song that makes its album better, a dollar each. */
 export function finishAlone(match: Match, index: number): Match {
   let now = match;
   while (!isOver(now)) {
     const song = current(now)!;
+    const seat = now.seats[index];
     const left = now.drops.slice(now.sales.length);
     const better = left.filter((other) => pull(other) > pull(song)).length;
-    now = hammer(better < openSpots(now.seats[index]) ? bid(now, index, false) : now);
+    const wants = isFull(seat) ? pull(song) > pull(smallest(seat)!.song) : better < openSpots(seat);
+    now = hammer(wants ? bid(now, index, false) : now);
   }
   return now;
 }
