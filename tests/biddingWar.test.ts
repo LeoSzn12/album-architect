@@ -190,7 +190,7 @@ test('saving up for the big songs sells far more than bidding the same on everyt
     }
     return sum / 240;
   };
-  assert.ok(average((now) => (tierOf(now, current(now)!) === 'smash' ? 9 : 1)) > 1.3 * average(() => 4));
+  assert.ok(average((now) => ({ smash: 5, hit: 3, deep: 1 })[tierOf(now, current(now)!)]) > 1.3 * average(() => 4));
 });
 
 test('standings, the reveal order and the one that got away follow from the sales', () => {
