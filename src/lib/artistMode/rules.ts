@@ -29,13 +29,16 @@ export const RESHUFFLE_FEE = 3;
 /** Once per draft: pick any song still on the board, for this fee plus the song's price. */
 export const WILDCARD_FEE = 6;
 
-/** What a pick cost beyond the song: reshuffles and the Wildcard. */
-export function pickFees(pick: { reshuffles?: number; wildcard?: boolean }): number {
-  return (pick.reshuffles ?? 0) * RESHUFFLE_FEE + (pick.wildcard ? WILDCARD_FEE : 0);
+/** Each round opens with one song from your hand, played with its name hidden. Grab it by ear and it costs this, hit or not. */
+export const EAR_PRICE = 1;
+
+/** What a pick cost beyond the song's own price: reshuffles and the Wildcard, and what an ear pick saved. */
+export function pickFees(pick: { song: ArtistSong; reshuffles?: number; wildcard?: boolean; byEar?: boolean }): number {
+  return (pick.reshuffles ?? 0) * RESHUFFLE_FEE + (pick.wildcard ? WILDCARD_FEE : 0) + (pick.byEar ? EAR_PRICE - songPrice(pick.song) : 0);
 }
 
 /** Everything spent on an album: songs plus fees. */
-export function totalSpent(picks: { song: ArtistSong; reshuffles?: number; wildcard?: boolean }[]): number {
+export function totalSpent(picks: { song: ArtistSong; reshuffles?: number; wildcard?: boolean; byEar?: boolean }[]): number {
   return picks.reduce((sum, pick) => sum + songPrice(pick.song) + pickFees(pick), 0);
 }
 

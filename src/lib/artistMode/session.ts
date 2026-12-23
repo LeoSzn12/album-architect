@@ -14,7 +14,7 @@ import { CPU_LEVELS, affordableSongs, bestPlannedPick, chooseSong, type ArtistSt
 import { canStillFinish, dealHand, hasFreshHand } from './hand.ts';
 import { dealMarket, type ArtistMarket } from './market.ts';
 import { recommendForRole, type ArtistRecommendation } from './recommend.ts';
-import { ARTIST_BUDGET, ARTIST_ROLES, CPU_HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, songPrice, totalSpent } from './rules.ts';
+import { ARTIST_BUDGET, ARTIST_ROLES, CPU_HAND_SIZE, EAR_PRICE, RESHUFFLE_FEE, WILDCARD_FEE, maxAffordable, songPrice, totalSpent } from './rules.ts';
 import { bestLeadSingle, simulateArtistAlbum, type ArtistAlbumResult } from './scoring.ts';
 import type { ArtistCatalog, ArtistPick, ArtistSong } from './types.ts';
 
@@ -39,6 +39,8 @@ export interface ArtistMatch {
   reshuffles: number;
   /** Every song dealt to the player this round, so a redeal shows new ones first. */
   dealt: string[];
+  /** This round's mystery song has been heard or let go, and the hand is showing. */
+  heard?: boolean;
   /** How many others draft from the same songs; more than one only when the phone is passed around. */
   others?: number;
 }
@@ -149,9 +151,9 @@ export const CPU_RESHUFFLE_GAP: Record<CpuLevel, number> = { easy: 0, normal: 0.
 
 /** Deals the player a fresh hand for the current round. */
 function withFreshHand(match: ArtistMatch): ArtistMatch {
-  if (isDraftDone(match)) return { ...match, hand: [], reshuffles: 0, dealt: [] };
+  if (isDraftDone(match)) return { ...match, hand: [], reshuffles: 0, dealt: [], heard: false };
   const hand = dealPlayerHand(match, 0, new Set());
-  return { ...match, hand: hand.map((song) => song.id), reshuffles: 0, dealt: hand.map((song) => song.id) };
+  return { ...match, hand: hand.map((song) => song.id), reshuffles: 0, dealt: hand.map((song) => song.id), heard: false };
 }
 
 function dealPlayerHand(match: ArtistMatch, redeals: number, avoid: Set<string>): ArtistSong[] {
@@ -170,6 +172,32 @@ export function handSongs(match: ArtistMatch): ArtistSong[] {
   const byId = new Map(match.available.map((song) => [song.id, song]));
   return match.hand.map((id) => byId.get(id)).filter((song): song is ArtistSong => Boolean(song));
 }
+
+/**
+ * The song that opens the round: one from the hand, played with its name
+ * hidden. Null once it has been heard or the hand was redealt, or when there
+ * isn't EAR_PRICE to spend. The same hand always gives the same song.
+ */
+export function earSong(match: ArtistMatch): ArtistSong | null {
+  if (isDraftDone(match) || match.heard || match.reshuffles > 0) return null;
+  if (maxAffordable(playerMoney(match), roundsLeftAfter(match.round), match.available, match.others) < EAR_PRICE) return null;
+  return mysterySong(match);
+}
+
+/** Which song from the first hand of a round is its mystery song, heard already or not. */
+export function mysterySong(match: ArtistMatch): ArtistSong | null {
+  const roll = (song: ArtistSong) => createSeededRandom(`${match.matchSeed}::ear::${match.round}::${match.hand[0]}::${song.id}`)();
+  // Mostly songs made for this slot, with one of the others mixed in, so it's worth knowing which is which.
+  const role = ARTIST_ROLES[match.round].id;
+  const hand = handSongs(match);
+  const suits = hand.filter((entry) => entry.roles.includes(role));
+  const pool = suits.length >= 3 ? [...suits, ...hand.filter((entry) => !entry.roles.includes(role)).slice(0, Math.floor(suits.length / 3))] : hand;
+  const [song] = pool.map((entry) => ({ entry, at: roll(entry) })).sort((a, b) => a.at - b.at);
+  return song?.entry ?? null;
+}
+
+/** The mystery song has gone by: the hand shows, and everything is at its own price. */
+export const closeEar = (match: ArtistMatch): ArtistMatch => (match.heard ? match : { ...match, heard: true });
 
 /** Why a new hand isn't offered: the money, or nothing new left for this slot. */
 export function reshuffleBlock(match: ArtistMatch): 'money' | 'songs' | null {
@@ -258,6 +286,8 @@ export function songsForRound(match: ArtistMatch): ArtistSong[] {
 export interface PickOptions {
   /** Use the once-per-draft Wildcard: the song can be anywhere on the board. */
   wildcard?: boolean;
+  /** Take the song that opens the round for EAR_PRICE, before its name shows. */
+  byEar?: boolean;
 }
 
 /** True when the player may take this song now, from the hand or with the Wildcard. */
@@ -265,6 +295,7 @@ export function canTake(match: ArtistMatch, songId: string, options: PickOptions
   if (isDraftDone(match)) return false;
   const song = match.available.find((candidate) => candidate.id === songId);
   if (!song) return false;
+  if (options.byEar) return earSong(match)?.id === songId;
   if (options.wildcard) return wildcardSongs(match).some((entry) => entry.id === songId);
   return match.hand.includes(songId) && canAfford(match, song);
 }
@@ -282,6 +313,7 @@ export function takeAndAdvance(match: ArtistMatch, songId: string, options: Pick
     song,
     ...(match.reshuffles ? { reshuffles: match.reshuffles } : {}),
     ...(options.wildcard ? { wildcard: true } : {}),
+    ...(options.byEar ? { byEar: true } : {}),
   };
   let next: ArtistMatch = {
     ...match,

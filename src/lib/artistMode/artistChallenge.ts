@@ -63,10 +63,10 @@ export interface ArtistChallenge {
   /** The sender's name, cleaned. */
   from?: string;
   /**
-   * Reshuffles and Wildcard per round, in ARTIST_ROLES order. Left out when
-   * the sender used neither (and in links made before they existed).
+   * Reshuffles, Wildcard and ear picks per round, in ARTIST_ROLES order. Left out when
+   * the sender used none (and in links made before they existed).
    */
-  extras?: { reshuffles: number; wildcard: boolean }[];
+  extras?: { reshuffles: number; wildcard: boolean; byEar?: boolean }[];
   /**
    * Unsure songs the sender's device couldn't find in any store and left out,
    * as positions in the artist's full song list, so the friend plays the same board.
@@ -113,7 +113,7 @@ export function isValidWeekKey(value: string): boolean {
 
 // ── Link format ──
 // c = 1.<artistId>.<weekKey>.<matchSeed>.<level e|n|h>.<lead index 0-6>.<units>.<slug>_<slug>_..._<slug>[.<extras>]
-// extras (only when used) = one code per round joined by "-": reshuffle count, then "w" for the Wildcard. e.g. 0-1-0w-0-0-0-0
+// extras (only when used) = one code per round joined by "-": reshuffle count, then "w" for the Wildcard or "e" for a song grabbed by ear. e.g. 0-1-0w-0e-0-0-0
 // hidden (only when songs were left out) = "x" then song positions in base 36 joined by "-". e.g. x1k-2b
 // by = sender name (cleaned), kept apart so the main game's name rules apply.
 // Only [a-z0-9-._] go in c, so URLSearchParams leaves it readable.
@@ -130,12 +130,12 @@ export function encodeArtistChallenge(challenge: ArtistChallenge): string {
     Math.max(0, lead),
     Math.max(0, Math.round(challenge.claimedUnits)),
     slugs.join('_'),
-    ...(hasExtras(challenge.extras) ? [challenge.extras!.map((entry) => `${entry.reshuffles}${entry.wildcard ? 'w' : ''}`).join('-')] : []),
+    ...(hasExtras(challenge.extras) ? [challenge.extras!.map((entry) => `${entry.reshuffles}${entry.wildcard ? 'w' : entry.byEar ? 'e' : ''}`).join('-')] : []),
     ...(challenge.hidden?.length ? [`x${challenge.hidden.map((index) => index.toString(36)).join('-')}`] : []),
   ].join('.');
 }
 
-const hasExtras = (extras: ArtistChallenge['extras']) => Boolean(extras?.some((entry) => entry.reshuffles > 0 || entry.wildcard));
+const hasExtras = (extras: ArtistChallenge['extras']) => Boolean(extras?.some((entry) => entry.reshuffles > 0 || entry.wildcard || entry.byEar));
 
 function decodeHidden(value: string | undefined): number[] | null | undefined {
   if (value === undefined) return undefined;
@@ -149,8 +149,8 @@ function decodeHidden(value: string | undefined): number[] | null | undefined {
 function decodeExtras(value: string | undefined): ArtistChallenge['extras'] | null | undefined {
   if (value === undefined) return undefined;
   const codes = value.split('-');
-  if (codes.length !== ARTIST_ROLES.length || codes.some((code) => !/^\d(w)?$/.test(code))) return null;
-  const extras = codes.map((code) => ({ reshuffles: Number(code[0]), wildcard: code.endsWith('w') }));
+  if (codes.length !== ARTIST_ROLES.length || codes.some((code) => !/^(\dw?|0e)$/.test(code))) return null;
+  const extras = codes.map((code) => ({ reshuffles: Number(code[0]), wildcard: code.endsWith('w'), ...(code.endsWith('e') ? { byEar: true } : {}) }));
   if (extras.filter((entry) => entry.wildcard).length > 1) return null;
   return extras;
 }
@@ -263,7 +263,7 @@ export function challengeFromMatch(
   const byRole = ARTIST_ROLES.map((role) => match.player.find((pick) => pick.role === role.id));
   if (byRole.some((pick) => !pick)) return null;
   const name = cleanChallengerName(from);
-  const extras = byRole.map((pick) => ({ reshuffles: pick!.reshuffles ?? 0, wildcard: Boolean(pick!.wildcard) }));
+  const extras = byRole.map((pick) => ({ reshuffles: pick!.reshuffles ?? 0, wildcard: Boolean(pick!.wildcard), ...(pick!.byEar ? { byEar: true } : {}) }));
   return {
     version: ARTIST_CHALLENGE_VERSION,
     artistId: match.catalog.id,
@@ -306,6 +306,7 @@ export function resolveArtistChallenge(challenge: ArtistChallenge, catalogs: Art
       song: song!,
       ...(extra?.reshuffles ? { reshuffles: extra.reshuffles } : {}),
       ...(extra?.wildcard ? { wildcard: true } : {}),
+      ...(extra?.byEar ? { byEar: true } : {}),
     };
   });
   // Songs plus reshuffle and Wildcard fees must fit the $22, give or take a song
