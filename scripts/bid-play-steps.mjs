@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 /** Plays whole bidding war matches in the phone-sized browser, in real time. */
 
 /** A quiet real sound file, so a song's clip can play without asking a music store. */
@@ -84,8 +87,15 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await p.page.getByRole('button', { name: /^Play / }).first().click();
       await p.page.getByRole('button', { name: /^Stop / }).waitFor();
       await p.page.getByPlaceholder('Your name').fill('Maya');
+      await p.page.evaluate(() => {
+        const draw = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function (...args) { window.__card = this.toDataURL('image/jpeg', 0.6); return draw.apply(this, args); };
+      });
       await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
       await p.page.getByText('Copied').waitFor();
+      const card = await p.page.evaluate(() => window.__card ?? '');
+      check(card.length > 20_000, 'bidding war challenge: a picture of the result goes with the link');
+      fs.writeFileSync(path.join(process.argv[3] ?? 'shots', '00-bid-card.jpg'), Buffer.from(card.split(',')[1] ?? '', 'base64'));
       const link = ((await p.page.evaluate(() => window.__copied ?? '')).match(/https?:\/\/\S+/) ?? [''])[0];
       const friend = await phone({ width: 375, height: 640 });
       await friend.page.goto(link);

@@ -23,6 +23,10 @@ const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfA
 /** The longest a song waits for its clip before the beat starts instead. */
 const PATIENCE_MS = 1800;
 
+/** Songs whose real clip has played this visit. */
+const heard = new Set<string>();
+export const heardClip = (id: string) => heard.has(id);
+
 const reachable = () => SONG_CLIPS && (anyClip || misses < GIVE_UP);
 
 function clipFor(song: ArtistSong): Promise<string | null> {
@@ -127,8 +131,10 @@ export function useSongDeck(soundOn: boolean) {
         audio.muted = !loud.current;
         const started = await within(audio.play().then(() => true, () => false), Math.max(600, PATIENCE_MS - (Date.now() - began)));
         if (mine !== request.current) return null;
-        if (started) sound = 'clip';
-        else audio.pause();
+        if (started) {
+          sound = 'clip';
+          heard.add(song.id);
+        } else audio.pause();
       }
       if (sound === 'beat') playBeat(song);
       setPlaying({ id: song.id, sound });

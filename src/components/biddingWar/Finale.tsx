@@ -9,7 +9,7 @@ import { countPlay } from '@/lib/playCounter';
 import { CPU, SEATS, TIERS, lookOf, useVisible, type Play } from './parts';
 import { resultCard } from './shareCard';
 import { Sleeve } from './Sleeve';
-import type { SongDeck } from './useSongDeck';
+import { heardClip, type SongDeck } from './useSongDeck';
 
 const ROUND_MS = 2700;
 const LAST_ROUND_MS = 3400;
@@ -46,9 +46,9 @@ function SalesBar({ name, seat, value, most, line, big }: { name: string; seat: 
   const shown = useCountUp(value, 1100);
   return (
     <div>
-      <p className="flex items-baseline justify-between">
-        <span className="truncate text-base font-bold text-zinc-200">{name}</span>
+      <p className="flex items-baseline gap-2.5">
         <span className={`font-black leading-none tabular-nums ${big ? 'text-5xl' : 'text-3xl'} ${shown >= line ? 'text-amber-300' : SEATS[seat].text}`}>{units(shown)}</span>
+        <span className="truncate text-base font-bold text-zinc-200">{name}</span>
       </p>
       <span className={`mt-1.5 block overflow-hidden rounded-full bg-white/10 ${big ? 'h-8' : 'h-4'}`} aria-hidden="true">
         <span className={`block h-full rounded-full ${shown >= line ? 'bg-amber-300' : SEATS[seat].fill}`} style={{ width: `${(shown / most) * 100}%` }} />
@@ -156,14 +156,14 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
         <>
           <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
             {round > 0 && (
-              <div key={round} className={`bid-flip grid w-full justify-items-center gap-3 ${vsCpu ? '' : 'grid-cols-2'}`}>
+              <div key={round} className="bid-flip grid w-full justify-items-center gap-2" style={{ gridTemplateColumns: `repeat(${vsCpu ? 1 : match.seats.length}, minmax(0, 1fr))` }}>
                 {albums.map((album, index) => {
                   const win = album[round - 1];
                   if (!win || (vsCpu && index !== 0)) return null;
                   return (
                     <span key={index} className="flex w-full flex-col items-center gap-1.5">
-                      <Sleeve song={win.song} look={lookOf(match, win.song)} titled className={`aspect-square rounded-2xl ${vsCpu ? 'w-[min(48vw,12rem)]' : 'w-[min(26vw,7rem)]'}`} />
-                      <span className={`font-black tabular-nums ${vsCpu ? 'text-5xl' : 'text-2xl'} ${SEATS[index].text}`}>+{units(songSales(match, win.song))}</span>
+                      <Sleeve song={win.song} look={lookOf(match, win.song)} titled className={`aspect-square rounded-2xl ${vsCpu ? 'w-[min(48vw,12rem)]' : 'w-full max-w-36'}`} />
+                      <span className={`font-black tabular-nums ${vsCpu ? 'text-5xl' : match.seats.length > 3 ? 'text-lg' : 'text-2xl'} ${SEATS[index].text}`}>+{units(songSales(match, win.song))}</span>
                     </span>
                   );
                 })}
@@ -206,7 +206,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
                       <span className="flex items-center gap-2 text-sm font-bold text-zinc-300">
                         ${win.price}
                         <span className={`rounded px-1.5 text-xs font-black ${TIERS[tierOf(match, win.song)].className}`}>{TIERS[tierOf(match, win.song)].label}</span>
-                        {win.byEar && !(vsCpu && tab === CPU) && <span title="Bought before the name showed">👂</span>}
+                        {win.byEar && !(vsCpu && tab === CPU) && <span title="Bought before the name showed">{heardClip(win.song.id) ? '👂' : '🎲'}</span>}
                       </span>
                     </span>
                     <span className="text-xl font-black tabular-nums text-white">{units(songSales(match, win.song))}</span>

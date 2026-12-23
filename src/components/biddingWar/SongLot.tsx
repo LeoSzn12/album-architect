@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ArtistSong } from '@/lib/artistMode/types';
 import { playCrowdCheerSound, playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
-import { nameSteps } from '@/lib/biddingWar/media';
+import { nameSteps, sleeveTitle } from '@/lib/biddingWar/media';
 import { bid, canBid, current, dropsLeft, hammer, isFull, openSpots, SPOTS, tierOf, type Match, type Sale } from '@/lib/biddingWar/rules';
 import { hearsAt, hunch, limitFor, thinkingTime } from '@/lib/biddingWar/rival';
 import { CPU, NameTiles, SEATS, Seats, TIERS, Vinyl, lookOf, useVisible, type Play } from './parts';
@@ -22,6 +23,10 @@ interface Clock {
   deadline: number;
   span: number;
 }
+
+/** A smash for $4 or less, by a person. */
+const isSteal = (match: Match, sale: Sale, song: ArtistSong, vsCpu: boolean) =>
+  sale.holder !== null && !(vsCpu && sale.holder === CPU) && sale.price <= 4 && tierOf(match, song) === 'smash';
 
 /** One song: it plays, its name turns over letter by letter, and the last bid takes it. */
 export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; deck: SongDeck; soundOn: boolean; onSold: (match: Match) => void; onNext: (match: Match) => void }) {
@@ -92,8 +97,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
     setSale(last);
     onSold(next);
     playDraftLockSound(soundOn);
-    const mine = last.holder !== null && !(vsCpu && last.holder === CPU);
-    if (mine && last.price <= 4 && tierOf(next, song) === 'smash') playCrowdCheerSound(soundOn);
+    if (isSteal(next, last, song, vsCpu)) playCrowdCheerSound(soundOn);
   }, [onSold, soundOn, song, vsCpu]);
 
   // The song starts, then the clock does.
@@ -148,6 +152,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   if (sale) {
     const buyer = sale.holder === null ? null : SEATS[sale.holder];
     const tier = TIERS[tierOf(match, song)];
+    const steal = isSteal(match, sale, song, vsCpu);
     return (
       <>
         {vsCpu && <Seats match={match} holder={sale.holder} />}
@@ -156,9 +161,9 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
             <Sleeve song={song} look={lookOf(match, song)} titled className="bid-flip aspect-square w-full rounded-2xl shadow-2xl" />
             <span className={`bid-stamp absolute -bottom-3 -right-4 rounded-lg px-3 py-1 text-2xl font-black ${tier.className}`}>{tier.label}</span>
           </span>
-          <span className="mt-2 block text-2xl font-black leading-tight text-white" role="status">{song.title}</span>
-          <span className={`block text-4xl font-black leading-none ${buyer?.text ?? 'text-zinc-400'}`}>
-            {sale.holder === null ? 'No takers' : vsCpu && sale.holder === 0 ? `Yours for $${sale.price}` : `${match.seats[sale.holder].name}, $${sale.price}`}
+          <span className={sleeveTitle(song.title) === song.title ? 'sr-only' : 'mt-2 block text-2xl font-black leading-tight text-white'} role="status">{song.title}</span>
+          <span className={`mt-2 block text-4xl font-black leading-none ${buyer?.text ?? 'text-zinc-400'}`}>
+            {sale.holder === null ? 'No takers' : vsCpu && sale.holder === 0 ? `${steal ? 'Stolen' : 'Yours'} for $${sale.price}` : `${match.seats[sale.holder].name}, $${sale.price}`}
           </span>
           {sale.byEar && !(vsCpu && sale.holder === CPU) && (
             <span className="block rounded-full bg-white/10 px-4 py-1.5 text-base font-black text-white">{sound === 'clip' ? '👂 By ear' : '🎲 Blind buy'}</span>
