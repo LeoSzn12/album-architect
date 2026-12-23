@@ -14,7 +14,7 @@ function Preview() {
       catalogs={CATALOGS}
       sound={{ enabled, toggle: () => setEnabled((on) => !on) }}
       siteUrl={() => null}
-      home={<span className="text-[13px] font-bold text-zinc-300">Draft of the bidding war</span>}
+      note={process.env.NEXT_PUBLIC_STATIC_SITE === '1' ? undefined : "Songs can't play on this page, so beats stand in"}
     />
   );
 }

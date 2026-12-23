@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { BidGame } from '@/components/biddingWar/BidGame';
 
 export const metadata: Metadata = {
-  title: 'Bidding war',
-  description: "Outbid your friends for one artist's songs, fill five slots, then see whose album sells more.",
+  title: 'Outsell them',
+  description: "Hear a song, grab it before they do, and try to outsell the artist's real best first week.",
 };
 
 export default function BidPage() {

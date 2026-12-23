@@ -36,3 +36,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Play both games
         run: node scripts/phone-play.mjs out shots
+      - name: Show the bidding war screens
+        if: always()
+        run: |
+          node scripts/bid-preview/build.mjs out/bid-clips/index.html clips
+          for f in shots/*bid-*.jpg; do echo "SHOT $(basename "$f") $(base64 -w0 "$f")"; done
+          echo "PREVIEW $(gzip -9c out/bid-preview/index.html | base64 -w0)"
+          echo "CLIPS $(gzip -9c out/bid-clips/index.html | base64 -w0)"

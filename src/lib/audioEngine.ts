@@ -3,7 +3,7 @@
 let audioCtx: AudioContext | null = null;
 let lastHoverTime = 0;
 
-function getAudioContext(): AudioContext | null {
+export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
   if (!audioCtx) {
     const AudioContextClass =

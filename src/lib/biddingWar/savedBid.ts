@@ -4,39 +4,36 @@
  * again from them, so a damaged save can't open a broken game.
  */
 import type { ArtistCatalog } from '../artistMode/types.ts';
-import { BID_MAX_PLAYERS, BID_MIN_PLAYERS, BID_SLOTS, replaySales, startBidMatch, type BidMatch } from './auction.ts';
-import { readBidChallenge, type BidChallenge } from './challenge.ts';
-import type { BidLevel } from './rival.ts';
+import { readChallenge, type Challenge } from './challenge.ts';
+import { startingMoney, type Level } from './rival.ts';
+import { MAX_PLAYERS, MIN_PLAYERS, replay, startMatch, type Match } from './rules.ts';
 
-const KEY = 'first-week-bid-v1';
+const KEY = 'first-week-bid-v2';
 const TRIES_KEY = 'first-week-bid-tries-v1';
 
 export interface SavedBid {
-  match: BidMatch;
+  match: Match;
   mode: 'computer' | 'table';
-  level: BidLevel;
-  first: number;
+  level: Level;
   slow: boolean;
-  /** The number a friend sent, when this is their board. */
-  toBeat: BidChallenge | null;
-  /** Which go this is at a friend's board. */
+  /** The number a friend sent, when these are their songs. */
+  toBeat: Challenge | null;
+  /** Which go this is at a friend's songs. */
   tries: number;
 }
 
-export function packBid(game: SavedBid): string {
-  const { match, mode, level, first, slow, toBeat, tries } = game;
+export function packBid({ match, mode, level, slow, toBeat, tries }: SavedBid): string {
   return JSON.stringify({
-    v: 1,
-    artist: match.catalog.id,
+    v: 2,
+    artist: match.artist.id,
     seed: match.seed,
     names: match.seats.map((seat) => seat.name),
     mode,
     level,
-    first,
     slow,
     tries,
     from: toBeat?.search ?? null,
-    sales: match.sales.map(({ songId, holder, price, slot }) => [match.board.findIndex((song) => song.id === songId), holder, price, BID_SLOTS.findIndex((entry) => entry.id === slot)]),
+    sales: match.sales.map(({ holder, price, byEar }) => [holder ?? -1, price, byEar ? 1 : 0]),
   });
 }
 
@@ -44,17 +41,23 @@ export function unpackBid(raw: string | null, catalogs: ArtistCatalog[]): SavedB
   try {
     const data = JSON.parse(raw ?? 'null');
     const catalog = catalogs.find((entry) => entry.id === data?.artist);
-    if (data?.v !== 1 || !catalog || typeof data.seed !== 'string' || !Array.isArray(data.names) || !Array.isArray(data.sales)) return null;
-    if (!['computer', 'table'].includes(data.mode) || !['easy', 'normal', 'hard'].includes(data.level) || !Number.isInteger(data.first)) return null;
+    if (data?.v !== 2 || !catalog || typeof data.seed !== 'string' || !Array.isArray(data.names) || !Array.isArray(data.sales)) return null;
+    if (!['computer', 'table'].includes(data.mode) || !['easy', 'normal', 'hard'].includes(data.level)) return null;
     const names = data.names.map((name: unknown) => String(name).slice(0, 24));
-    if (names.length < BID_MIN_PLAYERS || names.length > BID_MAX_PLAYERS || (data.mode === 'computer' && names.length !== 2)) return null;
-    const fresh = startBidMatch(catalog, names, data.seed, data.first);
-    const match = replaySales(
-      fresh,
-      data.sales.map(([song, holder, price, slot]: number[]) => ({ songId: fresh.board[song].id, holder, price, slot: BID_SLOTS[slot].id })),
+    if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS || (data.mode === 'computer' && names.length !== 2)) return null;
+    const match = replay(
+      startMatch(catalog, names, data.seed, data.mode === 'computer' ? startingMoney(data.level) : []),
+      data.sales.map(([holder, price, byEar]: number[]) => ({ holder: holder === -1 ? null : holder, price, byEar: byEar === 1 })),
     );
     if (!match) return null;
-    return { match, mode: data.mode, level: data.level, first: data.first, slow: data.slow === true, toBeat: data.from ? readBidChallenge(String(data.from), catalogs) : null, tries: Number.isInteger(data.tries) && data.tries > 0 ? data.tries : 1 };
+    return {
+      match,
+      mode: data.mode,
+      level: data.level,
+      slow: data.slow === true,
+      toBeat: data.from ? readChallenge(String(data.from), catalogs) : null,
+      tries: Number.isInteger(data.tries) && data.tries > 0 ? data.tries : 1,
+    };
   } catch {
     return null;
   }
@@ -77,7 +80,7 @@ export function loadBid(catalogs: ArtistCatalog[]): SavedBid | null {
   }
 }
 
-/** Counts tries at one friend's board, so a win on the third go says so. Returns this try's number. */
+/** Counts tries at one friend's songs, so a win on the third go says so. Returns this try's number. */
 export function countTry(seed: string): number {
   try {
     const tries = JSON.parse(localStorage.getItem(TRIES_KEY) ?? '{}') as Record<string, unknown>;

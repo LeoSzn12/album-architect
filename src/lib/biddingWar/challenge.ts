@@ -1,19 +1,17 @@
 /**
- * A result link: the same songs, the same computer rival and a number to
- * beat. The whole match follows from the seed, so the link only needs the
- * seed and the five songs the sender won, with what they paid. Their sales are
+ * A result link: the same songs in the same order, the same computer rival and
+ * a number to beat. The match follows from the seed, so the link only needs the
+ * seed and the songs the sender won, with what they paid. Their sales are
  * worked out again from those songs, so a link can't claim a number that the
- * board and the money can't give.
+ * songs and the money can't give.
  */
 import type { ArtistCatalog } from '../artistMode/types.ts';
-import { BID_BUDGET, BID_SLOTS, albumSales, isOver, openingBid, songOf, songSales, startBidMatch, type BidMatch, type BidSeat } from './auction.ts';
-import type { BidLevel } from './rival.ts';
+import { BUDGET, SPOTS, albumSales, isOver, songSales, startMatch, tierOf, type Match } from './rules.ts';
+import type { Level } from './rival.ts';
 
-export interface BidChallenge {
+export interface Challenge {
   catalog: ArtistCatalog;
-  level: BidLevel;
-  /** Seat that put the first song up. */
-  first: number;
+  level: Level;
   seed: string;
   name: string;
   units: number;
@@ -24,50 +22,48 @@ export interface BidChallenge {
 }
 
 const PARAM = 'b';
-const LEVELS: BidLevel[] = ['easy', 'normal', 'hard'];
+const LEVELS: Level[] = ['easy', 'normal', 'hard'];
 
 const cleanName = (name: string | null) => (name ?? '').replace(/[^\p{L}\p{N} '’.-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
 /** The link for a finished match against the computer. Seat 0 is the player. */
-export function bidChallengeUrl(base: string, match: BidMatch, level: BidLevel, first: number, name: string, tries = 1): string | null {
-  if (!isOver(match) || match.seats.length !== 2) return null;
-  const picks = BID_SLOTS.map((slot) => match.board.findIndex((song) => song.id === match.seats[0].album[slot.id]!.song.id).toString(36)).join('');
-  const paid = BID_SLOTS.map((slot) => match.seats[0].album[slot.id]!.price.toString(36)).join('');
-  const params = new URLSearchParams({ [PARAM]: ['1', match.catalog.id, level, first, match.seed, picks, paid, Math.min(99, tries)].join('.') });
+export function challengeUrl(base: string, match: Match, level: Level, name: string, tries = 1): string | null {
+  const album = match.seats[0].album;
+  if (!isOver(match) || match.seats.length !== 2 || album.length === 0) return null;
+  const picks = album.map((win) => match.drops.findIndex((song) => song.id === win.song.id).toString(36)).join('');
+  const paid = album.map((win) => win.price.toString(36)).join('');
+  const params = new URLSearchParams({ [PARAM]: ['2', match.artist.id, level, match.seed, picks, paid, Math.min(99, tries)].join('.') });
   const from = cleanName(name);
   if (from) params.set('n', from);
   return `${base}/bid/?${params}`;
 }
 
-export function readBidChallenge(search: string, catalogs: ArtistCatalog[]): BidChallenge | null {
+export function readChallenge(search: string, catalogs: ArtistCatalog[]): Challenge | null {
   const params = new URLSearchParams(search);
-  const [version, artist, level, first, seed, picks, paid, tries, extra] = (params.get(PARAM) ?? '').split('.');
+  const [version, artist, level, seed, picks, paid, tries, extra] = (params.get(PARAM) ?? '').split('.');
   const catalog = catalogs.find((entry) => entry.id === artist);
-  if (version !== '1' || extra !== undefined || !catalog || !LEVELS.includes(level as BidLevel)) return null;
-  if (!/^[01]$/.test(first) || !/^[a-z0-9-]{4,40}$/.test(seed) || !/^[0-9a-f]{5}$/.test(picks) || !/^[1-9a-z]{5}$/.test(paid) || !/^[1-9]\d?$/.test(tries)) return null;
-  const { board } = startBidMatch(catalog, ['', ''], seed);
+  if (version !== '2' || extra !== undefined || !catalog || !LEVELS.includes(level as Level)) return null;
+  if (!/^[a-z0-9-]{4,40}$/.test(seed) || !/^[0-9a-z]{1,5}$/.test(picks) || !/^[1-9a-z]{1,5}$/.test(paid) || picks.length !== paid.length || !/^[1-9]\d?$/.test(tries)) return null;
+  const match = startMatch(catalog, ['', ''], seed);
   const at = [...picks].map((char) => parseInt(char, 36));
-  if (new Set(at).size !== at.length || at.some((index) => index >= board.length)) return null;
+  if (new Set(at).size !== at.length || at.length > SPOTS || at.some((index) => index >= match.drops.length)) return null;
   const prices = [...paid].map((char) => parseInt(char, 36));
-  if (prices.reduce((sum, price) => sum + price, 0) > BID_BUDGET) return null;
-  const seat: BidSeat = { name: '', cash: 0, album: Object.fromEntries(BID_SLOTS.map((slot, index) => [slot.id, { song: board[at[index]], price: 0 }])) };
-  return { catalog, level: level as BidLevel, first: Number(first), seed, name: cleanName(params.get('n')) || 'Your friend', units: albumSales(seat), tries: Number(tries), search };
+  if (prices.reduce((sum, price) => sum + price, 0) > BUDGET) return null;
+  const seat = { name: '', cash: 0, album: at.map((index) => ({ song: match.drops[index], price: 1, byEar: false })) };
+  return { catalog, level: level as Level, seed, name: cleanName(params.get('n')) || 'Your friend', units: albumSales(match, seat), tries: Number(tries), search };
 }
 
-/** The dare that goes with the link: how it ended, the best buy, and a poke. */
-export function bidDare(match: BidMatch): string {
-  const [me, rival] = match.seats;
-  const lead = albumSales(me) - albumSales(rival);
-  const wins = match.sales.filter((sale) => sale.holder === 0);
-  // The biggest seller for the least over its opening bid reads best.
-  const boast = [...wins].sort((a, b) => score(b) - score(a))[0];
-  function score(sale: (typeof wins)[number]) {
-    const song = songOf(match, sale.songId);
-    return songSales(song, sale.slot) - (sale.price - openingBid(song)) * 4000;
-  }
-  const buy = `${songOf(match, boast.songId).title} for $${boast.price}`;
-  const by = `${Math.max(1, Math.round(Math.abs(lead) / 1000))}K`;
-  if (lead > 0) return `I got ${buy} and beat ${rival.name} by ${by}. Bet you can't.`;
-  if (lead < 0) return `I got ${buy} and still lost to ${rival.name} by ${by}. Do better.`;
-  return `I got ${buy} and tied ${rival.name}. Break it.`;
+/** 1.04M, 603K. */
+export const units = (value: number) => (value >= 999_500 ? `${(value / 1e6).toFixed(2).replace(/0$/, '').replace(/\.0$/, '')}M` : `${Math.round(value / 1000)}K`);
+
+/** The dare that goes with the link: the number, the real one, and the best buy. */
+export function dare(match: Match): string {
+  const { artist, record, seats } = match;
+  const mine = albumSales(match, seats[0]);
+  const album = [...seats[0].album].sort((a, b) => songSales(match, b.song) / b.price - songSales(match, a.song) / a.price);
+  const steal = album.find((win) => tierOf(match, win.song) === 'smash');
+  const buy = steal ? ` I got ${steal.song.title} for $${steal.price}.` : '';
+  return mine >= record.units
+    ? `I outsold ${artist.name}. My ${seats[0].album.length} songs did ${units(mine)}, their real best week is ${units(record.units)}.${buy} Your turn.`
+    : `${units(record.units - mine)} short of outselling ${artist.name}.${buy} Bet you can't do it.`;
 }

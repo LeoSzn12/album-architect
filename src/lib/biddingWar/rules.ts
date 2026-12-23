@@ -1,0 +1,204 @@
+/**
+ * Bidding war, sold by ear. Songs by one artist come up one at a time, and
+ * you hear each one before you see its name. The first bid is $1, every bid
+ * after it is $1 more, and the last bid takes the song. Five songs make an
+ * album. The number to beat is real: the artist's own biggest first week.
+ *
+ * The match is plain data and every step is a pure function. The clock lives
+ * in the screen, so the rules can be tested without one.
+ */
+import { createSeededRandom, seededShuffle } from '../seededRandom.ts';
+import { FIRST_WEEK_RECORDS, type FirstWeekRecord } from '../../data/firstWeekRecords.ts';
+import type { ArtistCatalog, ArtistSong } from '../artistMode/types.ts';
+
+export const SPOTS = 5;
+export const BUDGET = 20;
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 4;
+/** Songs that come up beyond the ones everyone needs, so you can let some go. */
+export const SPARE_SONGS = 2;
+
+export interface Win {
+  song: ArtistSong;
+  price: number;
+  /** Bought before a single letter of its name showed. */
+  byEar: boolean;
+}
+
+export interface Seat {
+  name: string;
+  cash: number;
+  album: Win[];
+}
+
+export interface Lot {
+  /** 0 until someone bids. */
+  price: number;
+  holder: number | null;
+  /** True while every bid so far came before the first letter showed. */
+  byEar: boolean;
+}
+
+/** One song that has been and gone. Nobody took it when holder is null. */
+export interface Sale {
+  holder: number | null;
+  price: number;
+  byEar: boolean;
+}
+
+export interface Match {
+  artist: { id: string; name: string };
+  record: FirstWeekRecord;
+  /** Sales a song brings for each point of pull, so a great album lands near the record. */
+  perPoint: number;
+  seed: string;
+  seats: Seat[];
+  /** Every song in this match, in the order they come up. */
+  drops: ArtistSong[];
+  sales: Sale[];
+  lot: Lot;
+}
+
+/* ---------- What a song sells ---------- */
+
+/** How hard a song pulls: mostly how big it is, partly how much fans love it. */
+export const pull = (song: Pick<ArtistSong, 'fame' | 'acclaim'>) => (song.fame / 100) ** 4 + 0.3 * (song.acclaim / 100) ** 4;
+
+/** An album beats the record when its songs average better than this share of the artist's list. */
+export const RECORD_BAR = 0.86;
+
+export function salesPerPoint(songs: ArtistSong[], record: FirstWeekRecord): number {
+  const ranked = songs.map(pull).sort((a, b) => a - b);
+  const bar = ranked[Math.min(ranked.length - 1, Math.floor(ranked.length * RECORD_BAR))] ?? 1;
+  return record.units / (bar * SPOTS);
+}
+
+export const songSales = (match: Pick<Match, 'perPoint'>, song: ArtistSong) => Math.round(pull(song) * match.perPoint);
+export const albumSales = (match: Pick<Match, 'perPoint'>, seat: Seat) => seat.album.reduce((sum, win) => sum + songSales(match, win.song), 0);
+
+export type Tier = 'smash' | 'hit' | 'deep';
+/** How big a song is next to what a record-breaking album needs from each of its five. */
+export function tierOf(match: Match, song: ArtistSong): Tier {
+  const share = (songSales(match, song) * SPOTS) / match.record.units;
+  return share >= 1 ? 'smash' : share >= 0.6 ? 'hit' : 'deep';
+}
+
+/* ---------- The songs ---------- */
+
+export const dropCount = (players: number) => players * SPOTS + SPARE_SONGS;
+
+/** A few smashes, plenty of hits and some deep cuts, from as many albums as possible. */
+export function dealDrops(songs: ArtistSong[], players: number, seed: string): ArtistSong[] {
+  const size = Math.min(dropCount(players), songs.length);
+  const ranked = [...songs].sort((a, b) => pull(b) - pull(a));
+  const third = (from: number, to: number) => ranked.slice(Math.floor(ranked.length * from), Math.floor(ranked.length * to));
+  const picked = new Set<ArtistSong>();
+  const albums = new Map<string, number>();
+  const take = (pool: ArtistSong[], count: number, key: string) => {
+    const deck = seededShuffle(pool, `${seed}::deal::${key}`);
+    for (const perAlbum of [1, 2, 99]) {
+      for (const song of deck) {
+        if (count <= 0) return;
+        if (picked.has(song) || (albums.get(song.album) ?? 0) >= perAlbum) continue;
+        picked.add(song);
+        albums.set(song.album, (albums.get(song.album) ?? 0) + 1);
+        count -= 1;
+      }
+    }
+  };
+  take(third(0, 0.16), Math.round(size * 0.42), 'smash');
+  take(third(0.16, 0.6), Math.round(size * 0.33), 'hit');
+  take(third(0.6, 1), size - picked.size, 'deep');
+  take(ranked, size - picked.size, 'rest');
+  return seededShuffle([...picked], `${seed}::order`);
+}
+
+/* ---------- The match ---------- */
+
+const freshLot = (): Lot => ({ price: 0, holder: null, byEar: true });
+
+/** money: what each seat starts with, when it isn't the same for everyone. */
+export function startMatch(catalog: ArtistCatalog, names: string[], seed: string, money: number[] = []): Match {
+  const count = Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, names.length));
+  const record = FIRST_WEEK_RECORDS[catalog.id];
+  return {
+    artist: { id: catalog.id, name: catalog.name },
+    record,
+    perPoint: salesPerPoint(catalog.songs, record),
+    seed,
+    seats: Array.from({ length: count }, (_, index) => ({ name: names[index] ?? `Player ${index + 1}`, cash: money[index] ?? BUDGET, album: [] })),
+    drops: dealDrops(catalog.songs, count, seed),
+    sales: [],
+    lot: freshLot(),
+  };
+}
+
+export const openSpots = (seat: Seat) => SPOTS - seat.album.length;
+export const isFull = (seat: Seat) => openSpots(seat) <= 0;
+export const dropsLeft = (match: Match) => match.drops.length - match.sales.length;
+export const isOver = (match: Match) => dropsLeft(match) === 0 || match.seats.every(isFull);
+/** The song playing now. */
+export const current = (match: Match): ArtistSong | null => (isOver(match) ? null : match.drops[match.sales.length]);
+/** The most a seat can bid and still have $1 for every other spot. */
+export const maxBid = (seat: Seat) => (isFull(seat) ? 0 : seat.cash - (openSpots(seat) - 1));
+
+export const canBid = (match: Match, index: number) =>
+  !isOver(match) && Boolean(match.seats[index]) && match.lot.holder !== index && maxBid(match.seats[index]) > match.lot.price;
+
+/** $1 more, or $1 to start. blind: no letter of the name was showing. */
+export function bid(match: Match, index: number, blind: boolean): Match {
+  if (!canBid(match, index)) return match;
+  return { ...match, lot: { price: match.lot.price + 1, holder: index, byEar: match.lot.byEar && blind } };
+}
+
+/** The clock ran out. The song goes to whoever holds it, or to nobody, and the next one comes up. */
+export function hammer(match: Match): Match {
+  const song = current(match);
+  if (!song) return match;
+  const { holder, price, byEar } = match.lot;
+  const seats = match.seats.map((seat, index) => (index === holder ? { ...seat, cash: seat.cash - price, album: [...seat.album, { song, price, byEar }] } : seat));
+  return { ...match, seats, sales: [...match.sales, { holder, price: holder === null ? 0 : price, byEar: holder !== null && byEar }], lot: freshLot() };
+}
+
+/** Plays finished sales again on a fresh match, checking each one could have happened. */
+export function replay(match: Match, sales: Sale[]): Match | null {
+  let now = match;
+  for (const sale of sales) {
+    if (isOver(now)) return null;
+    if (sale.holder !== null) {
+      const seat = now.seats[sale.holder];
+      if (!seat || !Number.isInteger(sale.price) || sale.price < 1 || sale.price > maxBid(seat)) return null;
+      now = { ...now, lot: { price: sale.price, holder: sale.holder, byEar: sale.byEar === true } };
+    }
+    now = hammer(now);
+  }
+  return now;
+}
+
+/* ---------- The result ---------- */
+
+export interface Standing {
+  seat: number;
+  name: string;
+  units: number;
+  place: number;
+}
+
+export function standings(match: Match): Standing[] {
+  const list = match.seats.map((seat, index) => ({ seat: index, name: seat.name, units: albumSales(match, seat) }));
+  return list
+    .map((entry) => ({ ...entry, place: 1 + list.filter((other) => other.units > entry.units).length }))
+    .sort((a, b) => a.place - b.place || a.seat - b.seat);
+}
+
+/** The biggest song this seat let get away, and who has it. */
+export function gotAway(match: Match, index: number): { song: ArtistSong; sale: Sale } | null {
+  const missed = match.sales.flatMap((sale, at) => (sale.holder === index ? [] : [{ song: match.drops[at], sale }]));
+  return missed.length ? missed.reduce((best, entry) => (pull(entry.song) > pull(best.song) ? entry : best)) : null;
+}
+
+/** An album in the order it is revealed: the smallest song first, so the biggest decides it. */
+export const revealOrder = (seat: Seat): Win[] => [...seat.album].sort((a, b) => pull(a.song) - pull(b.song));
+
+/** A number between 0 and 1 that is always the same for this song in this match. */
+export const luck = (match: Pick<Match, 'seed'>, key: string) => createSeededRandom(`${match.seed}::${key}`)();
