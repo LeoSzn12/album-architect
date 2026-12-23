@@ -38,8 +38,3 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Play both games
         run: node scripts/phone-play.mjs out shots
-      - name: Show the artist mode screens
-        if: always()
-        run: |
-          for f in shots/*ear-*.jpg; do echo "SHOT $(basename "$f") $(base64 -w0 "$f")"; done
-          echo "PREVIEW $(gzip -9c out/artist-preview/index.html | base64 -w0)"
