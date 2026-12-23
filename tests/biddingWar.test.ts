@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { runBidBalance } from '../scripts/bidBalance.ts';
 import { ARTIST_CATALOGS } from '../src/data/artistCatalogs.ts';
 import { FIRST_WEEK_RECORDS } from '../src/data/firstWeekRecords.ts';
 import { playableCatalog } from '../src/lib/artistMode/songCheck.ts';
@@ -102,26 +103,20 @@ test('a full album can still bid: the best five stay, and the match goes on to t
   assert.equal(isOver(broke), false);
 });
 
-test('the computer still has money for the big songs in the second half', () => {
-  // A player who lets the first four go used to get nearly every late smash with nobody bidding.
-  let smashes = 0;
-  let open = 0;
-  for (let round = 0; round < 240; round += 1) {
-    let match = solo(`late-${round}`, 'normal', CATALOGS[round % CATALOGS.length]);
-    while (!isOver(match) && maxBid(match.seats[0]) > 0) {
-      const song = current(match)!;
-      const smash = tierOf(match, song) === 'smash';
-      const wants = limitFor(match, 1, song, 'normal');
-      if (smash && match.sales.length >= match.drops.length / 2) {
-        smashes += 1;
-        if (maxBid(match.seats[1]) >= 2) open += 1;
-      }
-      const mine = match.sales.length < 4 ? 0 : smash ? 6 : 0;
-      const price = Math.min(Math.max(mine, wants), 1 + Math.min(mine, wants));
-      match = price < 1 ? hammer(match) : sell(match, mine > wants && maxBid(match.seats[0]) >= price ? 0 : 1, Math.min(price, maxBid(match.seats[mine > wants ? 0 : 1])));
-    }
+test('big songs in the second half are fought over, and knowing songs beats tapping everything', () => {
+  const MATCHES = 360;
+  const careful = runBidBalance('holds back early', 'normal', MATCHES);
+  // Nearly all of these used to go for a dollar, because the computer's album was full.
+  assert.ok(careful.lateFree < 0.05, `free: ${careful.lateFree}`);
+  assert.ok(careful.lateFought > 0.7, `fought: ${careful.lateFought}`);
+  const fan = runBidBalance('paces, quick ear', 'normal', MATCHES);
+  const paced = runBidBalance('paces money', 'normal', MATCHES);
+  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.1, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
+  assert.ok(fan.earSteals > 0.35, `steals: ${fan.earSteals}`);
+  for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5']) {
+    const masher = runBidBalance(name, 'normal', MATCHES);
+    assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick ear ${fan.beatsRecord}`);
   }
-  assert.ok(open / smashes > 0.9, `it could bid on ${open} of ${smashes} late smashes`);
 });
 
 test('a song nobody wants goes by, and the match ends when the songs do', () => {
@@ -164,7 +159,8 @@ test('the computer keeps to its money, hears big songs sooner, and always fills 
       for (const song of match.drops) {
         const at = hearsAt(match, song, level);
         assert.ok(at > 0.5 && at < 11);
-        assert.ok(hunch(match, song) <= 2);
+        assert.ok(hunch(match, 1, song, level, false) <= 2);
+        assert.ok(hunch(match, 1, song, level, true) <= maxBid(match.seats[1]));
       }
     }
   }

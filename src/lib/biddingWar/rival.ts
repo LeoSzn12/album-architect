@@ -10,7 +10,7 @@ import { BUDGET, SPOTS, bid, current, dropsLeft, hammer, isFull, isOver, luck, m
 export type Level = 'easy' | 'normal' | 'hard';
 
 /** The money each side starts with. The hard computer brings more, and you can see it. */
-export const startingMoney = (level: Level) => [BUDGET, level === 'hard' ? 23 : BUDGET];
+export const startingMoney = (level: Level) => [BUDGET, level === 'hard' ? 22 : BUDGET];
 
 interface Ear {
   /** Seconds before it knows the song: the best and the worst it does. */
@@ -21,12 +21,14 @@ interface Ear {
   focus: number;
   /** How much it holds back for the songs still to come. It won't win them all, so less than all of it. */
   saves: number;
+  /** The most it follows a bid of yours on a song it hasn't placed: you look like you know something. */
+  follows: number;
 }
 
 const EARS: Record<Level, Ear> = {
-  easy: { hears: [3.4, 10], taste: 0.45, focus: 0.9, saves: 0.75 },
-  normal: { hears: [2.6, 9], taste: 0.3, focus: 1, saves: 0.7 },
-  hard: { hears: [1.8, 8], taste: 0.15, focus: 1.1, saves: 0.6 },
+  easy: { hears: [3.4, 10], taste: 0.45, focus: 0.9, saves: 0.75, follows: 4 },
+  normal: { hears: [2.6, 9], taste: 0.3, focus: 1, saves: 0.7, follows: 5 },
+  hard: { hears: [2, 8.4], taste: 0.2, focus: 1.05, saves: 0.65, follows: 6 },
 };
 
 /** Seconds into the song when the computer knows what it is. Famous songs come quicker. */
@@ -35,10 +37,15 @@ export function hearsAt(match: Match, song: ArtistSong, level: Level): number {
   return fast + (slow - fast) * (0.6 * luck(match, `ear::${song.id}`) + 0.4 * (1 - song.fame / 100));
 }
 
-/** What it pays for a song it hasn't placed yet: sometimes a hopeful dollar or two, so tapping everything blind doesn't go free. */
-export function hunch(match: Match, song: ArtistSong): number {
+/**
+ * What it pays for a song it hasn't placed yet. By itself, sometimes a hopeful
+ * dollar or two. When you have bid, it often follows you up a few dollars, so
+ * tapping everything blind gets expensive. You can also use that against it.
+ */
+export function hunch(match: Match, index: number, song: ArtistSong, level: Level, following: boolean): number {
   const mood = luck(match, `hunch::${song.id}`);
-  return mood < 0.25 ? 2 : mood < 0.5 ? 1 : 0;
+  const guess = following ? Math.floor(luck(match, `follow::${song.id}`) * (EARS[level].follows + 1)) : mood < 0.25 ? 2 : mood < 0.5 ? 1 : 0;
+  return Math.min(guess, maxBid(match.seats[index]));
 }
 
 /** What an average song of each size pulls, next to what a record-breaking album needs from each of its five. */

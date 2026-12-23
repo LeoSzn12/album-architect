@@ -45,7 +45,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const [sale, setSale] = useState<Sale | null>(null);
   const visible = useVisible();
   const rival = useMemo(
-    () => (vsCpu ? { hears: hearsAt(start, song, level), limit: limitFor(start, CPU, song, level), hunch: hunch(start, song) } : null),
+    () => (vsCpu ? { hears: hearsAt(start, song, level), limit: limitFor(start, CPU, song, level), opens: hunch(start, CPU, song, level, false), follows: hunch(start, CPU, song, level, true) } : null),
     [vsCpu, start, song, level],
   );
 
@@ -57,9 +57,9 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
     const now = live.current;
     now.cpuAt = null;
     if (!rival || !canBid(now.match, CPU)) return;
-    const { price } = now.match.lot;
+    const { price, holder } = now.match.lot;
     const ready = now.elapsed + thinkingTime(price, Math.max(1, rival.limit), Math.random);
-    if (rival.hunch > price && ready + 0.8 < rival.hears) now.cpuAt = ready + 0.8;
+    if ((holder === null ? rival.opens : rival.follows) > price && ready + 0.8 < rival.hears) now.cpuAt = ready + 0.8;
     else if (rival.limit > price) now.cpuAt = Math.max(ready, rival.hears + 0.3);
   }, [rival]);
 
