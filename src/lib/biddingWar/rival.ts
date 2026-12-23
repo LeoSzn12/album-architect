@@ -26,9 +26,9 @@ interface Ear {
 }
 
 const EARS: Record<Level, Ear> = {
-  easy: { hears: [3.4, 10], taste: 0.45, focus: 0.9, saves: 0.75, follows: 4 },
-  normal: { hears: [2.6, 9], taste: 0.3, focus: 1, saves: 0.7, follows: 5 },
-  hard: { hears: [2, 8.4], taste: 0.2, focus: 1.05, saves: 0.65, follows: 6 },
+  easy: { hears: [3.6, 11], taste: 0.5, focus: 0.7, saves: 0.7, follows: 5 },
+  normal: { hears: [2.8, 10], taste: 0.4, focus: 0.9, saves: 0.5, follows: 5 },
+  hard: { hears: [2.2, 9], taste: 0.25, focus: 0.95, saves: 0.5, follows: 6 },
 };
 
 /** Seconds into the song when the computer knows what it is. Famous songs come quicker. */

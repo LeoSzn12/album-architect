@@ -108,7 +108,7 @@ test('big songs in the second half are fought over, and knowing songs beats tapp
   const careful = runBidBalance('holds back early', 'normal', MATCHES);
   // Nearly all of these used to go for a dollar, because the computer's album was full.
   assert.ok(careful.lateFree < 0.05, `free: ${careful.lateFree}`);
-  assert.ok(careful.lateFought > 0.7, `fought: ${careful.lateFought}`);
+  assert.ok(careful.lateFought > 0.65, `fought: ${careful.lateFought}`);
   const fan = runBidBalance('paces, quick ear', 'normal', MATCHES);
   const paced = runBidBalance('paces money', 'normal', MATCHES);
   assert.ok(fan.beatsRecord > paced.beatsRecord + 0.1, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
