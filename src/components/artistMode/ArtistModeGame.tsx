@@ -1363,7 +1363,7 @@ function DraftRound({
       )}
       </>}
 
-      <AlbumSoFar rows={rows} />
+      {!listening && <AlbumSoFar rows={rows} />}
     </section>
   );
 }

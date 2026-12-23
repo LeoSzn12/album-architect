@@ -87,32 +87,35 @@ export function EarRound({ song, role, deck, soundOn, disabled, onGrab, onPass }
   }
 
   return (
-    <section aria-label="Mystery song" className="flex min-h-[50vh] flex-col items-center gap-3">
-      <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 py-2">
-        <span className="block aspect-square w-[min(48vw,12rem,26vh)]">
+    <section aria-label="Mystery song" className="flex min-h-[44vh] flex-col items-center justify-center gap-4 pb-14">
+        <span className="block aspect-square w-[min(48vw,12rem,21vh)]">
           <Vinyl color="#fda4af" spinning={visible && playing} />
         </span>
         <NameTiles title={song.title} steps={0} />
         <p className="text-4xl font-black leading-none text-white">Know it?</p>
-      </div>
-      <span className="block h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-        <span className="block h-full rounded-full bg-rose-400 transition-[width] duration-100 ease-linear" style={{ width: `${(left / EAR_SECONDS) * 100}%` }} />
-      </span>
-      <div className="grid w-full grid-cols-[1fr_6.5rem] gap-2">
-        <button
-          type="button"
-          disabled={!playing || disabled}
-          onClick={() => {
-            setTaken(true);
-            if (saved >= 2 && suits >= 4) playCrowdCheerSound(soundOn);
-          }}
-          className="min-h-24 rounded-3xl bg-rose-400 text-4xl font-black text-black active:scale-[0.97] disabled:bg-white/10 disabled:text-zinc-400"
-        >
-          Grab it ${EAR_PRICE}
-        </button>
-        <button type="button" disabled={disabled} onClick={onPass} className="min-h-24 rounded-3xl border border-white/20 text-lg font-black leading-tight text-white active:scale-[0.97] disabled:opacity-40">
-          See all songs
-        </button>
+      {/* Always in reach of a thumb, on any size of phone. */}
+      <div className="pb-safe fixed inset-x-0 bottom-0 z-20 bg-[#08080c]/95 px-4 pt-2 backdrop-blur">
+        <div className="mx-auto flex w-full max-w-xl flex-col gap-3">
+        <span className="block h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+          <span className="block h-full rounded-full bg-rose-400 transition-[width] duration-100 ease-linear" style={{ width: `${(left / EAR_SECONDS) * 100}%` }} />
+        </span>
+        <div className="grid w-full grid-cols-[1fr_6.5rem] gap-2">
+          <button
+            type="button"
+            disabled={!playing || disabled}
+            onClick={() => {
+              setTaken(true);
+              if (saved >= 2 && suits >= 4) playCrowdCheerSound(soundOn);
+            }}
+            className="min-h-24 rounded-3xl bg-rose-400 text-4xl font-black text-black active:scale-[0.97] disabled:bg-white/10 disabled:text-zinc-400"
+          >
+            Grab it ${EAR_PRICE}
+          </button>
+          <button type="button" disabled={disabled} onClick={onPass} className="min-h-24 rounded-3xl border border-white/20 text-lg font-black leading-tight text-white active:scale-[0.97] disabled:opacity-40">
+            See all songs
+          </button>
+        </div>
+        </div>
       </div>
     </section>
   );

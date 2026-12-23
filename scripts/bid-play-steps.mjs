@@ -170,6 +170,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       // The clock runs out by itself.
       await grab.waitFor();
       await shot(page, 'ear-round-3');
+      check(((await grab.boundingBox())?.y ?? 9999) < 780, 'artist by ear: the button stays on the screen in later rounds');
       await cards.first().waitFor({ timeout: 12_000 });
       check(true, 'artist by ear: when the time is up, the hand shows');
       await cards.and(page.locator(':enabled')).first().click();
@@ -202,6 +203,8 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await page.getByRole('button', { name: /Maya/ }).click();
       const grab = page.getByRole('button', { name: /^Grab it/ }).and(page.locator(':enabled'));
       await grab.waitFor();
+      const box = await grab.boundingBox();
+      check(box !== null && box.y + box.height <= 640, 'artist by ear: the button is on the screen of a small phone');
       await shot(page, 'ear-party');
       await grab.click();
       await page.getByRole('button', { name: /Dev/ }).waitFor();
