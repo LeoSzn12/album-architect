@@ -82,15 +82,16 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await shot(p.page, 'bid-setup', true);
       await pick(p.page);
       await shot(p.page, 'bid-intro');
+      // The picture is drawn as soon as the match ends, so listen for it before that.
+      await p.page.evaluate(() => {
+        const draw = HTMLCanvasElement.prototype.toBlob;
+        HTMLCanvasElement.prototype.toBlob = function (...args) { window.__card = this.toDataURL('image/jpeg', 0.6); return draw.apply(this, args); };
+      });
       await drop(p.page).click();
       await playMatch(p.page, 'bid-cpu');
       await p.page.getByRole('button', { name: /^Play / }).first().click();
       await p.page.getByRole('button', { name: /^Stop / }).waitFor();
       await p.page.getByPlaceholder('Your name').fill('Maya');
-      await p.page.evaluate(() => {
-        const draw = HTMLCanvasElement.prototype.toBlob;
-        HTMLCanvasElement.prototype.toBlob = function (...args) { window.__card = this.toDataURL('image/jpeg', 0.6); return draw.apply(this, args); };
-      });
       await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
       await p.page.getByText('Copied').waitFor();
       const card = await p.page.evaluate(() => window.__card ?? '');
