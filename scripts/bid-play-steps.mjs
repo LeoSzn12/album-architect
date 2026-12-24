@@ -35,7 +35,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
     while (Date.now() - began < 420_000) {
       if (await again(page).count()) break;
       if (await next(page).count()) {
-        if (!onSold) { onSold = true; songs += 1; await page.waitForTimeout(700); await once(songs > 3 ? 'sold-later' : 'sold'); }
+        if (!onSold) { onSold = true; songs += 1; await page.waitForTimeout(700); await once(songs > 3 ? 'sold-later' : 'sold'); if (await page.getByText(/ is out$|^Not in the best 5$/).count()) await once('swap'); if (songs > 9) await once('late'); }
       } else if (await page.getByRole('heading', { name: 'First week sales' }).count()) {
         await page.waitForTimeout(2600); await once('reveal');
         await page.waitForTimeout(6000); await once('reveal-later');

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { maskedTitle, sleeveTitle } from '@/lib/biddingWar/media';
-import { SPOTS, type Match, type Tier } from '@/lib/biddingWar/rules';
+import { SPOTS, isFull, smallest, type Match, type Tier } from '@/lib/biddingWar/rules';
 import type { Level } from '@/lib/biddingWar/rival';
 import type { SavedBid } from '@/lib/biddingWar/savedBid';
 import { Sleeve } from './Sleeve';
@@ -92,7 +92,7 @@ export function NameTiles({ title, steps }: { title: string; steps: number }) {
   );
 }
 
-/** Everyone's money and the songs they have, without what those will sell. */
+/** Everyone's money and the songs they have, without what those will sell. In a full album the next one to go is dimmed. */
 export function Seats({ match, holder, note }: { match: Match; holder: number | null; note?: (seat: number) => string | null }) {
   return (
     <ul className="grid grid-cols-2 gap-2" aria-label="Money and albums">
@@ -109,7 +109,7 @@ export function Seats({ match, holder, note }: { match: Match; holder: number | 
             {Array.from({ length: SPOTS }, (_, spot) => {
               const win = seat.album[spot];
               return win ? (
-                <span key={spot} className="block aspect-square">
+                <span key={spot} className={`block aspect-square rounded-md transition-opacity ${isFull(seat) && win === smallest(seat) ? 'opacity-40 outline-dashed outline-1 outline-white' : ''}`}>
                   <Sleeve song={win.song} look={lookOf(match, win.song)} className="h-full w-full rounded-md" />
                   <span className="sr-only">{win.song.title}, ${win.price}</span>
                 </span>

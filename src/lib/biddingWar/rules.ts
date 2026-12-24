@@ -1,8 +1,10 @@
 /**
  * Bidding war, sold by ear. Songs by one artist come up one at a time, and
  * you hear each one before you see its name. The first bid is $1, every bid
- * after it is $1 more, and the last bid takes the song. Five songs make an
- * album. The number to beat is real: the artist's own biggest first week.
+ * after it is $1 more, and the last bid takes the song. Your best five songs
+ * are your album, so a full album can still bid: a bigger song pushes the
+ * smallest one out, and the fight goes on to the last song. The number to beat
+ * is real: the artist's own biggest first week.
  *
  * The match is plain data and every step is a pure function. The clock lives
  * in the screen, so the rules can be tested without one.
@@ -28,6 +30,7 @@ export interface Win {
 export interface Seat {
   name: string;
   cash: number;
+  /** The best five songs it has bought. */
   album: Win[];
 }
 
@@ -136,11 +139,20 @@ export function startMatch(catalog: ArtistCatalog, names: string[], seed: string
 export const openSpots = (seat: Seat) => SPOTS - seat.album.length;
 export const isFull = (seat: Seat) => openSpots(seat) <= 0;
 export const dropsLeft = (match: Match) => match.drops.length - match.sales.length;
-export const isOver = (match: Match) => dropsLeft(match) === 0 || match.seats.every(isFull);
+/** The most a seat can bid and still have $1 for every other spot. */
+export const maxBid = (seat: Seat) => (isFull(seat) ? seat.cash : seat.cash - (openSpots(seat) - 1));
+export const isOver = (match: Match) => dropsLeft(match) === 0 || match.seats.every((seat) => maxBid(seat) < 1);
 /** The song playing now. */
 export const current = (match: Match): ArtistSong | null => (isOver(match) ? null : match.drops[match.sales.length]);
-/** The most a seat can bid and still have $1 for every other spot. */
-export const maxBid = (seat: Seat) => (isFull(seat) ? 0 : seat.cash - (openSpots(seat) - 1));
+/** The song that makes room when a full album gets a bigger one. */
+export const smallest = (seat: Seat): Win | null => (seat.album.length ? seat.album.reduce((low, win) => (pull(win.song) < pull(low.song) ? win : low)) : null);
+
+/** An album with one more song bought: the best five stay. */
+export function addTo(seat: Seat, win: Win): Win[] {
+  if (!isFull(seat)) return [...seat.album, win];
+  const out = smallest(seat)!;
+  return pull(win.song) > pull(out.song) ? seat.album.map((entry) => (entry === out ? win : entry)) : seat.album;
+}
 
 export const canBid = (match: Match, index: number) =>
   !isOver(match) && Boolean(match.seats[index]) && match.lot.holder !== index && maxBid(match.seats[index]) > match.lot.price;
@@ -156,7 +168,7 @@ export function hammer(match: Match): Match {
   const song = current(match);
   if (!song) return match;
   const { holder, price, byEar } = match.lot;
-  const seats = match.seats.map((seat, index) => (index === holder ? { ...seat, cash: seat.cash - price, album: [...seat.album, { song, price, byEar }] } : seat));
+  const seats = match.seats.map((seat, index) => (index === holder ? { ...seat, cash: seat.cash - price, album: addTo(seat, { song, price, byEar }) } : seat));
   return { ...match, seats, sales: [...match.sales, { holder, price: holder === null ? 0 : price, byEar: holder !== null && byEar }], lot: freshLot() };
 }
 

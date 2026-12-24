@@ -7,7 +7,7 @@ import { partyNames, PARTY_NAME_MAX } from '@/lib/artistMode/party';
 import type { ArtistCatalog } from '@/lib/artistMode/types';
 import { readChallenge, units, type Challenge } from '@/lib/biddingWar/challenge';
 import { finishAlone, startingMoney, type Level } from '@/lib/biddingWar/rival';
-import { BUDGET, MAX_PLAYERS, MIN_PLAYERS, SPOTS, isFull, isOver, startMatch, type Match } from '@/lib/biddingWar/rules';
+import { BUDGET, MAX_PLAYERS, MIN_PLAYERS, SPOTS, isOver, maxBid, startMatch, type Match } from '@/lib/biddingWar/rules';
 import { countTry, loadBid, storeBid, type SavedBid } from '@/lib/biddingWar/savedBid';
 import { countPlay } from '@/lib/playCounter';
 import { Finale } from './Finale';
@@ -124,7 +124,7 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
       void prepare(match.drops.slice(match.sales.length, match.sales.length + 3));
       setPlay((game) => {
         if (!game) return game;
-        const alone = game.mode === 'computer' && isFull(match.seats[0]) && !isOver(match);
+        const alone = game.mode === 'computer' && maxBid(match.seats[0]) < 1 && !isOver(match);
         const now = alone ? finishAlone(match, CPU) : match;
         if (alone) storeBid({ ...game, match: now });
         return { ...game, match: now, phase: isOver(now) ? 'finale' : 'song' };
@@ -269,7 +269,7 @@ function Intro({ match, onGo }: { match: Match; onGo: () => void }) {
       <p className="bid-pop text-8xl font-black leading-none tabular-nums text-amber-300">{units(match.record.units)}</p>
       <p className="text-lg font-bold text-zinc-200">{match.record.album}, {match.record.year}</p>
       <ul className="mt-6 grid w-full grid-cols-3 gap-2 text-base font-black leading-tight text-white">
-        {[['🎧', 'Hear it'], ['💸', `Grab it. $${BUDGET}`], ['💿', `Get ${SPOTS} songs`]].map(([icon, text]) => (
+        {[['🎧', 'Hear it'], ['💸', `Grab it. $${BUDGET}`], ['💿', `Best ${SPOTS} count`]].map(([icon, text]) => (
           <li key={text} className="rounded-2xl bg-white/[0.06] px-2 py-4">
             <span className="mb-1.5 block text-4xl" aria-hidden="true">{icon}</span>
             {text}
