@@ -35,7 +35,8 @@ export { serve };
 
 async function run(browser, dir, label) {
   const server = await serve(dir);
-  const url = `http://127.0.0.1:${server.address().port}${BASE}/`;
+  // The album draft moved to /album/; a build from before that still has it at the root.
+  const url = `http://127.0.0.1:${server.address().port}${BASE}/${fs.existsSync(path.join(dir, 'album', 'index.html')) ? 'album/' : ''}`;
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36',
