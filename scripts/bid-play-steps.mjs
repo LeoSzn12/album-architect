@@ -201,6 +201,16 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       check((await mystery.count()) === 0, 'artist by ear: with the sound off, the hand shows at once');
       await finish(p, 'artist mode by ear');
     }),
+    step('artist mode, a song with no clip', async () => {
+      // No clip plays here, so the hand comes straight away and nothing says it was heard.
+      const p = await phone();
+      await p.page.goto(`${origin}/artist/`);
+      await p.page.getByRole('button', { name: 'Drake', exact: true }).click();
+      await p.page.getByRole('button', { name: 'Draft Drake' }).click();
+      await p.page.getByRole('button', { name: /^Pick .* for \$/ }).first().waitFor();
+      check((await p.page.getByText('You heard it').count()) === 0, "artist by ear: a song that couldn't play isn't marked as heard");
+      await finish(p, 'artist mode, a song with no clip');
+    }),
     step('artist mode by ear with friends', async () => {
       const p = await phone({ width: 360, height: 640, motion: 'no-preference' });
       const { page } = p;

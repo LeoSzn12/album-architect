@@ -112,7 +112,7 @@ import { ROLE_ICON, barWidth, hypeIcon, marketIcon, shortReason } from '@/lib/ar
 import { albumQuery } from '@/lib/artistMode/albumCover';
 import { SongCover } from './SongCover';
 import { EarRound } from './EarRound';
-import { useSongDeck, type SongDeck } from '@/components/biddingWar/useSongDeck';
+import { useSongDeck, wasPlayed, type SongDeck } from '@/components/biddingWar/useSongDeck';
 import { OutsellReturn, useCameFromOutsell } from '@/components/biddingWar/outsellReturn';
 import { useSnippet, type SnippetStatus } from './useSnippet';
 
@@ -1155,8 +1155,9 @@ function DraftRound({
   useEffect(() => {
     if (skipEar) onHeard();
   }, [skipEar, onHeard]);
-  /** The song that just played comes first in the hand, with its name. */
-  const justHeard = !listening && match.reshuffles === 0 && soundOn ? mysterySong(match) : null;
+  /** The song that just played comes first in the hand, with its name. One with no clip never played, so it isn't marked. */
+  const opener = !listening && match.reshuffles === 0 && soundOn ? mysterySong(match) : null;
+  const justHeard = opener && wasPlayed(opener.id) ? opener : null;
   const shown = [...recs.map((rec) => ({ song: rec.song, reason: rec.label as string | undefined })), ...rest.map((song) => ({ song, reason: undefined as string | undefined }))];
   const handSongs = justHeard ? [...shown.filter((entry) => entry.song === justHeard), ...shown.filter((entry) => entry.song !== justHeard)] : shown;
 
