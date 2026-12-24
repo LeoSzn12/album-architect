@@ -453,7 +453,7 @@ export function ArtistModeGame({ standIns = false }: { standIns?: boolean }) {
   };
 
   return (
-    <main className="min-h-screen bg-[#08080c] px-4 pb-28 pt-5 text-zinc-200 sm:px-6">
+    <main className="min-h-screen overflow-x-clip bg-[#08080c] px-4 pb-28 pt-5 text-zinc-200 sm:px-6">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
         {!picking && <nav className="flex items-center justify-between">
           {playing ? (
@@ -1453,7 +1453,7 @@ function LeadSinglePick({
             return (
               <li key={pick.song.id} className="flex items-center gap-2">
                 <label
-                  className={`flex min-h-16 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 focus-within:ring-2 focus-within:ring-white ${
+                  className={`flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 focus-within:ring-2 focus-within:ring-white ${
                     checked ? 'border-rose-400/70 bg-rose-400/10' : 'border-white/[0.08] bg-white/[0.02]'
                   }`}
                 >

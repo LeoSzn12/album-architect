@@ -136,7 +136,7 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
   const forget = useCallback(() => storeBid(null), []);
 
   return (
-    <main className="min-h-dvh touch-manipulation select-none bg-[#08080c] text-zinc-200 [&_button]:touch-manipulation">
+    <main className="min-h-dvh overflow-x-clip touch-manipulation select-none bg-[#08080c] text-zinc-200 [&_button]:touch-manipulation">
       <div className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-3 px-3 pb-4 pt-3">
         <nav className="flex min-h-11 items-center justify-between">
           {play ? (
