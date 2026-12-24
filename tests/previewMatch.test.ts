@@ -18,3 +18,13 @@ test('remasters, features, guests and censored spellings still match', () => {
   assert.ok(bestMatch([{ title: 'American Boy (feat. Kanye West)', artist: 'Estelle' }], read, 'American Boy', 'Kanye West', ['Estelle']));
   assert.ok(bestMatch([{ title: "F**kin' Problems", artist: 'A$AP Rocky' }], read, "Fuckin' Problems", 'A$AP Rocky'));
 });
+
+test('the album\'s own copy wins over a party mix, so the cover is right', () => {
+  const results = [
+    { title: 'Hey Ya!', artist: 'OutKast', album: '00s Party Mixtape' },
+    { title: 'Hey Ya!', artist: 'OutKast', album: 'Speakerboxxx/The Love Below' },
+  ];
+  const readAll = (song: typeof results[number]) => song;
+  assert.equal(bestMatch(results, readAll, 'Hey Ya!', 'OutKast', [], 'Speakerboxxx/The Love Below'), results[1]);
+  assert.equal(bestMatch(results.slice(0, 1), readAll, 'Hey Ya!', 'OutKast', [], 'Speakerboxxx/The Love Below'), results[0]);
+});
