@@ -1,5 +1,6 @@
 import type { DraftedTrack } from '../../types/draft.ts';
 import { getSongBudgetPrice } from '../budgetEngine.ts';
+import { SONG_CLIPS } from '../realMedia.ts';
 import { createSeededRandom } from '../seededRandom.ts';
 
 export type RuleCardId =
@@ -151,8 +152,21 @@ export function isRuleCardId(value: unknown): value is RuleCardId {
   return typeof value === 'string' && (RULE_CARD_IDS as string[]).includes(value);
 }
 
-/** Deals one or two rule cards that never contradict each other. */
-export function dealRuleCards(seedKey: string): RuleCardId[] {
+/**
+ * Deals one or two rule cards that never contradict each other. With song clips
+ * off there is nothing to pick by ear, so a Snippet Round is swapped for another
+ * card. Every other deal stays the same, so old challenge links keep their cards.
+ */
+export function dealRuleCards(seedKey: string, clips: boolean = SONG_CLIPS): RuleCardId[] {
+  const dealt = dealFromAll(seedKey);
+  if (clips || !dealt.includes('snippet-round')) return dealt;
+  const kept = dealt.filter((id) => id !== 'snippet-round');
+  const spare = RULE_CARD_IDS.filter((id) => id !== 'snippet-round' && !kept.includes(id) && !(id.startsWith('mood-') && kept.some((other) => other.startsWith('mood-'))));
+  const swap = spare[Math.floor(createSeededRandom(`${seedKey}::rules-no-clips`)() * spare.length)];
+  return dealt.map((id) => (id === 'snippet-round' ? swap : id));
+}
+
+function dealFromAll(seedKey: string): RuleCardId[] {
   const random = createSeededRandom(`${seedKey}::rules`);
   const pool = [...RULE_CARD_IDS];
   const first = pool.splice(Math.floor(random() * pool.length), 1)[0] ?? 'no-repeats';

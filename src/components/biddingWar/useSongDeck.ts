@@ -5,8 +5,8 @@ import { albumQuery } from '@/lib/artistMode/albumCover';
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { getAudioContext } from '@/lib/audioEngine';
 import { BEAT_RATE, makeBeat } from '@/lib/biddingWar/beat';
-import { SONG_CLIPS } from '@/lib/biddingWar/media';
 import { lookupPreview } from '@/lib/previewLookup';
+import { SONG_CLIPS } from '@/lib/realMedia';
 
 export type SongSound = 'clip' | 'beat';
 

@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, ChevronLeft, Loader2, Pause, Play, Search, Share2, Shuffle, Smartphone, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ExternalLink, Loader2, Pause, Play, Search, Share2, Shuffle, Smartphone, Sparkles, Trophy, Volume2, VolumeX } from 'lucide-react';
 import { ARTIST_CATALOGS, getArtistCatalog } from '@/data/artistCatalogs';
 import { playableCatalog } from '@/lib/artistMode/songCheck';
 import { loadSavedDraft, resumeDraft, saveParty, saveSolo, storeDraft, type ResumedDraft } from '@/lib/artistMode/savedDraft';
 import { useModalA11y } from '@/hooks/useModalA11y';
+import { getAppleMusicUrl } from '@/lib/musicBridge';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import {
   artistChallengeHeadline,
   buildArtistChallengeUrl,
@@ -556,7 +558,7 @@ export function ArtistModeGame({ standIns = false }: { standIns?: boolean }) {
         <ReplaceDraftDialog open={replacing !== null} onKeep={() => setReplacing(null)} onReplace={() => { setReplacing(null); replacing?.go(); }} />
 
         <p className="text-center text-[11px] leading-5 text-zinc-400">
-          Previews from Apple Music, or Deezer when Apple has none. Song ratings and sales are game numbers. Fan-made game, not
+          {SONG_CLIPS && 'Previews from Apple Music, or Deezer when Apple has none. '}Song ratings and sales are game numbers. Fan-made game, not
           affiliated with any artist or label.
         </p>
       </div>
@@ -799,7 +801,7 @@ function Setup({
         <ul className="mt-3 grid grid-cols-2 gap-2 text-[13px] font-bold leading-5 text-zinc-200">
           {[
             ['🎬', '7 rounds, Intro to Outro'],
-            ['🎧', `Know it by ear? Grab it for $${EAR_PRICE}`],
+            SONG_CLIPS ? ['🎧', `Know it by ear? Grab it for $${EAR_PRICE}`] : ['🔀', `Bad hand? New songs for $${RESHUFFLE_FEE}`],
             ['🃏', `${HAND_SIZE} songs a round`],
             ['💵', 'Hits cost more ($1 to $5)'],
             party ? ['🔄', 'Pass the phone each pick'] : ['⭐', 'Pick a lead single, drop it'],
@@ -921,7 +923,22 @@ function PlayButton({ song, snippet, small = false }: { song: ArtistSong; snippe
   );
 }
 
-/** One song in the hand: tap the card to pick it, tap the round button on the cover to hear it. */
+/** Where to hear a song when the game plays no clips: its search page on Apple Music. */
+function HearLink({ song }: { song: ArtistSong }) {
+  return (
+    <a
+      href={getAppleMusicUrl(song)}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Hear ${song.title} on Apple Music`}
+      className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-white transition hover:bg-white/10"
+    >
+      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+    </a>
+  );
+}
+
+/** One song in the hand: tap the card to pick it. With clips on, the round button on the cover plays it. */
 function SongCard({
   song,
   reason,
@@ -987,9 +1004,11 @@ function SongCard({
           <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-zinc-400">📀 Single</span>
         ) : null}
       </button>
-      <span className="absolute right-2.5 top-2.5">
-        <PlayButton song={song} snippet={snippet} small />
-      </span>
+      {SONG_CLIPS && (
+        <span className="absolute right-2.5 top-2.5">
+          <PlayButton song={song} snippet={snippet} small />
+        </span>
+      )}
     </li>
   );
 }
@@ -1078,6 +1097,8 @@ function DraftRound({
   const rows = albumRows(match, party);
   const turnName = party ? party.players[currentPlayer(party)]?.name : null;
   const soundOn = sound.enabled;
+  /** A round can open by ear: clips are on in this build, and so is the sound. */
+  const canHear = SONG_CLIPS && soundOn;
   const [busy, setBusy] = useState(true);
   const [wildOpen, setWildOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -1148,15 +1169,15 @@ function DraftRound({
     match.rivalJustTook.length > 0
       ? `${match.cpu.name} ${match.rivalJustTook.map(rivalMove).join(', then ')}.`
       : '';
-  // With the sound off there is nothing to hear, so the hand shows at once and stays.
+  // With clips or the sound off there is nothing to hear, so the hand shows at once and stays.
   const mystery = earSong(match);
-  const listening = mystery !== null && soundOn;
-  const skipEar = mystery !== null && !soundOn;
+  const listening = mystery !== null && canHear;
+  const skipEar = mystery !== null && !canHear;
   useEffect(() => {
     if (skipEar) onHeard();
   }, [skipEar, onHeard]);
   /** The song that just played comes first in the hand, with its name. One with no clip never played, so it isn't marked. */
-  const opener = !listening && match.reshuffles === 0 && soundOn ? mysterySong(match) : null;
+  const opener = !listening && match.reshuffles === 0 && canHear ? mysterySong(match) : null;
   const justHeard = opener && wasPlayed(opener.id) ? opener : null;
   const shown = [...recs.map((rec) => ({ song: rec.song, reason: rec.label as string | undefined })), ...rest.map((song) => ({ song, reason: undefined as string | undefined }))];
   const handSongs = justHeard ? [...shown.filter((entry) => entry.song === justHeard), ...shown.filter((entry) => entry.song !== justHeard)] : shown;
@@ -1205,7 +1226,7 @@ function DraftRound({
 
       {match.round === 0 && match.reshuffles === 0 && !listening && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-center text-lg font-black text-white">👆 Tap a cover to draft it</p>
+          <p className="text-center text-lg font-black text-white">👆 Tap a song to draft it</p>
           <p className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-center text-xs font-bold text-amber-100">
             {marketIcon(match.market.id)} {match.market.description} 🔥 = sells more
           </p>
@@ -1483,7 +1504,7 @@ function LeadSinglePick({
                     {checked ? '⭐' : ''}
                   </span>
                 </label>
-                <PlayButton song={pick.song} snippet={snippet} />
+                {SONG_CLIPS ? <PlayButton song={pick.song} snippet={snippet} /> : <HearLink song={pick.song} />}
               </li>
             );
           })}

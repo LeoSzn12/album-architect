@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { findSongCover } from '@/components/artistMode/useCover';
 import { playCrowdCheerSound, playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
-import { REAL_COVERS, nameSteps } from '@/lib/biddingWar/media';
+import { nameSteps } from '@/lib/biddingWar/media';
 import { bid, canBid, current, dropsLeft, hammer, isFull, maxBid, openSpots, SPOTS, tierOf, type Match, type Sale } from '@/lib/biddingWar/rules';
 import { hearsAt, hunch, limitFor, thinkingTime } from '@/lib/biddingWar/rival';
+import { REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
 import { CPU, NameTiles, SEATS, Seats, TIERS, Vinyl, lookOf, useVisible, type Play } from './parts';
 import { Sleeve } from './Sleeve';
 import type { SongDeck, SongSound } from './useSongDeck';
@@ -189,7 +190,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const holding = lot.holder === null ? null : match.seats[lot.holder];
   return (
     <>
-      {vsCpu && <Seats match={match} holder={lot.holder} note={(seat) => (seat === CPU && rival && maxBid(match.seats[CPU]) > 0 ? (clock.elapsed >= rival.hears ? '💡' : '🎧') : null)} />}
+      {vsCpu && <Seats match={match} holder={lot.holder} note={(seat) => (seat === CPU && rival && maxBid(match.seats[CPU]) > 0 ? (clock.elapsed >= rival.hears ? '💡' : SONG_CLIPS ? '🎧' : '🤔') : null)} />}
       <section aria-label="The song playing" className="flex flex-1 flex-col items-center gap-3">
         <div className="relative flex w-full flex-1 flex-col items-center justify-center gap-4">
           <span className="absolute right-1 top-1 text-sm font-black tabular-nums text-zinc-300" aria-label={`Song ${progress}`}>{progress}</span>

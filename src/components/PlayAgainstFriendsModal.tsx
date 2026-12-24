@@ -90,7 +90,7 @@ export const PlayAgainstFriendsModal: React.FC<PlayAgainstFriendsModalProps> = (
     // A short wait so typing a name doesn't redraw the image on every key.
     const timer = setTimeout(() => void renderShareImage({
       release,
-      tracks: draftedTracks.map((track) => ({ title: track.song.title, artist: track.song.artist, artwork: songArtwork(track.song) })),
+      tracks: draftedTracks.map((track) => ({ title: track.song.title, artist: track.song.artist, album: track.song.album, artwork: songArtwork(track.song) })),
       headline: headline.title,
       styleTitle: draftedTracks.length > 0 ? deriveCuratorPersona(draftedTracks).title : null,
       label: isDaily ? "Today's Drop" : getCategoryLabel(challengeTheme),

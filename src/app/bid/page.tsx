@@ -5,7 +5,7 @@ import { BidGame } from '@/components/biddingWar/BidGame';
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
   title: 'Outsell them',
-  description: "Hear a song, grab it before they do, and try to outsell the artist's real best first week.",
+  description: "Name the song, grab it before they do, and try to outsell the artist's real best first week.",
 };
 
 export default function BidPage() {

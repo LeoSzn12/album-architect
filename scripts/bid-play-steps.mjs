@@ -16,7 +16,8 @@ function clip() {
   return file;
 }
 
-export default async function bidSteps({ origin, phone, shot, step, check, preview }) {
+/** covers, clips: whether the build shows real covers and plays song clips. */
+export default async function bidSteps({ origin, phone, shot, step, check, covers, clips, preview }) {
   const SOUND = clip();
   const withClips = (page) => page.route('https://covers.test/clip.m4a', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SOUND }));
   const bidOn = (page) => page.getByRole('button', { name: /^Bid \$\d+$/ });
@@ -89,8 +90,13 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       });
       await drop(p.page).click();
       await playMatch(p.page, 'bid-cpu');
-      await p.page.getByRole('button', { name: /^Play / }).first().click();
-      await p.page.getByRole('button', { name: /^Stop / }).waitFor();
+      if (clips) {
+        await p.page.getByRole('button', { name: /^Play / }).first().click();
+        await p.page.getByRole('button', { name: /^Stop / }).waitFor();
+      } else {
+        const links = await p.page.getByRole('link', { name: /^Hear .* on Apple Music$/ }).evaluateAll((list) => list.map((link) => link.href));
+        check(links.length === 5 && links.every((href) => href.startsWith('https://music.apple.com/')), `bidding war: each song links out to be heard (${links.length})`);
+      }
       await p.page.getByPlaceholder('Your name').fill('Maya');
       await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
       await p.page.getByText('Copied').waitFor();
@@ -111,7 +117,29 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await drop(p.page).waitFor();
       await finish(p, 'bidding war');
     }),
-    step('bidding war by ear', async () => {
+    ...(clips ? [] : [step('artist mode without clips', async () => {
+      // Sound on, and still no round by ear: the hand shows at once, every round.
+      const p = await phone({ motion: 'no-preference' });
+      const { page } = p;
+      const cards = page.getByRole('button', { name: /^Pick .* for \$/ });
+      await page.goto(`${origin}/artist/`);
+      await page.getByRole('button', { name: 'Drake', exact: true }).click();
+      await page.getByRole('button', { name: 'Draft Drake' }).click();
+      for (let round = 0; round < 7; round += 1) {
+        await cards.and(page.locator(':enabled')).first().waitFor();
+        if (round === 1) {
+          check((await page.getByRole('region', { name: 'Mystery song' }).count()) === 0 && (await page.getByText('You heard it').count()) === 0, 'artist without clips: no song plays with its name hidden');
+          check((await page.getByRole('button', { name: /preview/i }).count()) === 0 && (await page.locator('main img').count()) === 0, 'artist without clips: no play buttons and no cover pictures');
+          await shot(page, 'artist-sleeves');
+        }
+        await cards.and(page.locator(':enabled')).first().click();
+        await page.waitForTimeout(900);
+      }
+      await page.getByRole('button', { name: 'Drop the album' }).waitFor();
+      check((await page.getByRole('link', { name: /^Hear .* on Apple Music$/ }).count()) === 7, 'artist without clips: each song on the album links out to be heard');
+      await finish(p, 'artist mode without clips');
+    })]),
+    ...(!clips ? [] : [step('bidding war by ear', async () => {
       // A song bought before its name shows, with its clip playing.
       const p = await phone({ motion: 'no-preference' });
       const { page } = p;
@@ -135,13 +163,13 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await next(duo.page).waitFor({ timeout: 30_000 });
       const heard = await duo.page.getByText('By ear').count();
       await duo.page.waitForTimeout(500);
-      check((await next(duo.page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
+      if (covers) check((await next(duo.page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
       await shot(duo.page, 'bid-by-ear');
       await finish(duo, 'bidding war by ear with friends');
       check(heard > 0, 'bidding war by ear: a clip played and the song counts as bought by ear');
       await finish(p, 'bidding war by ear');
-    }),
-    step('artist mode by ear', async () => {
+    })]),
+    ...(!clips ? [] : [step('artist mode by ear', async () => {
       const p = await phone({ motion: 'no-preference' });
       const { page } = p;
       await withClips(page);
@@ -200,7 +228,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await cards.first().waitFor();
       check((await mystery.count()) === 0, 'artist by ear: with the sound off, the hand shows at once');
       await finish(p, 'artist mode by ear');
-    }),
+    })]),
     step('artist mode, a song with no clip', async () => {
       // No clip plays here, so the hand comes straight away and nothing says it was heard.
       const p = await phone();
@@ -211,7 +239,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       check((await p.page.getByText('You heard it').count()) === 0, "artist by ear: a song that couldn't play isn't marked as heard");
       await finish(p, 'artist mode, a song with no clip');
     }),
-    step('artist mode by ear with friends', async () => {
+    ...(!clips ? [] : [step('artist mode by ear with friends', async () => {
       const p = await phone({ width: 360, height: 640, motion: 'no-preference' });
       const { page } = p;
       await withClips(page);
@@ -230,7 +258,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await shot(page, 'ear-party-pass');
       check(true, 'artist by ear with friends: a grab passes the phone on');
       await finish(p, 'artist mode by ear with friends');
-    }),
+    })]),
     ...(fs.existsSync(path.join(process.argv[2] ?? 'out', 'artist-preview')) ? [step('artist mode preview file', async () => {
       const boxed = await phone();
       await boxed.page.goto(`${origin}/terms/`);
@@ -245,8 +273,10 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       }, html);
       const inside = boxed.page.frameLocator('iframe');
       await inside.getByRole('button', { name: /^Draft / }).click();
-      await inside.getByRole('button', { name: /^Grab it/ }).click();
-      await inside.getByText('Yours for $1').waitFor();
+      if (clips) {
+        await inside.getByRole('button', { name: /^Grab it/ }).click();
+        await inside.getByText('Yours for $1').waitFor();
+      } else await inside.getByRole('button', { name: /^Pick .* for \$/ }).first().waitFor();
       check(true, 'artist mode preview: plays inside a locked-down frame');
       await finish(boxed, 'artist mode preview in a frame');
     })] : []),

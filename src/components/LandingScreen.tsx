@@ -4,12 +4,13 @@ import React from 'react';
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
-import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc, Headphones, TrendingUp, Play } from 'lucide-react';
+import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc, Headphones, ListMusic, TrendingUp, Play } from 'lucide-react';
 import { playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
 import { DailyDropHero } from './DailyDropHero';
 import { CATEGORIES } from '@/lib/firstWeek/categories';
 import type { ChallengeTheme, GameMode } from '@/types/draft';
 import { ALBUM_SLOTS, BUDGET_SLOTS, DRAFT_SLOTS, EP_SLOTS } from '@/data/slots';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { SongCover } from './SongCover';
 import { OutsellReturn } from './biddingWar/outsellReturn';
 
@@ -70,7 +71,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
   };
 
   const steps = [
-    { title: 'Listen', icon: Headphones, color: 'from-violet-500 to-indigo-700' },
+    { title: SONG_CLIPS ? 'Listen' : 'See five songs', icon: SONG_CLIPS ? Headphones : ListMusic, color: 'from-violet-500 to-indigo-700' },
     { title: 'Pick a song', icon: Disc3, color: 'from-rose-500 to-rose-800' },
     { title: 'Drop it', icon: TrendingUp, color: 'from-emerald-500 to-teal-700' },
     { title: 'Beat a friend', icon: Swords, color: 'from-amber-500 to-orange-700' },

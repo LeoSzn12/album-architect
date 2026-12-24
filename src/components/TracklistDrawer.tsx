@@ -5,7 +5,8 @@ import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { X, Music, Flame, Play, Radio, Music2, ArrowUp, ArrowDown } from 'lucide-react';
 import { playHoverSound } from '@/lib/audioEngine';
-import { generateBulkPlaylistUrl } from '@/lib/musicBridge';
+import { generateBulkPlaylistUrl, getAppleMusicUrl } from '@/lib/musicBridge';
+import { SONG_CLIPS } from '@/lib/realMedia';
 
 import { SongCover } from './SongCover';
 import { useModalA11y } from '@/hooks/useModalA11y';
@@ -131,9 +132,9 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
                 <div
                   key={idx}
                   onMouseEnter={() => playHoverSound(audioEnabled)}
-                  onClick={() => openRealSongPlayer(dt.song)}
-                  className="bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.15] rounded-xl p-3 flex items-center justify-between transition group cursor-pointer"
-                  title="Open this song"
+                  onClick={SONG_CLIPS ? () => openRealSongPlayer(dt.song) : undefined}
+                  className={`bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.15] rounded-xl p-3 flex items-center justify-between transition group ${SONG_CLIPS ? 'cursor-pointer' : ''}`}
+                  title={SONG_CLIPS ? 'Open this song' : undefined}
                 >
                   <div className="flex items-center gap-3 min-w-0 pr-2">
                     <span className="w-4 flex-shrink-0 text-center text-xs font-black text-zinc-400">{idx + 1}</span>
@@ -141,12 +142,17 @@ export const TracklistDrawer: React.FC<TracklistDrawerProps> = ({
                     <div className="min-w-0">
                       <h4 className="text-sm font-bold text-white group-hover:text-rose-400 transition flex items-center gap-1.5 truncate">
                         <span className="truncate">{dt.song.title}</span>
-                        <Play className="w-3 h-3 text-rose-500 fill-current opacity-0 group-hover:opacity-100 transition flex-shrink-0" />
+                        {SONG_CLIPS && <Play className="w-3 h-3 text-rose-500 fill-current opacity-0 group-hover:opacity-100 transition flex-shrink-0" />}
                       </h4>
                       <p className="text-xs text-zinc-400 truncate">{dt.song.rawArtistString}</p>
                       <span className="text-[10px] text-zinc-400 font-semibold block mt-0.5">
                         {dt.slot.name}
                       </span>
+                      {!SONG_CLIPS && (
+                        <a href={getAppleMusicUrl(dt.song)} target="_blank" rel="noopener noreferrer" aria-label={`Hear ${dt.song.title} on Apple Music`} className="inline-flex min-h-8 items-center text-xs font-bold text-rose-300 hover:text-rose-200">
+                          Hear it ↗
+                        </a>
+                      )}
                     </div>
                   </div>
 
