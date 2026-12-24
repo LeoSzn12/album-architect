@@ -26,6 +26,9 @@ const PATIENCE_MS = 1800;
 /** Songs whose real clip has played this visit. */
 const heard = new Set<string>();
 export const heardClip = (id: string) => heard.has(id);
+/** Songs that made any sound this visit: a clip, or a stand-in beat. */
+const sounded = new Set<string>();
+export const wasPlayed = (id: string) => sounded.has(id);
 
 const reachable = () => SONG_CLIPS && (anyClip || misses < GIVE_UP);
 
@@ -140,6 +143,7 @@ export function useSongDeck(soundOn: boolean, { beats: standIns = true, patience
       }
       if (sound === 'beat' && !standIns) return null;
       if (sound === 'beat') playBeat(song);
+      sounded.add(song.id);
       setPlaying({ id: song.id, sound });
       return sound;
     },
