@@ -98,10 +98,8 @@ async function step(name, run) {
 }
 
 const pickCards = (page) => page.getByRole('button', { name: /^Pick .* for \$/ });
-const PLAY = await import(path.resolve('scripts/phone-play-steps.mjs'));
-await PLAY.default({ origin, phone, shot, step, check, pickCards });
-const BID = await import(path.resolve('scripts/bid-play-steps.mjs'));
-await BID.default({ origin, phone, shot, step, check, preview: fs.existsSync(path.join(outDir, 'bid-preview')) });
+const DROP = await import(path.resolve('scripts/drop-repeat.mjs'));
+await DROP.default({ origin, phone, step, check });
 
 await browser.close();
 server.close();
