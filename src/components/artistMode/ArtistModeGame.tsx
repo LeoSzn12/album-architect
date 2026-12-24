@@ -51,6 +51,7 @@ import {
   PARTY_MAX_PLAYERS,
   PARTY_MIN_PLAYERS,
   PARTY_NAME_MAX,
+  closePartyEar,
   currentPlayer,
   finishParty,
   isPartyDone,
@@ -66,15 +67,18 @@ import {
   type PartyMatch,
   type PartyStanding,
 } from '@/lib/artistMode/party';
-import { ARTIST_BUDGET, ARTIST_ROLES, HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, roleById, roleFit, songPrice } from '@/lib/artistMode/rules';
+import { ARTIST_BUDGET, ARTIST_ROLES, EAR_PRICE, HAND_SIZE, RESHUFFLE_FEE, WILDCARD_FEE, roleById, roleFit, songPrice } from '@/lib/artistMode/rules';
 import {
   budgetLeft,
   canAfford,
   canReshuffle,
   canUseWildcard,
   chooseLeadSingle,
+  closeEar,
+  earSong,
   finishMatch,
   isDraftDone,
+  mysterySong,
   playerMoney,
   playerPick,
   priceCap,
@@ -104,9 +108,11 @@ import {
 import { countPlay } from '@/lib/playCounter';
 import { siteBaseUrl } from '@/lib/siteUrl';
 import { useDraftStore } from '@/store/useDraftStore';
-import { ROLE_ICON, barWidth, hypeIcon, initialsOf, marketIcon, shortReason } from '@/lib/artistMode/visuals';
+import { ROLE_ICON, barWidth, hypeIcon, marketIcon, shortReason } from '@/lib/artistMode/visuals';
 import { albumQuery } from '@/lib/artistMode/albumCover';
-import { useCover } from './useCover';
+import { SongCover } from './SongCover';
+import { EarRound } from './EarRound';
+import { useSongDeck, type SongDeck } from '@/components/biddingWar/useSongDeck';
 import { OutsellReturn, useCameFromOutsell } from '@/components/biddingWar/outsellReturn';
 import { useSnippet, type SnippetStatus } from './useSnippet';
 
@@ -166,8 +172,14 @@ function SoundButton({ sound }: { sound: ReturnType<typeof useSound> }) {
   );
 }
 
-/** Artist mode: draft 7 songs from one artist on a $22 budget, then see who sells more in week one. */
-export function ArtistModeGame() {
+/** What a pick cost: the song's price, or the flat price for one grabbed by ear. */
+const paidFor = (pick: ArtistPick) => (pick.byEar ? EAR_PRICE : songPrice(pick.song));
+
+/**
+ * Artist mode: draft 7 songs from one artist on a $22 budget, then see who sells more in week one.
+ * standIns: play the game's own beats where clips can't play, for a build outside the site.
+ */
+export function ArtistModeGame({ standIns = false }: { standIns?: boolean }) {
   const [artistId, setArtistId] = useState(ARTIST_CATALOGS[0].id);
   const [level, setLevel] = useState<CpuLevel>('normal');
   const [match, setMatch] = useState<ArtistMatch | null>(null);
@@ -206,6 +218,7 @@ export function ArtistModeGame() {
     return () => document.removeEventListener('visibilitychange', refresh);
   }, []);
   const sound = useSound();
+  const deck = useSongDeck(sound.enabled, { beats: standIns, patience: 3000 });
 
   // A friend's challenge comes in the link. It stays in the address until you start it or
   // turn it down, so a reload or "Open in Safari" keeps it.
@@ -289,12 +302,18 @@ export function ArtistModeGame() {
   /** Common to every way into a draft: the challenge link leaves the address, and Back leads here. */
   const enter = () => {
     snippet.stop();
+    // Inside the tap, so the phone lets each round's mystery song start by itself.
+    deck.unlock();
     setSaved(null);
-    const cleaned = stripArtistChallengeParams(window.location.href);
-    if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
-    if (!inHistory.current) {
-      window.history.pushState(window.history.state, '', window.location.href);
-      inHistory.current = true;
+    try {
+      const cleaned = stripArtistChallengeParams(window.location.href);
+      if (cleaned) window.history.replaceState(window.history.state, '', cleaned);
+      if (!inHistory.current) {
+        window.history.pushState(window.history.state, '', window.location.href);
+        inHistory.current = true;
+      }
+    } catch {
+      // Some embedded pages have no address of their own. The Home button still works.
     }
     window.scrollTo({ top: 0 });
   };
@@ -434,7 +453,7 @@ export function ArtistModeGame() {
   };
 
   return (
-    <main className="min-h-screen bg-[#08080c] px-4 pb-28 pt-5 text-zinc-200 sm:px-6">
+    <main className="min-h-screen overflow-x-clip bg-[#08080c] px-4 pb-28 pt-5 text-zinc-200 sm:px-6">
       <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
         {!picking && <nav className="flex items-center justify-between">
           {playing ? (
@@ -488,6 +507,8 @@ export function ArtistModeGame() {
             onReshuffle={() => setParty((current) => (current ? partyReshuffle(current) : current))}
             snippet={snippet}
             sound={sound}
+            deck={deck}
+            onHeard={() => setParty((current) => (current ? closePartyEar(current) : current))}
             toBeat={null}
             party={party}
             onHome={leave}
@@ -510,6 +531,8 @@ export function ArtistModeGame() {
             onReshuffle={redeal}
             snippet={snippet}
             sound={sound}
+            deck={deck}
+            onHeard={() => setMatch((current) => (current ? closeEar(current) : current))}
             toBeat={challenge ? { name: challenge.rivalName, units: challenge.units } : null}
             onHome={leave}
           />
@@ -776,6 +799,7 @@ function Setup({
         <ul className="mt-3 grid grid-cols-2 gap-2 text-[13px] font-bold leading-5 text-zinc-200">
           {[
             ['🎬', '7 rounds, Intro to Outro'],
+            ['🎧', `Know it by ear? Grab it for $${EAR_PRICE}`],
             ['🃏', `${HAND_SIZE} songs a round`],
             ['💵', 'Hits cost more ($1 to $5)'],
             party ? ['🔄', 'Pass the phone each pick'] : ['⭐', 'Pick a lead single, drop it'],
@@ -897,26 +921,6 @@ function PlayButton({ song, snippet, small = false }: { song: ArtistSong; snippe
   );
 }
 
-/** The song's album cover, or the album's letters on a color tile while it loads or if no cover is found. */
-function SongCover({ song, className = '' }: { song: ArtistSong; className?: string }) {
-  const url = useCover(song);
-  const [failed, setFailed] = useState<string | null>(null);
-  const album = albumQuery(song).title;
-  const [from, to] = tileColorsFor(album);
-  return (
-    <span
-      aria-hidden="true"
-      className={`relative block flex-shrink-0 overflow-hidden ${className}`}
-      style={{ backgroundImage: `linear-gradient(135deg, ${from}, ${to})` }}
-    >
-      <span className="absolute inset-0 flex items-center justify-center text-base font-black text-white/80">{initialsOf(album)}</span>
-      {url && failed !== url && (
-        <img src={url} alt="" loading="lazy" decoding="async" onError={() => setFailed(url)} className="absolute inset-0 h-full w-full object-cover" />
-      )}
-    </span>
-  );
-}
-
 /** One song in the hand: tap the card to pick it, tap the round button on the cover to hear it. */
 function SongCard({
   song,
@@ -926,6 +930,7 @@ function SongCard({
   onPick,
   snippet,
   rides,
+  heard = false,
   fee = 0,
 }: {
   song: ArtistSong;
@@ -936,6 +941,8 @@ function SongCard({
   onPick: () => void;
   snippet: ReturnType<typeof useSnippet>;
   rides: boolean;
+  /** It opened this round with its name hidden. */
+  heard?: boolean;
   /** Added cost of taking it this way (the Wildcard). */
   fee?: number;
 }) {
@@ -972,7 +979,9 @@ function SongCard({
           )}
         </span>
         <span className="mt-1.5 line-clamp-2 break-words px-0.5 text-[13px] font-black leading-tight text-white">{song.title}</span>
-        {reason ? (
+        {heard ? (
+          <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-rose-200">👂 You heard it</span>
+        ) : reason ? (
           <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-amber-200">{shortReason(reason)}</span>
         ) : song.isSingle ? (
           <span className="mt-auto truncate px-0.5 pt-1 text-[11px] font-bold text-zinc-400">📀 Single</span>
@@ -1046,6 +1055,8 @@ function DraftRound({
   onReshuffle,
   snippet,
   sound,
+  deck,
+  onHeard,
   toBeat,
   party,
   onHome,
@@ -1055,6 +1066,9 @@ function DraftRound({
   onReshuffle: () => void;
   snippet: ReturnType<typeof useSnippet>;
   sound: ReturnType<typeof useSound>;
+  deck: SongDeck;
+  /** The mystery song has gone by: show the hand. */
+  onHeard: () => void;
   toBeat: { name: string; units: number } | null;
   /** Pass the phone: whose turn it is and everyone's albums. */
   party?: PartyMatch;
@@ -1111,7 +1125,7 @@ function DraftRound({
     setBusy(true);
     setWildOpen(false);
     setQuery('');
-    setLastPick({ role: role.id, song, ...(options.wildcard ? { wildcard: true } : {}) });
+    setLastPick({ role: role.id, song, ...(options.wildcard ? { wildcard: true } : {}), ...(options.byEar ? { byEar: true } : {}) });
     onPick(song.id, options);
     sectionRef.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     if (timer.current) clearTimeout(timer.current);
@@ -1134,7 +1148,17 @@ function DraftRound({
     match.rivalJustTook.length > 0
       ? `${match.cpu.name} ${match.rivalJustTook.map(rivalMove).join(', then ')}.`
       : '';
-  const handSongs = [...recs.map((rec) => ({ song: rec.song, reason: rec.label })), ...rest.map((song) => ({ song, reason: undefined }))];
+  // With the sound off there is nothing to hear, so the hand shows at once and stays.
+  const mystery = earSong(match);
+  const listening = mystery !== null && soundOn;
+  const skipEar = mystery !== null && !soundOn;
+  useEffect(() => {
+    if (skipEar) onHeard();
+  }, [skipEar, onHeard]);
+  /** The song that just played comes first in the hand, with its name. */
+  const justHeard = !listening && match.reshuffles === 0 && soundOn ? mysterySong(match) : null;
+  const shown = [...recs.map((rec) => ({ song: rec.song, reason: rec.label as string | undefined })), ...rest.map((song) => ({ song, reason: undefined as string | undefined }))];
+  const handSongs = justHeard ? [...shown.filter((entry) => entry.song === justHeard), ...shown.filter((entry) => entry.song !== justHeard)] : shown;
 
   return (
     <section ref={sectionRef} aria-labelledby="round-title" className="flex scroll-mt-2 flex-col gap-3">
@@ -1178,7 +1202,7 @@ function DraftRound({
         </p>
       </header>
 
-      {match.round === 0 && match.reshuffles === 0 && (
+      {match.round === 0 && match.reshuffles === 0 && !listening && (
         <div className="flex flex-col gap-1.5">
           <p className="text-center text-lg font-black text-white">👆 Tap a cover to draft it</p>
           <p className="rounded-xl border border-amber-300/20 bg-amber-300/[0.06] px-3 py-2 text-center text-xs font-bold text-amber-100">
@@ -1194,7 +1218,7 @@ function DraftRound({
             <span className="min-w-0 flex-1 truncate">
               <span className="sr-only">You took </span>
               <strong className="text-white">{lastPick.song.title}</strong>
-              {lastPick.wildcard ? ' ✨' : ''}
+              {lastPick.wildcard ? ' ✨' : lastPick.byEar ? ' 👂' : ''}
             </span>
             <span className={`flex-shrink-0 font-bold ${fit.tone}`}>{fit.text}</span>
           </p>
@@ -1214,11 +1238,11 @@ function DraftRound({
                     <SongCover song={taken.song} className="h-7 w-7 rounded-md" />
                     <span className="min-w-0 flex-1 truncate text-zinc-200">
                       {taken.reshuffles ? '🔀 ' : ''}
-                      {taken.wildcard ? '✨ ' : ''}
+                      {taken.wildcard ? '✨ ' : taken.byEar ? '👂 ' : ''}
                       {taken.song.title}
                     </span>
                     <span className="flex-shrink-0 text-xs font-bold text-zinc-400">
-                      {ROLE_ICON[taken.role]} ${songPrice(taken.song)}
+                      {ROLE_ICON[taken.role]} ${paidFor(taken)}
                     </span>
                   </li>
                 ))}
@@ -1228,6 +1252,20 @@ function DraftRound({
         )}
       </div>
 
+      {listening && (
+        <EarRound
+          key={mystery.id}
+          song={mystery}
+          role={role.id}
+          deck={deck}
+          soundOn={soundOn}
+          disabled={busy}
+          onGrab={() => pick(mystery, { byEar: true })}
+          onPass={onHeard}
+        />
+      )}
+
+      {!listening && <>
       <div>
         <h2 className="sr-only">
           Your hand: {HAND_SIZE} songs, {recs.length} suggested for this slot
@@ -1244,6 +1282,7 @@ function DraftRound({
               onPick={() => pick(song)}
               snippet={snippet}
               rides={ridesMarket(match.market, match.catalog, song)}
+              heard={song === justHeard}
             />
           ))}
         </ul>
@@ -1322,16 +1361,18 @@ function DraftRound({
           )}
         </div>
       )}
+      </>}
 
-      <AlbumSoFar rows={rows} />
+      {!listening && <AlbumSoFar rows={rows} />}
     </section>
   );
 }
 
 /** "took Stronger (Banger, $4)", "reshuffled, then took ...", or "played a Wildcard on ...". */
 function rivalMove(pick: ArtistPick): string {
-  const what = `${pick.song.title} (${roleById(pick.role).name}, $${songPrice(pick.song)})`;
+  const what = `${pick.song.title} (${roleById(pick.role).name}, $${paidFor(pick)})`;
   const redeal = pick.reshuffles ? `reshuffled for $${pick.reshuffles * RESHUFFLE_FEE}, then ` : '';
+  if (pick.byEar) return `grabbed ${what} by ear`;
   return pick.wildcard ? `${redeal}played a Wildcard on ${what}` : `${redeal}took ${what}`;
 }
 
@@ -1404,7 +1445,7 @@ function LeadSinglePick({
           Best bet: a known hit you drafted as {ROLE_ICON.lead} Lead single.{left > 0 ? ` 📣 $${left} left goes to promo.` : ''}
         </p>
       </header>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="sr-only">Lead single</legend>
         <ul className="flex flex-col gap-2">
           {match.player.map((pick) => {
@@ -1412,7 +1453,7 @@ function LeadSinglePick({
             return (
               <li key={pick.song.id} className="flex items-center gap-2">
                 <label
-                  className={`flex min-h-16 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 focus-within:ring-2 focus-within:ring-white ${
+                  className={`flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-2xl border p-2 focus-within:ring-2 focus-within:ring-white ${
                     checked ? 'border-rose-400/70 bg-rose-400/10' : 'border-white/[0.08] bg-white/[0.02]'
                   }`}
                 >
@@ -1959,11 +2000,11 @@ function HandOff({ party, onReady }: { party: PartyMatch; onReady: () => void })
                   {party.players[move.player]?.name} {rivalMove(move.pick)}
                 </span>
                 <span aria-hidden="true" className="min-w-0 flex-1 truncate">
-                  <span className="font-bold text-white">{party.players[move.player]?.name}</span> · {move.pick.wildcard ? '✨ ' : ''}
+                  <span className="font-bold text-white">{party.players[move.player]?.name}</span> · {move.pick.wildcard ? '✨ ' : move.pick.byEar ? '👂 ' : ''}
                   {move.pick.song.title}
                 </span>
                 <span aria-hidden="true" className="flex-shrink-0 text-xs font-bold text-zinc-400">
-                  {ROLE_ICON[move.pick.role]} ${songPrice(move.pick.song)}
+                  {ROLE_ICON[move.pick.role]} ${paidFor(move.pick)}
                 </span>
               </li>
             ))}

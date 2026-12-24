@@ -33,6 +33,8 @@ jobs:
         run: bash scripts/build-static.sh
       - name: Pack the bidding war preview
         run: node scripts/bid-preview/build.mjs out/bid-preview/index.html
+      - name: Pack the artist mode preview
+        run: node scripts/bid-preview/build.mjs out/artist-preview/index.html artist
       - run: npx playwright install --with-deps chromium
       - name: Play both games
         run: node scripts/phone-play.mjs out shots

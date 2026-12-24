@@ -49,8 +49,10 @@ const within = <T,>(promise: Promise<T>, ms: number): Promise<T | null> => Promi
  * can be found, and otherwise a beat the game makes itself. Phones only let a
  * page start sound inside a tap, so unlock() goes in the tap that starts the
  * match, and the same player is used for every song after it.
+ *
+ * beats: false plays nothing when there is no clip. patience: how long to wait for one.
  */
-export function useSongDeck(soundOn: boolean) {
+export function useSongDeck(soundOn: boolean, { beats: standIns = true, patience = PATIENCE_MS }: { beats?: boolean; patience?: number } = {}) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const beatRef = useRef<{ source: AudioBufferSourceNode; gain: GainNode } | null>(null);
   const request = useRef(0);
@@ -114,7 +116,7 @@ export function useSongDeck(soundOn: boolean) {
     }
   }, []);
 
-  /** Starts a song and says how it sounds. Resolves to null when another song took over. */
+  /** Starts a song and says how it sounds. Resolves to null when another song took over, or when there is nothing to play. */
   const play = useCallback(
     async (song: ArtistSong): Promise<SongSound | null> => {
       const mine = (request.current += 1);
@@ -123,24 +125,25 @@ export function useSongDeck(soundOn: boolean) {
       stopBeat();
       setPlaying(null);
       const began = Date.now();
-      const url = await within(clipFor(song), PATIENCE_MS);
+      const url = await within(clipFor(song), patience);
       if (mine !== request.current) return null;
       let sound: SongSound = 'beat';
       if (url) {
         audio.src = url;
         audio.muted = !loud.current;
-        const started = await within(audio.play().then(() => true, () => false), Math.max(600, PATIENCE_MS - (Date.now() - began)));
+        const started = await within(audio.play().then(() => true, () => false), Math.max(600, patience - (Date.now() - began)));
         if (mine !== request.current) return null;
         if (started) {
           sound = 'clip';
           heard.add(song.id);
         } else audio.pause();
       }
+      if (sound === 'beat' && !standIns) return null;
       if (sound === 'beat') playBeat(song);
       setPlaying({ id: song.id, sound });
       return sound;
     },
-    [element, playBeat, stopBeat],
+    [element, playBeat, stopBeat, standIns, patience],
   );
 
   /** Holds the music while the page is in the background. */

@@ -120,23 +120,126 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await page.getByRole('button', { name: 'Easy' }).click();
       await pick(page, 'SZA');
       await drop(page).click();
-      let heard = 0;
-      for (let song = 0; song < 4 && !heard; song += 1) {
-        await bidOn(page).and(page.locator(':enabled')).click();
-        check((await page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear: the first bid can come before the name');
-        if (song === 0) check((await page.locator('main img').count()) === 0, 'bidding war by ear: no cover on the page while the name is hidden');
-        await next(page).waitFor({ timeout: 30_000 });
-        heard = await page.getByText('By ear').count();
-        if (heard) {
-          await page.waitForTimeout(500);
-          check((await next(page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
-          await shot(page, 'bid-by-ear');
-        }
-        await next(page).click();
-      }
+      await bidOn(page).and(page.locator(':enabled')).click();
+      check((await page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear: the first bid can come before the name');
+      check((await page.locator('main img').count()) === 0, 'bidding war by ear: no cover on the page while the name is hidden');
+      // The computer may answer any bid, so buy by ear with two friends: there nobody else taps.
+      const duo = await phone({ motion: 'no-preference' });
+      await withClips(duo.page);
+      await open(duo.page, `${origin}/bid/`);
+      await duo.page.getByRole('button', { name: 'Friends' }).click();
+      await pick(duo.page, 'SZA');
+      await drop(duo.page).click();
+      await duo.page.getByRole('button', { name: /: bid \$1$/ }).and(duo.page.locator(':enabled')).first().click();
+      check((await duo.page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear with friends: the bid came before the name');
+      await next(duo.page).waitFor({ timeout: 30_000 });
+      const heard = await duo.page.getByText('By ear').count();
+      await duo.page.waitForTimeout(500);
+      check((await next(duo.page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
+      await shot(duo.page, 'bid-by-ear');
+      await finish(duo, 'bidding war by ear with friends');
       check(heard > 0, 'bidding war by ear: a clip played and the song counts as bought by ear');
       await finish(p, 'bidding war by ear');
     }),
+    step('artist mode by ear', async () => {
+      const p = await phone({ motion: 'no-preference' });
+      const { page } = p;
+      await withClips(page);
+      const mystery = page.getByRole('region', { name: 'Mystery song' });
+      const grab = page.getByRole('button', { name: /^Grab it/ }).and(page.locator(':enabled'));
+      const cards = page.getByRole('button', { name: /^Pick .* for \$/ });
+      const seeAll = page.getByRole('button', { name: 'See all songs' });
+      await page.goto(`${origin}/artist/`);
+      await page.getByRole('button', { name: 'Drake', exact: true }).click();
+      await page.getByRole('button', { name: 'Draft Drake' }).click();
+      await grab.waitFor();
+      check((await mystery.locator('img').count()) === 0 && (await cards.count()) === 0, 'artist by ear: no cover and no hand while the name is hidden');
+      await shot(page, 'ear-blank');
+      await grab.click();
+      await page.getByText('Yours for $1').waitFor();
+      await page.waitForTimeout(700);
+      await shot(page, 'ear-grabbed');
+      await page.getByText('$21', { exact: true }).waitFor();
+      check(true, 'artist by ear: a song grabbed by ear costs $1');
+      // Let the second one go: the hand shows, with that song first and named.
+      await seeAll.and(page.locator(':enabled')).click();
+      await cards.first().waitFor();
+      check((await page.getByText('You heard it').count()) === 1, 'artist by ear: the song that played is marked in the hand');
+      await shot(page, 'ear-hand', true);
+      await page.reload();
+      await page.getByRole('button', { name: /Continue/ }).click();
+      await cards.first().waitFor();
+      check((await mystery.count()) === 0, 'artist by ear: a reload never plays a named song as a mystery again');
+      await cards.and(page.locator(':enabled')).first().click();
+      // The clock runs out by itself.
+      await grab.waitFor();
+      await shot(page, 'ear-round-3');
+      check(((await grab.boundingBox())?.y ?? 9999) < 780, 'artist by ear: the button stays on the screen in later rounds');
+      await cards.first().waitFor({ timeout: 12_000 });
+      check(true, 'artist by ear: when the time is up, the hand shows');
+      await cards.and(page.locator(':enabled')).first().click();
+      const lead = page.getByRole('button', { name: 'Drop the album' });
+      const began = Date.now();
+      while (!(await lead.count()) && Date.now() - began < 90_000) {
+        if (await grab.count()) await grab.click({ timeout: 1000 }).catch(() => {});
+        await page.waitForTimeout(300);
+      }
+      // A long title must be cut short, not make the screen wider than the phone.
+      const title = page.getByRole('group', { name: 'Lead single' }).locator('label .truncate').first();
+      await title.waitFor();
+      await title.evaluate((node) => { node.textContent = 'Pound Cake / Paris Morton Music 2 and then some'; });
+      await shot(page, 'ear-lead');
+      await lead.and(page.locator(':enabled')).click();
+      await page.getByRole('button', { name: /Challenge|Send|Share/ }).first().waitFor();
+      await page.waitForTimeout(2500);
+      await shot(page, 'ear-results', true);
+      // Sound off: the draft works the way it did before.
+      await page.goto(`${origin}/artist/`);
+      await page.getByRole('button', { name: 'Turn sound effects off' }).click();
+      await page.getByRole('button', { name: /^Draft / }).click();
+      await cards.first().waitFor();
+      check((await mystery.count()) === 0, 'artist by ear: with the sound off, the hand shows at once');
+      await finish(p, 'artist mode by ear');
+    }),
+    step('artist mode by ear with friends', async () => {
+      const p = await phone({ width: 360, height: 640, motion: 'no-preference' });
+      const { page } = p;
+      await withClips(page);
+      await page.goto(`${origin}/artist/#party`);
+      await page.getByPlaceholder('Player 1').fill('Maya');
+      await page.getByPlaceholder('Player 2').fill('Dev');
+      await page.getByRole('button', { name: /^Draft / }).click();
+      await page.getByRole('button', { name: /Maya/ }).click();
+      const grab = page.getByRole('button', { name: /^Grab it/ }).and(page.locator(':enabled'));
+      await grab.waitFor();
+      const box = await grab.boundingBox();
+      check(box !== null && box.y + box.height <= 640, 'artist by ear: the button is on the screen of a small phone');
+      await shot(page, 'ear-party');
+      await grab.click();
+      await page.getByRole('button', { name: /Dev/ }).waitFor();
+      await shot(page, 'ear-party-pass');
+      check(true, 'artist by ear with friends: a grab passes the phone on');
+      await finish(p, 'artist mode by ear with friends');
+    }),
+    ...(fs.existsSync(path.join(process.argv[2] ?? 'out', 'artist-preview')) ? [step('artist mode preview file', async () => {
+      const boxed = await phone();
+      await boxed.page.goto(`${origin}/terms/`);
+      const html = await (await boxed.page.request.get(`${origin}/artist-preview/`)).text();
+      await boxed.page.evaluate((source) => {
+        document.body.innerHTML = '';
+        const frame = document.createElement('iframe');
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0';
+        frame.srcdoc = source;
+        document.body.append(frame);
+      }, html);
+      const inside = boxed.page.frameLocator('iframe');
+      await inside.getByRole('button', { name: /^Draft / }).click();
+      await inside.getByRole('button', { name: /^Grab it/ }).click();
+      await inside.getByText('Yours for $1').waitFor();
+      check(true, 'artist mode preview: plays inside a locked-down frame');
+      await finish(boxed, 'artist mode preview in a frame');
+    })] : []),
     step('bidding war menu', async () => {
       const p = await phone({ motion: 'no-preference' });
       const { page } = p;

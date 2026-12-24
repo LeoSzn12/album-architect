@@ -89,7 +89,8 @@ async function shot(page, name, fullPage = false) {
   shotNumber += 1;
   const file = path.join(shotsDir, `${String(shotNumber).padStart(2, '0')}-${name}.jpg`);
   await page.screenshot({ path: file, type: 'jpeg', quality: 45, fullPage, scale: 'css' });
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  // Against the phone's own width: a page that is too wide makes the phone zoom out, and innerWidth grows with it.
+  const wide = (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize().width;
   check(wide <= 0, `${name}: no sideways scroll (${wide}px)`);
 }
 
