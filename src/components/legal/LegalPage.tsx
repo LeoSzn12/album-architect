@@ -25,4 +25,4 @@ export function LegalPage({ title, updated, children }: { title: string; updated
 
 /** Where people can reach the game's maker. */
 export const CONTACT_URL = 'https://github.com/LeoSzn12/album-architect/issues';
-export const LEGAL_UPDATED = 'December 17, 2026';
+export const LEGAL_UPDATED = 'December 23, 2026';

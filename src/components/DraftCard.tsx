@@ -5,12 +5,14 @@ import { Song } from '@/types/draft';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
 import { useSnippetAudio } from '@/hooks/useSnippetAudio';
-import { Play, Pause, Flame, AlertTriangle, Plus, Maximize2, GitCompare, Loader2 } from 'lucide-react';
+import { Play, Pause, Flame, AlertTriangle, Plus, ExternalLink, Maximize2, GitCompare, Loader2 } from 'lucide-react';
 import {
   playHoverSound,
   playDraftLockSound,
 } from '@/lib/audioEngine';
 import { getSongBudgetPrice } from '@/lib/budgetEngine';
+import { getAppleMusicUrl } from '@/lib/musicBridge';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { SongCover } from './SongCover';
 
 interface DraftCardProps {
@@ -23,6 +25,8 @@ interface DraftCardProps {
   isComparing?: boolean;
   onHoverCandidate?: (song: Song | null) => void;
 }
+
+const COVER = 'relative block w-16 h-16 sm:w-24 sm:h-24 lg:w-full lg:h-auto lg:aspect-square flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shadow-black/50';
 
 export const DraftCard: React.FC<DraftCardProps> = ({
   song,
@@ -106,11 +110,14 @@ export const DraftCard: React.FC<DraftCardProps> = ({
       <div className={`absolute inset-0 bg-gradient-to-br ${song.gradient} opacity-[0.12] pointer-events-none`} aria-hidden="true" />
 
       {/* Phones: cover, words and Pick on one line, so all five songs fit on the screen. */}
+      {!SONG_CLIPS ? (
+        <span className={COVER}><SongCover song={song} hidden={isMystery} sizes="(min-width: 1024px) 240px, 96px" /></span>
+      ) : (
       <button
         type="button"
         onClick={handleSnippetToggle}
         aria-label={isPlaying ? `Pause snippet for ${displayTitle}` : `Play snippet for ${displayTitle}`}
-        className="relative w-16 h-16 sm:w-24 sm:h-24 lg:w-full lg:h-auto lg:aspect-square flex-shrink-0 rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shadow-black/50 cursor-pointer"
+        className={`${COVER} cursor-pointer`}
       >
         <SongCover song={song} hidden={isMystery} sizes="(min-width: 1024px) 240px, 96px" />
         <span className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/10 transition-colors">
@@ -125,6 +132,7 @@ export const DraftCard: React.FC<DraftCardProps> = ({
           </span>
         </span>
       </button>
+      )}
 
       <div className="relative min-w-0 flex-1 flex flex-col gap-0.5">
         <h3 className="text-base font-black text-white leading-tight line-clamp-2">{displayTitle}</h3>
@@ -172,7 +180,19 @@ export const DraftCard: React.FC<DraftCardProps> = ({
             <GitCompare className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
-        {!isMystery && (
+        {!SONG_CLIPS && !isMystery && (
+          <a
+            href={getAppleMusicUrl(song)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Hear it on Apple Music"
+            aria-label={`Hear ${song.title} on Apple Music`}
+            className="hidden lg:flex h-11 w-11 flex-shrink-0 rounded-xl border border-white/[0.08] bg-white/[0.04] text-zinc-400 hover:text-white items-center justify-center transition"
+          >
+            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+          </a>
+        )}
+        {SONG_CLIPS && !isMystery && (
           <button
             type="button"
             onClick={handleOpenModal}

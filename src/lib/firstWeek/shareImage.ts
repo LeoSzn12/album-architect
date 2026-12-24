@@ -1,10 +1,12 @@
+import { sleeveDataUrl, songSleeve } from '../sleeveArt.ts';
 import { formatUnits } from './ladder.ts';
 import type { ReleaseResult } from './releaseSim.ts';
 
 export interface ShareImageTrack {
   title: string;
   artist: string;
-  /** Cover link (Apple or Deezer). Optional: a colored tile stands in. */
+  album?: string;
+  /** Real cover link (Apple or Deezer), when those are on. Otherwise the game's own sleeve. */
   artwork?: string | null;
 }
 
@@ -66,7 +68,7 @@ const TILE_COLORS = [['#fa233b', '#7c3aed'], ['#f59e0b', '#db2777'], ['#0ea5e9',
 export function loadCover(src: string, timeoutMs = 2500): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
     const image = new Image();
-    image.crossOrigin = 'anonymous';
+    if (!src.startsWith('data:')) image.crossOrigin = 'anonymous';
     const timer = setTimeout(() => resolve(null), timeoutMs);
     image.onload = () => { clearTimeout(timer); resolve(image); };
     image.onerror = () => { clearTimeout(timer); resolve(null); };
@@ -81,11 +83,11 @@ export function storyCoverSrc(url: string): string {
     .replace(/\/\d+x\d+-000000-80-0-0\.jpg$/i, '/500x500-000000-80-0-0.jpg');
 }
 
-/** The album cover: the first four picks' covers in a 2 x 2 grid, like a playlist cover. */
+/** The album cover: the first four picks' sleeves in a 2 x 2 grid, like a playlist cover. */
 async function drawCover(ctx: CanvasRenderingContext2D, tracks: ShareImageTrack[], x: number, y: number, size: number) {
   const half = size / 2;
   const picks = tracks.slice(0, 4);
-  const covers = await Promise.all(picks.map((track) => (track.artwork ? loadCover(storyCoverSrc(track.artwork)) : Promise.resolve(null))));
+  const covers = await Promise.all(picks.map((track) => loadCover(track.artwork ? storyCoverSrc(track.artwork) : sleeveDataUrl(songSleeve(track)))));
   ctx.save();
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, size, size, 36);

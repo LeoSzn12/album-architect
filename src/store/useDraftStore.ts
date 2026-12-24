@@ -39,6 +39,7 @@ import {
 import { getDailySeed, getDailyTheme, calculateDailyStreak, dailySeedDate } from '@/lib/dailyDrop';
 import { detectSynergies, computeCrowdHype } from '@/lib/synergyEngine';
 import { dealRival, isRivalFirstRound, isRivalId, rivalPick, RIVALS, type RivalId } from '@/lib/firstWeek/rivals';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { dealRuleCards, isRuleCardId, pickMysteryRound, type RuleCardId } from '@/lib/firstWeek/ruleCards';
 import { relabelSlotsForCategory } from '@/lib/firstWeek/categories';
 import { nextDraftSeed } from '@/lib/soloSeed';
@@ -1001,6 +1002,11 @@ export const useDraftStore = create<DraftStoreState>()(
         if (!isRivalId(restored.rivalId)) restored.rivalId = 'hitmaker';
         restored.ruleCardIds = Array.isArray(restored.ruleCardIds) ? restored.ruleCardIds.filter(isRuleCardId) : [];
         if (typeof restored.mysteryRoundIndex !== 'number') restored.mysteryRoundIndex = null;
+        // An album still being drafted can't have a round by ear without clips. A finished one keeps its cards, so its number stays the same.
+        if (!SONG_CLIPS && !restored.evaluationResult && restored.ruleCardIds.includes('snippet-round')) {
+          restored.ruleCardIds = dealRuleCards(restored.releaseSeed);
+          restored.mysteryRoundIndex = null;
+        }
         const slots = relabelSlotsForCategory(restored.gameMode === 'draft' ? DRAFT_SLOTS
           : restored.gameMode === 'ep' ? EP_SLOTS
           : restored.gameMode === 'budget' ? BUDGET_SLOTS : ALBUM_SLOTS, restored.challengeTheme);

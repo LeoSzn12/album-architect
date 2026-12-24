@@ -44,6 +44,7 @@ import { SongCover } from './SongCover';
 import { budgetCap, getSongBudgetPrice, INITIAL_BUDGET } from '@/lib/budgetEngine';
 import { describePickFit } from '@/lib/pickReveal';
 import { countPlay } from '@/lib/playCounter';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { ROUND_SCROLL_HEADER_OFFSET, shouldScrollToRound } from '@/lib/roundScroll';
 
 interface DraftBoardProps {
@@ -111,8 +112,8 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
   }, [currentRoundIndex]);
 
   // Keyboard Shortcuts:
-  // 1-5: Audition Candidate 1 to 5
-  // Space: Toggle current snippet
+  // 1-5: Audition Candidate 1 to 5 (with song clips on)
+  // Space: Toggle current snippet (with song clips on)
   // C: Compare shortlisted
   // R: Reroll
   // Cmd+Z: Undo
@@ -141,7 +142,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       // Space: Toggle Snippet Play/Pause
-      if (e.code === 'Space') {
+      if (SONG_CLIPS && e.code === 'Space') {
         if (e.target instanceof Element && e.target.closest('button, a, summary')) return;
         e.preventDefault();
         const activeSong = currentOptions.find((s) => isSongPlaying(s.id)) || currentOptions[0];
@@ -153,7 +154,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
 
       // Keys 1 to 5: Audition candidate at index
       const num = parseInt(e.key, 10);
-      if (!isNaN(num) && num >= 1 && num <= currentOptions.length) {
+      if (SONG_CLIPS && !isNaN(num) && num >= 1 && num <= currentOptions.length) {
         e.preventDefault();
         const targetSong = currentOptions[num - 1];
         if (targetSong) {
@@ -492,8 +493,10 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
                 </button>
               ) : <span />}
             <p className="hidden lg:block text-xs text-zinc-400">
-              <kbd className="px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-300 font-mono">1-5</kbd> listen ·{' '}
-              <kbd className="px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-300 font-mono">Space</kbd> pause ·{' '}
+              {SONG_CLIPS && <>
+                <kbd className="px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-300 font-mono">1-5</kbd> listen ·{' '}
+                <kbd className="px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-300 font-mono">Space</kbd> pause ·{' '}
+              </>}
               <kbd className="px-1.5 py-0.5 rounded bg-white/[0.08] text-zinc-300 font-mono">C</kbd> compare
             </p>
           </div>
@@ -536,6 +539,9 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
             <button type="button" onClick={closeSurprise} aria-label="Close" className="absolute top-3 right-3 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.08] bg-black/60 text-zinc-200 hover:text-white cursor-pointer">
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
+            {!SONG_CLIPS ? (
+              <span className="mx-auto block w-3/4 aspect-square overflow-hidden rounded-2xl"><SongCover song={surprise} sizes="280px" /></span>
+            ) : (
             <button type="button" onClick={() => toggleSong(surprise)} aria-label={`${isSongPlaying(surprise.id) ? 'Pause' : 'Play'} ${surprise.title}`} className="relative mx-auto block w-3/4 aspect-square overflow-hidden rounded-2xl cursor-pointer">
               <SongCover song={surprise} sizes="280px" />
               <span className="absolute inset-0 flex items-center justify-center bg-black/20">
@@ -544,6 +550,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
                 </span>
               </span>
             </button>
+            )}
             <h3 id="surprise-title" className="mt-4 text-xl font-black text-white line-clamp-2">{surprise.title}</h3>
             <p className="text-sm font-semibold text-zinc-300">{surprise.rawArtistString}</p>
             <p className="mt-1 flex items-center justify-center gap-1 text-sm font-bold text-zinc-200"><Flame className="w-4 h-4 text-rose-400" aria-hidden="true" /> {surprise.energy}%</p>

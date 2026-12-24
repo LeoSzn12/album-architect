@@ -10,9 +10,10 @@ import { finishAlone, startingMoney, type Level } from '@/lib/biddingWar/rival';
 import { BUDGET, MAX_PLAYERS, MIN_PLAYERS, SPOTS, isOver, maxBid, startMatch, type Match } from '@/lib/biddingWar/rules';
 import { countTry, loadBid, storeBid, type SavedBid } from '@/lib/biddingWar/savedBid';
 import { countPlay } from '@/lib/playCounter';
+import { SONG_CLIPS } from '@/lib/realMedia';
+import { INKS } from '@/lib/sleeveArt';
 import { Finale } from './Finale';
 import { CPU, LEVELS, SEATS, cpuName, type Play } from './parts';
-import { INKS } from './Sleeve';
 import { SongLot } from './SongLot';
 import { useSongDeck } from './useSongDeck';
 
@@ -31,7 +32,7 @@ export interface BiddingWarProps {
   siteUrl: () => string | null;
 }
 
-/** Bidding war: hear a song, grab it before they do, and outsell the artist's real best week. */
+/** Bidding war: name a song, grab it before they do, and outsell the artist's real best week. */
 export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarProps) {
   const [mode, setMode] = useState<Mode>('computer');
   const [level, setLevel] = useState<Level>('normal');
@@ -269,7 +270,7 @@ function Intro({ match, onGo }: { match: Match; onGo: () => void }) {
       <p className="bid-pop text-8xl font-black leading-none tabular-nums text-amber-300">{units(match.record.units)}</p>
       <p className="text-lg font-bold text-zinc-200">{match.record.album}, {match.record.year}</p>
       <ul className="mt-6 grid w-full grid-cols-3 gap-2 text-base font-black leading-tight text-white">
-        {[['🎧', 'Hear it'], ['💸', `Grab it. $${BUDGET}`], ['💿', `Best ${SPOTS} count`]].map(([icon, text]) => (
+        {[SONG_CLIPS ? ['🎧', 'Hear it'] : ['🔤', 'Guess it'], ['💸', `Grab it. $${BUDGET}`], ['💿', `Best ${SPOTS} count`]].map(([icon, text]) => (
           <li key={text} className="rounded-2xl bg-white/[0.06] px-2 py-4">
             <span className="mb-1.5 block text-4xl" aria-hidden="true">{icon}</span>
             {text}

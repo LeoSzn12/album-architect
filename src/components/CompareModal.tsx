@@ -8,6 +8,7 @@ import { useSnippetAudio } from '@/hooks/useSnippetAudio';
 import { useModalA11y } from '@/hooks/useModalA11y';
 import { useDraftStore } from '@/store/useDraftStore';
 import { getSongBudgetPrice } from '@/lib/budgetEngine';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { SongCover } from './SongCover';
 
 interface CompareModalProps {
@@ -20,7 +21,7 @@ interface CompareModalProps {
   onSelectSong: (song: Song) => void;
 }
 
-/** Two songs side by side: big covers to play, energy, and one button each. */
+/** Two songs side by side: big sleeves (tap to play, with clips on), energy, and one button each. */
 export const CompareModal: React.FC<CompareModalProps> = ({ isOpen, onClose, songs, slot, maxPrice, onSelectSong }) => {
   const { monopolyReport } = useDraftStore(useShallow((s) => ({ monopolyReport: s.monopolyReport })));
   const { isSongPlaying, isSongActive, isLoading, error, toggleSong, stop } = useSnippetAudio();
@@ -47,6 +48,9 @@ export const CompareModal: React.FC<CompareModalProps> = ({ isOpen, onClose, son
             const sameArtist = (monopolyReport.artistCounts[song.artist]?.solo ?? 0) >= 1;
             return (
               <div key={song.id} className={`flex min-w-0 flex-col gap-3 rounded-2xl border p-3 ${playing ? 'border-rose-500/80 bg-[#1a1622]' : 'border-white/[0.08] bg-white/[0.03]'}`}>
+                {!SONG_CLIPS ? (
+                  <span className="block aspect-square w-full overflow-hidden rounded-xl"><SongCover song={song} sizes="320px" /></span>
+                ) : (
                 <button type="button" onClick={() => toggleSong(song)} aria-label={`${playing ? 'Pause' : 'Play'} ${song.title}`} className="relative aspect-square w-full overflow-hidden rounded-xl cursor-pointer">
                   <SongCover song={song} sizes="320px" />
                   <span className="absolute inset-0 flex items-center justify-center bg-black/20">
@@ -55,6 +59,7 @@ export const CompareModal: React.FC<CompareModalProps> = ({ isOpen, onClose, son
                     </span>
                   </span>
                 </button>
+                )}
                 <div className="min-w-0">
                   <h3 className="line-clamp-2 text-base font-black leading-tight text-white">{song.title}</h3>
                   <p className="truncate text-sm text-zinc-300">{song.artist}</p>

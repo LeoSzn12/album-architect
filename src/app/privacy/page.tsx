@@ -1,17 +1,22 @@
 import type { Metadata } from 'next';
 import { CONTACT_URL, LEGAL_UPDATED, LegalPage } from '@/components/legal/LegalPage';
 import { counterCode } from '@/lib/playCounter';
+import { REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
 
 export const metadata: Metadata = {
   title: 'Privacy',
   description: 'What First Week keeps on your device and what it loads from other services.',
 };
 
+/** Covers or clips come from the music stores in this build. */
+const STORES = REAL_COVERS || SONG_CLIPS;
+
 // This page describes the web game as published on GitHub Pages (the static
 // build: no server, no accounts, no AI calls). If a server version with
 // sign-in or AI scoring ever goes live, this page has to be updated first.
 // The play counter is set when the site is built, so this page says exactly
 // what the published game does: one version with the counter, one without.
+// The same goes for covers and clips, which have switches of their own.
 export default function PrivacyPage() {
   const counterOn = counterCode() !== null;
   return (
@@ -40,7 +45,7 @@ export default function PrivacyPage() {
       <p>
         When you tap Send the challenge or Copy text, the game makes a link with the
         game&apos;s song pool, your first-week number and the name you chose, if you set one.
-        Send the challenge can also attach a story image of your album: its covers, tracklist,
+        Send the challenge can also attach a story image of your album: its sleeves, tracklist,
         number and that name. The image is made on your device. Both go only where you send
         them, and anyone you send them to can see that name and number.
       </p>
@@ -55,6 +60,7 @@ export default function PrivacyPage() {
           </a>
           .
         </li>
+        {STORES && <>
         <li>
           <strong>Apple</strong> supplies most cover art and the 30-second song previews. When
           you play a preview, your browser asks Apple&apos;s search service for that song, which
@@ -67,16 +73,17 @@ export default function PrivacyPage() {
           sends Deezer the song name and your IP address. Deezer&apos;s own privacy policy applies.
         </li>
         <li>
-          <strong>Artist mode song check.</strong> When you choose an artist, your browser also asks
-          Apple&apos;s and Deezer&apos;s search services about a few of that artist&apos;s songs we
-          aren&apos;t sure of, so the game can leave out any that don&apos;t exist. This sends them the
-          song names and your IP address, as above. The answers are kept only on your device.
-        </li>
-        <li>
           <strong>YouTube and Spotify</strong> players load only if you choose to play a full
           song through them. Their own privacy policies and cookies apply.
         </li>
+        </>}
       </ul>
+      {!STORES && (
+        <p>
+          The game doesn&apos;t load covers, song clips or players from any music service. It draws
+          its own sleeves and makes its own sounds.
+        </p>
+      )}
       <p>
         Links to Apple Music, Spotify or YouTube open those sites, and their policies apply there.
       </p>
@@ -105,7 +112,7 @@ export default function PrivacyPage() {
       <h2>Cookies</h2>
       <p>
         The game itself doesn&apos;t set cookies{counterOn ? ', and neither does its play counter' : ''}.
-        YouTube or Spotify may, if you use their players.
+        {STORES && 'YouTube or Spotify may, if you use their players.'}
       </p>
 
       <h2>Children</h2>

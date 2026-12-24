@@ -147,6 +147,8 @@ describe('6. Privacy page and terms', () => {
   test('the privacy page names the outside services the web game actually uses', () => {
     const privacy = read('src/app/privacy/page.tsx');
     for (const name of ['GitHub', 'Apple', 'Deezer', 'YouTube', 'Spotify']) assert.match(privacy, new RegExp(name));
+    // The music stores are named as loading things only in a build that asks them.
+    assert.match(privacy, /const STORES = REAL_COVERS \|\| SONG_CLIPS/);
     assert.match(privacy, /no accounts/);
   });
 

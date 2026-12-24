@@ -8,6 +8,7 @@ import { Header } from '@/components/Header';
 import { DraftBoard } from '@/components/DraftBoard';
 import { LandingScreen } from '@/components/LandingScreen';
 import { DockedMusicPlayer } from '@/components/DockedMusicPlayer';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { LeaderboardPanel } from '@/components/LeaderboardPanel';
 import { parseChallengeInvite, stripChallengeParams, type ChallengeInvite } from '@/lib/challengeInvite';
 import { readChallengeTarget, saveChallengeTarget, type ChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
@@ -407,8 +408,8 @@ export default function Home() {
         }}
       />
 
-      {isPlayerModalOpen && <RealSongPlayerModal />}
-      <DockedMusicPlayer />
+      {SONG_CLIPS && isPlayerModalOpen && <RealSongPlayerModal />}
+      {SONG_CLIPS && <DockedMusicPlayer />}
 
       {/* Mobile Bottom Navigation Dock */}
       {!showLanding && (

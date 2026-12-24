@@ -5,6 +5,7 @@ import { albumQuery, coverKey, pickAlbum, pickTrackArt, type StoreAlbum, type St
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { coverSrc } from '@/lib/coverArt';
 import { jsonp } from '@/lib/previewLookup';
+import { REAL_COVERS } from '@/lib/realMedia';
 
 /**
  * Album covers for artist mode song cards. Songs from one album share one
@@ -111,6 +112,7 @@ function runNext() {
 }
 
 function fetchCover(song: ArtistSong): Promise<string | null> {
+  if (!REAL_COVERS) return Promise.resolve(null);
   loadSaved();
   const key = albumKey(song);
   const known = covers.get(key);

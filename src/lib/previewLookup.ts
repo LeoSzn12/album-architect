@@ -5,6 +5,8 @@
  * iTunes Search API straight from the browser, through JSONP, and falls
  * back to Deezer's public search (also JSONP) when Apple has no clip.
  */
+import { REAL_COVERS, SONG_CLIPS } from './realMedia.ts';
+
 export interface PreviewLookup {
   previewUrl: string | null;
   artworkUrl: string | null;
@@ -111,6 +113,7 @@ function itunesJsonp(term: string): Promise<ItunesResult[]> {
 
 /** `others`: more names the record may be listed under (a guest verse's host, featured artists). */
 export async function lookupPreview(title: string, artist: string, others: string[] = []): Promise<PreviewLookup> {
+  if (!REAL_COVERS && !SONG_CLIPS) return EMPTY;
   try {
     if (STATIC_SITE) {
       const results = await itunesJsonp(`${title} ${artist}`.slice(0, 100));

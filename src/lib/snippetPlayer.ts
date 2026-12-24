@@ -1,4 +1,5 @@
 import type { Song } from '@/types/draft';
+import { SONG_CLIPS } from './realMedia';
 import { findSongMedia } from './songMedia';
 
 export interface SnippetPlayerState {
@@ -85,6 +86,7 @@ class SnippetAudioController {
   }
 
   public async playSong(song: Song) {
+    if (!SONG_CLIPS) return;
     if (this.currentSong?.id === song.id && !this.error) {
       this.togglePlayPause();
       return;

@@ -5,7 +5,9 @@ import { shareArtistResult } from '@/lib/artistMode/artistShare';
 import { playAirhornSound, playCrowdCheerSound, playCrowdGaspSound } from '@/lib/audioEngine';
 import { challengeUrl, dare, units } from '@/lib/biddingWar/challenge';
 import { SPOTS, albumSales, gotAway, revealOrder, songSales, standings, tierOf } from '@/lib/biddingWar/rules';
+import { getAppleMusicUrl } from '@/lib/musicBridge';
 import { countPlay } from '@/lib/playCounter';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { CPU, SEATS, TIERS, lookOf, useVisible, type Play } from './parts';
 import { resultCard } from './shareCard';
 import { Sleeve } from './Sleeve';
@@ -198,15 +200,15 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
               </button>
             ))}
           </div>
-          <ol className="flex flex-col gap-1.5" aria-label="Songs, tap to listen">
+          <ol className="flex flex-col gap-1.5" aria-label={SONG_CLIPS ? 'Songs, tap to listen' : 'Songs, tap to hear one on Apple Music'}>
             {revealOrder(match.seats[tab]).reverse().map((win) => {
               const on = deck.playing?.id === win.song.id;
-              return (
-                <li key={win.song.id}>
-                  <button type="button" aria-label={`${on ? 'Stop' : 'Play'} ${win.song.title}`} onClick={() => (on ? deck.stop() : void deck.play(win.song))} className={`flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left ${on ? 'bg-white/15' : 'bg-white/[0.05]'}`}>
+              const row = `flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left ${on ? 'bg-white/15' : 'bg-white/[0.05]'}`;
+              const inside = (
+                  <>
                     <span className="relative block h-12 w-12 flex-shrink-0">
                       <Sleeve song={win.song} look={lookOf(match, win.song)} className="h-full w-full rounded-lg" />
-                      <span className="absolute inset-0 flex items-center justify-center text-lg text-white [text-shadow:0_0_6px_#000,0_0_2px_#000]" aria-hidden="true">{on ? '❚❚' : '▶'}</span>
+                      <span className="absolute inset-0 flex items-center justify-center text-lg text-white [text-shadow:0_0_6px_#000,0_0_2px_#000]" aria-hidden="true">{SONG_CLIPS ? (on ? '❚❚' : '▶') : ''}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-base font-black text-white">{win.song.title}</span>
@@ -217,7 +219,15 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
                       </span>
                     </span>
                     <span className="text-xl font-black tabular-nums text-white">{units(songSales(match, win.song))}</span>
-                  </button>
+                  </>
+              );
+              return (
+                <li key={win.song.id}>
+                  {SONG_CLIPS ? (
+                    <button type="button" aria-label={`${on ? 'Stop' : 'Play'} ${win.song.title}`} onClick={() => (on ? deck.stop() : void deck.play(win.song))} className={row}>{inside}</button>
+                  ) : (
+                    <a href={getAppleMusicUrl(win.song)} target="_blank" rel="noopener noreferrer" aria-label={`Hear ${win.song.title} on Apple Music`} className={row}>{inside}<span className="text-sm text-zinc-400" aria-hidden="true">↗</span></a>
+                  )}
                 </li>
               );
             })}

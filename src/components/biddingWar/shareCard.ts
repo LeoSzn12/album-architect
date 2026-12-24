@@ -1,9 +1,10 @@
 import { findSongCover } from '@/components/artistMode/useCover';
 import { loadCover, storyCoverSrc } from '@/lib/firstWeek/shareImage';
 import { units } from '@/lib/biddingWar/challenge';
-import { REAL_COVERS, sleeveTitle } from '@/lib/biddingWar/media';
+import { sleeveTitle } from '@/lib/biddingWar/media';
 import { albumSales, revealOrder, songSales, type Match } from '@/lib/biddingWar/rules';
-import { INKS } from './Sleeve';
+import { REAL_COVERS } from '@/lib/realMedia';
+import { INKS, lookAt, sleeveDataUrl } from '@/lib/sleeveArt';
 import { lookOf } from './parts';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -51,7 +52,7 @@ export async function resultCard(match: Match): Promise<Blob | null> {
   const covers = await Promise.all(
     album.map(async (win) => {
       const url = REAL_COVERS ? await Promise.race([findSongCover(win.song), new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))]) : null;
-      return url ? loadCover(storyCoverSrc(url)) : null;
+      return loadCover(url ? storyCoverSrc(url) : sleeveDataUrl(lookAt(lookOf(match, win.song))));
     }),
   );
   album.forEach((win, row) => {

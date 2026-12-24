@@ -75,7 +75,7 @@ export function getSpotifyUrl(song: Song): string {
 /**
  * Returns an Apple Music / iTunes link — opens search if no valid ID is available.
  */
-export function getAppleMusicUrl(song: Song): string {
+export function getAppleMusicUrl(song: Pick<Song, 'title' | 'artist' | 'appleMusicUrl' | 'appleMusicId'>): string {
   if (song.appleMusicUrl) return song.appleMusicUrl;
   if (isValidAppleMusicId(song.appleMusicId)) {
     return `https://music.apple.com/us/song/${song.appleMusicId}`;
