@@ -1,7 +1,22 @@
 /** Scratch: plays the same artist draft many times and says what holds up the last button. */
+function clip() {
+  const rate = 8000;
+  const samples = rate * 30;
+  const file = Buffer.alloc(44 + samples, 128);
+  file.write('RIFF', 0); file.writeUInt32LE(36 + samples, 4); file.write('WAVEfmt ', 8);
+  file.writeUInt32LE(16, 16); file.writeUInt16LE(1, 20); file.writeUInt16LE(1, 22);
+  file.writeUInt32LE(rate, 24); file.writeUInt32LE(rate, 28); file.writeUInt16LE(1, 32); file.writeUInt16LE(8, 34);
+  file.write('data', 36); file.writeUInt32LE(samples, 40);
+  for (let at = 0; at < samples; at += 1) file[44 + at] = 128 + Math.round(20 * Math.sin((2 * Math.PI * 220 * at) / rate));
+  return file;
+}
+
+
 export default async function repeat({ origin, phone, step, check }) {
+  const SOUND = clip();
   const one = (n) => step(`drop ${n}`, async () => {
     const { page, context, errors } = await phone({ motion: 'no-preference' });
+    await page.route('https://covers.test/clip.m4a', (route) => route.fulfill({ status: 200, contentType: 'audio/wav', body: SOUND }));
     page.on('console', (m) => { if (m.type() === 'error') console.log(`drop ${n} console: ${m.text().slice(0, 200)}`); });
     const grab = page.getByRole('button', { name: /^Grab it/ }).and(page.locator(':enabled'));
     const cards = page.getByRole('button', { name: /^Pick .* for \$/ }).and(page.locator(':enabled'));
