@@ -109,13 +109,13 @@ import {
 } from '@/lib/audioEngine';
 import { countPlay } from '@/lib/playCounter';
 import { siteBaseUrl } from '@/lib/siteUrl';
+import { useSoundSetting } from '@/lib/soundSetting';
 import { useDraftStore } from '@/store/useDraftStore';
 import { ROLE_ICON, barWidth, hypeIcon, marketIcon, shortReason } from '@/lib/artistMode/visuals';
 import { albumQuery } from '@/lib/artistMode/albumCover';
 import { SongCover } from './SongCover';
 import { EarRound } from './EarRound';
 import { useSongDeck, wasPlayed, type SongDeck } from '@/components/biddingWar/useSongDeck';
-import { OutsellReturn, useCameFromOutsell } from '@/components/biddingWar/outsellReturn';
 import { useSnippet, type SnippetStatus } from './useSnippet';
 
 const LEVELS: { id: CpuLevel; label: string; detail: string }[] = [
@@ -155,8 +155,7 @@ function fitWords(song: ArtistSong, role: ArtistRoleId): { text: string; tone: s
 }
 
 function useSound() {
-  const enabled = useDraftStore((state) => state.audioEnabled);
-  const toggle = useDraftStore((state) => state.toggleAudio);
+  const { enabled, toggle } = useSoundSetting();
   return { enabled, toggle };
 }
 
@@ -578,7 +577,6 @@ function useSettled(): boolean {
 
 function BackToFirstWeek() {
   const settled = useSettled();
-  if (useCameFromOutsell()) return <OutsellReturn />;
   return (
     <Link href="/" className={`flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white ${settled ? '' : 'pointer-events-none'}`}>
       <ChevronLeft className="h-4 w-4" aria-hidden="true" /> First Week

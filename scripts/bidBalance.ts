@@ -8,7 +8,7 @@
 import { ARTIST_CATALOGS } from '../src/data/artistCatalogs.ts';
 import { playableCatalog } from '../src/lib/artistMode/songCheck.ts';
 import type { ArtistSong } from '../src/lib/artistMode/types.ts';
-import { nameSteps } from '../src/lib/biddingWar/media.ts';
+import { closesAt, nameSteps } from '../src/lib/biddingWar/media.ts';
 import { finishAlone, hearsAt, hunch, limitFor, startingMoney, thinkingTime, type Level } from '../src/lib/biddingWar/rival.ts';
 import { albumSales, bid, canBid, current, dropsLeft, hammer, isOver, maxBid, openSpots, pull, SPOTS, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
 import { createSeededRandom } from '../src/lib/seededRandom.ts';
@@ -20,6 +20,8 @@ const CATALOGS = ARTIST_CATALOGS.map(playableCatalog);
 interface Player {
   /** The most it pays for this song now. */
   limit: (match: Match, song: ArtistSong) => number;
+  /** Has a finger on the button before the song comes up. */
+  instant?: boolean;
   /** Seconds until it knows a song: at best and at worst. */
   hears: [number, number];
 }
@@ -49,6 +51,9 @@ const PLAYERS: Record<string, Player> = {
   'taps blind to $1': { hears: [0, 0], limit: () => 1 },
   'taps blind to $3': { hears: [0, 0], limit: () => 3 },
   'taps blind to $5': { hears: [0, 0], limit: () => 5 },
+  // The same, as fast as a finger goes.
+  'mashes to $3': { hears: [0, 0], instant: true, limit: () => 3 },
+  'mashes to $5': { hears: [0, 0], instant: true, limit: () => 5 },
   'spreads money': { hears: [2, 5], limit: (m, s) => Math.max(1, byTier(m, s, 5, 4, 1)) },
 };
 
@@ -68,13 +73,13 @@ function sellOne(start: Match, player: Player, level: Level, random: () => numbe
     let cpuAt = Infinity;
     if (canBid(match, 1) && (match.lot.holder === 0 ? cpu.follows : cpu.opens) > price && ready + 0.8 < cpu.hears) cpuAt = ready + 0.8;
     else if (canBid(match, 1) && cpu.limit > price) cpuAt = Math.max(ready, cpu.hears + 0.3);
-    const myAt = canBid(match, 0) && mine > price ? Math.max(now + 0.6 + random() * 0.8, ear + 0.4) : Infinity;
+    const myAt = canBid(match, 0) && mine > price ? player.instant ? now + 0.3 : Math.max(now + 0.6 + random() * 0.8, ear + 0.4) : Infinity;
     now = Math.min(cpuAt, myAt);
     if (now >= deadline) break;
     const who = myAt <= cpuAt ? 0 : 1;
     match = bid(match, who, nameSteps(now) === 0);
     bidders.add(who);
-    deadline = now + ANSWER;
+    deadline = closesAt(now, ANSWER);
   }
   return { match, bidders };
 }

@@ -22,11 +22,11 @@ const previewImage = { url: preview.imageUrl, width: PREVIEW_IMAGE.width, height
 export const metadata: Metadata = {
   ...(configuredSiteUrl ? { metadataBase: new URL(configuredSiteUrl) } : {}),
   title: {
-    default: "First Week — Draft an album. Drop it. See how it sells.",
+    default: "First Week: who can you outsell?",
     template: "%s · First Week",
   },
   description:
-    "Draft an album from real songs, drop it, and see your first-week sales. Beat your rival, climb the all-time ladder and challenge friends.",
+    "Bid on real songs, build an album, and try to outsell the artist's real best first week.",
   keywords: [
     "music draft",
     "A&R game",
@@ -41,15 +41,15 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     url: preview.pageUrl,
-    title: "First Week — Draft an album. Drop it. See how it sells.",
-    description: "Draft an album, drop it, and see how many you sell in week one. Can your friends outsell you?",
+    title: "First Week: who can you outsell?",
+    description: "Bid on real songs, build an album, and try to outsell the artist's real best first week.",
     siteName: "First Week",
     images: [previewImage],
   },
   twitter: {
     card: "summary_large_image",
-    title: "First Week — Draft an album. Drop it. See how it sells.",
-    description: "Draft an album, drop it, and see how many you sell in week one. Can your friends outsell you?",
+    title: "First Week: who can you outsell?",
+    description: "Bid on real songs, build an album, and try to outsell the artist's real best first week.",
     images: [previewImage],
   },
   icons: {

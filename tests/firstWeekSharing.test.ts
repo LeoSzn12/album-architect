@@ -36,7 +36,7 @@ test('opening a challenge link takes the challenge out of the address', () => {
   });
   assert.ok(parseChallengeInvite(link));
   const cleaned = stripChallengeParams(link);
-  assert.equal(cleaned, 'https://leoszn12.github.io/album-architect/');
+  assert.equal(cleaned, 'https://leoszn12.github.io/album-architect/album/');
   assert.equal(parseChallengeInvite(cleaned!), null);
   // Other params stay; a plain address needs no change.
   assert.equal(stripChallengeParams('https://x.example/?seed=ARCH-ABCD&utm_source=x'), 'https://x.example/?utm_source=x');
@@ -45,7 +45,7 @@ test('opening a challenge link takes the challenge out of the address', () => {
 });
 
 test('the page cleans the address and re-reads the friend\'s number per song pool', () => {
-  const page = source('src/app/page.tsx');
+  const page = source('src/components/AlbumGame.tsx');
   assert.match(page, /stripChallengeParams\(window\.location\.href\)/);
   assert.match(page, /history\.replaceState/);
   assert.match(page, /readChallengeTarget\(draftSeed\)/);
@@ -136,7 +136,7 @@ test('the results headline leads with the friend, then the rival, then the tier'
 });
 
 test('a finished album no longer replays for returning visitors, and results have a way home', () => {
-  const page = source('src/app/page.tsx');
+  const page = source('src/components/AlbumGame.tsx');
   assert.match(page, /onGoHome=\{handleGoHome\}/);
   assert.match(page, /celebrate=\{celebrateResults\}/);
   assert.match(page, /onSeeLastAlbum/);

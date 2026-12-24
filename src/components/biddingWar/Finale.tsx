@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { shareArtistResult } from '@/lib/artistMode/artistShare';
 import { playAirhornSound, playCrowdCheerSound, playCrowdGaspSound } from '@/lib/audioEngine';
-import { challengeUrl, dare, units } from '@/lib/biddingWar/challenge';
+import { challengeUrl, dare, entryOf, groupOf, ranked, reply, units, type Entry } from '@/lib/biddingWar/challenge';
+import { dailyNumber, dailyText, dayOf, loadLog, logDaily, marksOf, resultOf, saveLog, streakOf, todayKey } from '@/lib/biddingWar/daily';
+import { loadName, saveName } from '@/lib/biddingWar/player';
 import { SPOTS, albumSales, gotAway, revealOrder, songSales, standings, tierOf } from '@/lib/biddingWar/rules';
 import { getAppleMusicUrl } from '@/lib/musicBridge';
 import { countPlay } from '@/lib/playCounter';
@@ -68,6 +70,9 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
   const [round, setRound] = useState(0);
   const done = round > SPOTS;
   const result = useMemo(() => standings(match), [match]);
+  const day = vsCpu ? dayOf(match.seed) : null;
+  // Counts this one, which is written down when the result shows.
+  const streak = useMemo(() => (day ? streakOf(logDaily(loadLog(), day, resultOf(match)), todayKey()) : 0), [day, match]);
   const winner = result[0];
   const tie = result[1].place === 1;
   // Your own album in a match against the computer, and the winner's at a table.
@@ -104,34 +109,53 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
     if (!done || cheered.current) return;
     cheered.current = true;
     countPlay('game-finished');
+    if (toBeat) countPlay('dare-finished');
+    if (day) {
+      const log = loadLog();
+      const next = logDaily(log, day, resultOf(match));
+      const days = streakOf(next, todayKey());
+      if (next !== log) {
+        saveLog(next);
+        countPlay('daily-finished');
+        if (days === 2) countPlay('streak-2');
+        if (days === 7) countPlay('streak-7');
+      }
+    }
     onDone();
     if (outsold) {
       playAirhornSound(soundOn);
       playCrowdCheerSound(soundOn);
     } else if (vsCpu && winner.seat === CPU) playCrowdGaspSound(soundOn);
     else playCrowdCheerSound(soundOn);
-  }, [done, outsold, vsCpu, winner, soundOn, onDone]);
+  }, [done, outsold, vsCpu, winner, soundOn, onDone, toBeat, day, match]);
 
   // The picture for the group chat is drawn ahead, because a phone only opens its share sheet right after a tap.
   const picture = useRef<Promise<Blob | null> | null>(null);
   useEffect(() => {
-    if (done && vsCpu) picture.current ??= resultCard(match).catch(() => null);
-  }, [done, vsCpu, match]);
+    if (done && vsCpu) picture.current ??= resultCard(match, { address: siteUrl(), day }).catch(() => null);
+  }, [done, vsCpu, match, siteUrl, day]);
 
   const [tab, setTab] = useState(star);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(loadName);
   const [sent, setSent] = useState<string | null>(null);
   const challenge = async () => {
     const base = siteUrl();
-    const link = base ? challengeUrl(base, match, play.level, name, play.tries) : null;
+    const words = toBeat ? reply(match, toBeat) : day ? dailyText(match, day, play.tries, units) : dare(match);
+    const link = base ? challengeUrl(base, match, play.level, name, play.tries, toBeat ? groupOf(toBeat) : []) : null;
     if (!link) {
-      setSent(`"${dare(match)}" The link works once this is on the site.`);
+      setSent(`"${words}" The link works once this is on the site.`);
       return;
     }
-    const outcome = await shareArtistResult(`${dare(match)} ${link}`, await (picture.current ?? null), 'first-week.png');
-    if (outcome === 'shared' || outcome === 'copied') countPlay('challenge-sent');
+    const outcome = await shareArtistResult(`${words}${day && !toBeat ? '\n' : ' '}${link}`, await (picture.current ?? null), 'first-week.png');
+    if (outcome === 'shared' || outcome === 'copied') countPlay(toBeat ? 'reply-sent' : 'challenge-sent');
     setSent(outcome === 'copied' ? 'Copied. Paste it in your group chat.' : outcome === 'failed' ? link : null);
   };
+
+  // Everyone who has played these songs, from the friend's link, and you.
+  const me: Entry = { ...entryOf(match, name, play.tries), name: 'You' };
+  const table = toBeat ? ranked([...groupOf(toBeat).filter((entry) => !name.trim() || entry.name.toLowerCase() !== name.trim().toLowerCase()), me]) : [];
+  const ahead = toBeat !== null && mine >= toBeat.units;
+  const shareLabel = toBeat ? (ahead ? `Send it back to ${toBeat.name}` : `Send ${toBeat.name} your score`) : day ? `Share daily #${dailyNumber(day)}` : outsold ? 'Dare a friend to beat it' : 'Dare a friend';
 
   const missed = vsCpu ? gotAway(match, 0) : null;
   const starName = vsCpu ? 'You' : match.seats[star].name;
@@ -191,6 +215,39 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
               {play.tries > 1 && ` · try ${play.tries}`}
             </p>
           )}
+          {table.length > 0 && (
+            <ol className="flex flex-col gap-1" aria-label="Everyone who played these songs">
+              {table.map((entry, at) => (
+                <li key={`${at}-${entry.name}`} className={`flex items-center gap-3 rounded-xl px-3 py-2 text-base font-black ${entry.name === 'You' ? 'bg-rose-400 text-black' : 'bg-white/[0.06] text-white'}`}>
+                  <span className="w-5 tabular-nums">{1 + table.filter((other) => other.units > entry.units).length}</span>
+                  <span className="min-w-0 flex-1 truncate">{entry.name}</span>
+                  <span className="tabular-nums">{units(entry.units)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {day && (
+            <p className="text-center text-base font-black text-white">
+              <span className="text-2xl tracking-widest">{marksOf(match)}</span>
+              <span className="block pt-1 text-zinc-200">Daily #{dailyNumber(day)}{play.tries > 1 ? `, try ${play.tries}. Your first counts` : streak > 1 ? ` · 🔥 ${streak} days` : '. New artist tomorrow'}</span>
+            </p>
+          )}
+
+          <div className="flex flex-col gap-2">
+            {vsCpu && (
+              <>
+                <button type="button" onClick={() => void challenge()} className="min-h-16 rounded-full bg-rose-400 px-4 text-xl font-black text-black active:scale-[0.98]">{shareLabel}</button>
+                <label className="flex min-h-12 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 text-base font-bold text-zinc-300">
+                  From
+                  <span className="sr-only">: your name, for the link</span>
+                  <input value={name} maxLength={16} placeholder="Your name" autoComplete="off" onChange={(event) => { setName(event.target.value); saveName(event.target.value); }} className="min-h-12 w-full min-w-0 bg-transparent font-bold text-white placeholder:text-zinc-400 focus:outline-none" />
+                </label>
+              </>
+            )}
+            {sent && <p role="status" className="select-text break-words text-center text-sm font-bold text-zinc-200">{sent}</p>}
+            <button type="button" onClick={onAgain} className={`min-h-14 rounded-full text-lg font-black active:scale-[0.98] ${vsCpu ? 'bg-white text-black' : 'bg-rose-400 text-black'}`}>Run it back</button>
+          </div>
+
           {versus && <p className={`text-center text-lg font-black ${winner.seat === 0 && !tie ? 'text-white' : 'text-sky-300'}`}>{versus}</p>}
 
           <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${match.seats.length}, minmax(0, 1fr))` }} role="group" aria-label="Whose album">
@@ -238,19 +295,8 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
             </p>
           )}
 
-          {vsCpu && (
-            <div className="flex gap-2">
-              <label className="min-w-0 flex-1">
-                <span className="sr-only">Your name, for the challenge</span>
-                <input value={name} maxLength={16} placeholder="Your name" autoComplete="off" onChange={(event) => setName(event.target.value)} className="min-h-14 w-full rounded-full border border-white/15 bg-white/[0.05] px-5 text-base font-bold text-white placeholder:text-zinc-400" />
-              </label>
-              <button type="button" onClick={() => void challenge()} className="min-h-14 flex-shrink-0 rounded-full bg-white px-5 text-base font-black text-black active:scale-[0.98]">Challenge a friend</button>
-            </div>
-          )}
-          {sent && <p role="status" className="select-text break-words text-center text-sm font-bold text-zinc-200">{sent}</p>}
-          <button type="button" onClick={onAgain} className="min-h-16 rounded-full bg-rose-400 text-xl font-black text-black active:scale-[0.98]">Run it back</button>
           <button type="button" onClick={onChange} className="min-h-12 rounded-full border border-white/15 text-base font-bold text-zinc-200">Change artist</button>
-          <p className="text-center text-xs text-zinc-400">{artist.name}&apos;s number is real: first week in the U.S. Yours are game numbers.</p>
+          <p className="text-center text-xs text-zinc-400">{artist.name}&apos;s number is real: first week in the U.S. Yours are game numbers. Fan-made, not affiliated with any artist or label.</p>
         </>
       )}
     </section>

@@ -5,10 +5,12 @@ import { ARTIST_CATALOGS } from '../src/data/artistCatalogs.ts';
 import { FIRST_WEEK_RECORDS } from '../src/data/firstWeekRecords.ts';
 import { playableCatalog } from '../src/lib/artistMode/songCheck.ts';
 import { makeBeat } from '../src/lib/biddingWar/beat.ts';
-import { challengeUrl, dare, readChallenge, units } from '../src/lib/biddingWar/challenge.ts';
+import { GROUP_MAX, challengeUrl, dare, groupOf, readChallenge, reply, units } from '../src/lib/biddingWar/challenge.ts';
 import { FIRST_LETTERS, maskedTitle, nameSteps, sleeveTitle } from '../src/lib/biddingWar/media.ts';
 import { finishAlone, hearsAt, hunch, limitFor, startingMoney, thinkingTime, type Level } from '../src/lib/biddingWar/rival.ts';
 import { BUDGET, SPOTS, albumSales, bid, canBid, current, dropCount, gotAway, hammer, isOver, maxBid, openSpots, pull, replay, revealOrder, songSales, standings, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
+import { dailyNumber, dailyText, dayOf, logDaily, marksOf, outsellArtist, outsellSeed, readLog, resultOf, streakOf } from '../src/lib/biddingWar/daily.ts';
+import { closesAt } from '../src/lib/biddingWar/media.ts';
 import { packBid, unpackBid } from '../src/lib/biddingWar/savedBid.ts';
 
 const CATALOGS = ARTIST_CATALOGS.map(playableCatalog);
@@ -111,12 +113,15 @@ test('big songs in the second half are fought over, and knowing songs beats tapp
   assert.ok(careful.lateFought > 0.65, `fought: ${careful.lateFought}`);
   const fan = runBidBalance('paces, quick ear', 'normal', MATCHES);
   const paced = runBidBalance('paces money', 'normal', MATCHES);
-  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.1, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
-  assert.ok(fan.earSteals > 0.35, `steals: ${fan.earSteals}`);
-  for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5']) {
+  // With no clip to hear, both read the same letters, so a quick eye helps less than a quick ear did.
+  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.03, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
+  for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5', 'mashes to $3', 'mashes to $5']) {
     const masher = runBidBalance(name, 'normal', MATCHES);
     assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick ear ${fan.beatsRecord}`);
+    // This used to win most matches: a tap in the first second closed the sale before anyone could read a letter.
+    assert.ok(masher.beatsComputer < 0.35, `${name} beats the computer ${masher.beatsComputer}`);
   }
+  assert.ok(paced.beatsComputer > 0.5, `a fair fight: ${paced.beatsComputer}`);
 });
 
 test('a song nobody wants goes by, and the match ends when the songs do', () => {
@@ -228,6 +233,7 @@ test('a challenge link carries the same songs and a number the songs can give', 
   ];
   for (const bad of broken) assert.equal(readChallenge(`?b=${bad}`, CATALOGS), null, bad);
   assert.equal(challengeUrl('https://example.test', solo('fresh'), 'normal', ''), null);
+  assert.equal(new URL(url).pathname, '/outsell/drake/');
 });
 
 test('a saved match comes back as it was, and a damaged one is dropped', () => {
@@ -262,4 +268,74 @@ test('the stand-in beat is the same for a song every time, never clips, and foll
   assert.deepEqual(makeBeat({ id: 'calm', energy: 20 }), calm);
   assert.ok(wild.length < calm.length);
   for (const beat of [calm, wild]) assert.ok(beat.every((value) => Number.isFinite(value) && Math.abs(value) <= 1));
+});
+
+test('a bid before the letters leaves everyone the full time to answer once they show', () => {
+  assert.equal(closesAt(0.3, 3.5, false), FIRST_LETTERS + 3.5);
+  assert.equal(closesAt(5, 3.5, false), 8.5);
+  assert.equal(closesAt(0.3, 3.5, true), 3.8);
+});
+
+test('a link sent on carries everyone before it, worked out again from their songs', () => {
+  const play = (paid: number) => playOut(solo('group-1'), 'normal', () => paid);
+  const base = 'https://example.test';
+  const open = (url: string) => readChallenge(new URL(url).search, CATALOGS)!;
+  const maya = open(challengeUrl(base, play(5), 'normal', 'Maya')!);
+  assert.deepEqual(maya.others, []);
+  const leo = open(challengeUrl(base, play(3), 'normal', 'Leo', 2, groupOf(maya))!);
+  assert.deepEqual(leo.others.map((entry) => entry.name), ['Maya']);
+  assert.equal(leo.others[0].units, maya.units);
+  // Maya answers: she is on the table once, with her best.
+  const back = open(challengeUrl(base, play(4), 'normal', 'maya', 1, groupOf(leo))!);
+  assert.deepEqual(groupOf(back).map((entry) => entry.name.toLowerCase()).sort(), ['leo', 'maya']);
+  // A long chain stays short, and names that would break the link don't.
+  let chain = maya;
+  for (const name of ['A.B', 'C_D', 'Zoë', "D'Angelo", 'E', 'F', 'G', 'H', 'I']) chain = open(challengeUrl(base, play(4), 'normal', name, 1, groupOf(chain))!);
+  assert.equal(chain.others.length, GROUP_MAX);
+  assert.ok(chain.search.length < 500, `${chain.search.length}`);
+  // A made-up result is left out, and the dare still works.
+  const forged = open(`${challengeUrl(base, play(5), 'normal', 'Maya')!}&g=Cheat.01234.zzzzz.1_Dup.00.11.1_ok`);
+  assert.equal(forged.name, 'Maya');
+  assert.deepEqual(forged.others, []);
+  assert.match(reply(play(5), { ...maya, units: 1 }), /^Beat your /);
+  assert.match(reply(play(5), { ...maya, units: 9e9 }), /still have me/);
+});
+
+test('the daily is the same for everyone, changes every day, and counts the first go', () => {
+  const day = (offset: number) => new Date(Date.UTC(2026, 11, 24 + offset)).toISOString().slice(0, 10);
+  assert.equal(dailyNumber('2026-12-24'), 1);
+  assert.equal(dailyNumber('2027-01-22'), 30);
+  assert.equal(dayOf(outsellSeed('2027-01-22')), '2027-01-22');
+  for (const seed of ['outsell-', 'outsell-2027-13-45', 'dare-1', 'daily-2027-01-22']) assert.equal(dayOf(seed), null, seed);
+  const seen = new Set<string>();
+  for (let offset = 0; offset < CATALOGS.length; offset += 1) {
+    const artist = outsellArtist(CATALOGS, day(offset));
+    assert.equal(outsellArtist([...CATALOGS].reverse(), day(offset)).id, artist.id);
+    assert.notEqual(outsellArtist(CATALOGS, day(offset + 1)).id, artist.id);
+    seen.add(artist.id);
+  }
+  assert.equal(seen.size, CATALOGS.length);
+  assert.equal(outsellArtist(CATALOGS, day(3), { [day(3)]: 'sza' }).id, 'sza');
+  assert.ok(outsellArtist(CATALOGS, day(3), { [day(3)]: 'nobody' }));
+
+  const match = playOut(solo(outsellSeed(day(0))), 'normal', () => 5);
+  const result = resultOf(match);
+  const once = logDaily({}, day(0), result);
+  assert.equal(logDaily(once, day(0), { ...result, units: 9e9 }), once);
+  const three = logDaily(logDaily(once, day(1), result), day(2), result);
+  assert.equal(streakOf(three, day(2)), 3);
+  assert.equal(streakOf(three, day(3)), 3);
+  assert.equal(streakOf(three, day(4)), 0);
+  assert.deepEqual(readLog(JSON.stringify(three)), three);
+  for (const bad of ['x', 'null', '[]', '{"soon":{"units":1}}', '{"2026-12-24":{"units":"a"}}', '{"2026-12-24":null}']) assert.deepEqual(readLog(bad), {}, bad);
+});
+
+test("the daily's result says how it went without naming a song", () => {
+  const match = playOut(solo(outsellSeed('2026-12-24')), 'normal', () => 5);
+  assert.equal([...marksOf(match)].length, SPOTS);
+  const text = dailyText(match, '2026-12-24', 1, units);
+  assert.match(text, /^Outsell #1 · Drake\n/);
+  assert.match(text, /\$\d+ of \$20$/);
+  for (const song of match.drops) assert.ok(!text.includes(song.title), song.title);
+  assert.match(dailyText(match, '2026-12-24', 3, units), /\(try 3\)/);
 });
