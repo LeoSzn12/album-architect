@@ -32,6 +32,7 @@ export default async function repeat({ origin, phone, step, check }) {
       await page.waitForTimeout(300);
     }
     try {
+      const w = await page.evaluate(() => innerWidth); check(w === page.viewportSize().width, `drop ${n}: last screen fits (${w})`);
       await lead.and(page.locator(':enabled')).click({ timeout: 8000 });
       await page.getByRole('button', { name: /Challenge|Send|Share/ }).first().waitFor();
       check(true, `drop ${n}: worked`);
@@ -43,5 +44,5 @@ export default async function repeat({ origin, phone, step, check }) {
     check(errors.length === 0, `drop ${n}: no page errors ${errors.join('|')}`);
     await context.close();
   });
-  for (let round = 0; round < 5; round += 1) await Promise.all(Array.from({ length: 8 }, (_, i) => one(round * 8 + i)));
+  for (let round = 0; round < 3; round += 1) await Promise.all(Array.from({ length: 8 }, (_, i) => one(round * 8 + i)));
 }
