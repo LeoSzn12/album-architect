@@ -184,6 +184,11 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
         if (await grab.count()) await grab.click({ timeout: 1000 }).catch(() => {});
         await page.waitForTimeout(300);
       }
+      // A long title must be cut short, not make the screen wider than the phone.
+      const title = page.getByRole('group', { name: 'Lead single' }).locator('label .truncate').first();
+      await title.waitFor();
+      await title.evaluate((node) => { node.textContent = 'Pound Cake / Paris Morton Music 2 and then some'; });
+      await shot(page, 'ear-lead');
       await lead.and(page.locator(':enabled')).click();
       await page.getByRole('button', { name: /Challenge|Send|Share/ }).first().waitFor();
       await page.waitForTimeout(2500);

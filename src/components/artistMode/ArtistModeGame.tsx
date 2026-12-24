@@ -1445,7 +1445,7 @@ function LeadSinglePick({
           Best bet: a known hit you drafted as {ROLE_ICON.lead} Lead single.{left > 0 ? ` 📣 $${left} left goes to promo.` : ''}
         </p>
       </header>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="sr-only">Lead single</legend>
         <ul className="flex flex-col gap-2">
           {match.player.map((pick) => {
