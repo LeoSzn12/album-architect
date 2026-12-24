@@ -5,6 +5,7 @@
  * money and the spots I have left? A quicker ear than its own gets songs cheap.
  */
 import type { ArtistSong } from '../artistMode/types.ts';
+import { SONG_CLIPS } from '../realMedia.ts';
 import { BUDGET, SPOTS, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, pull, smallest, tierOf, type Match } from './rules.ts';
 
 export type Level = 'easy' | 'normal' | 'hard';
@@ -31,9 +32,12 @@ const EARS: Record<Level, Ear> = {
   hard: { hears: [2.2, 9], taste: 0.25, focus: 0.95, saves: 0.5, follows: 6 },
 };
 
+/** With no clip to hear, the computer reads the letters as they turn over, like you do. */
+const READS: Record<Level, [number, number]> = { easy: [3.4, 8.6], normal: [3.1, 7.4], hard: [2.6, 5.6] };
+
 /** Seconds into the song when the computer knows what it is. Famous songs come quicker. */
-export function hearsAt(match: Match, song: ArtistSong, level: Level): number {
-  const [fast, slow] = EARS[level].hears;
+export function hearsAt(match: Match, song: ArtistSong, level: Level, clips = SONG_CLIPS): number {
+  const [fast, slow] = clips ? EARS[level].hears : READS[level];
   return fast + (slow - fast) * (0.6 * luck(match, `ear::${song.id}`) + 0.4 * (1 - song.fame / 100));
 }
 

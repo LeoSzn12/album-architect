@@ -1,3 +1,4 @@
+import { siteName } from '../siteUrl.ts';
 import { sleeveDataUrl, songSleeve } from '../sleeveArt.ts';
 import { formatUnits } from './ladder.ts';
 import type { ReleaseResult } from './releaseSim.ts';
@@ -51,7 +52,7 @@ export function storyText({ release, tracks, headline, styleTitle, label, from }
     style: styleTitle ? `Style: ${styleTitle}` : null,
     tracks: shown,
     beat: `Beat ${from ? `${from}'s` : 'my'} ${units}`,
-    footer: 'Same songs. Can you outsell me?',
+    footer: ['Same songs', siteName()].filter(Boolean).join(' · '),
   };
 }
 

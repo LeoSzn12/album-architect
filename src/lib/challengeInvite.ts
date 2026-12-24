@@ -46,7 +46,7 @@ export function parseChallengeInvite(value: string): ChallengeInvite | null {
 
 export function buildChallengeInvite(origin: string, invite: ChallengeInvite): string {
   // origin may include a base path (e.g. https://host/album-architect); keep it.
-  const url = new URL('./', origin.endsWith('/') ? origin : `${origin}/`);
+  const url = new URL('./album/', origin.endsWith('/') ? origin : `${origin}/`);
   const params = new URLSearchParams({ seed: invite.seed, mode: invite.mode, diff: invite.difficulty, era: invite.era, theme: invite.theme });
   if (invite.toBeat) {
     params.set('beat', String(Math.round(invite.toBeat)));

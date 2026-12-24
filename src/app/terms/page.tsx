@@ -19,7 +19,8 @@ export default function TermsPage() {
       <p>
         First Week is a free game. Sales numbers, chart places, scores and rivals in the game are
         made up by the game. They aren&apos;t real sales or chart data, and they aren&apos;t a
-        review of any artist or song.
+        review of any artist or song. The one exception is the number to beat in Outsell: that is
+        the artist&apos;s biggest first week in the United States, as publicly reported.
       </p>
 
       <h2>Songs, artists and artwork</h2>

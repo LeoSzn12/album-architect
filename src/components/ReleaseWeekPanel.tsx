@@ -11,6 +11,7 @@ import { RIVALS } from '@/lib/firstWeek/rivals';
 import { resultsHeadline } from '@/lib/firstWeek/resultsHeadline';
 import { buildChallengeInvite } from '@/lib/challengeInvite';
 import { getCategoryLabel } from '@/lib/firstWeek/categories';
+import { dailySeedDate } from '@/lib/dailyDrop';
 import { siteBaseUrl } from '@/lib/siteUrl';
 import { readChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
 
@@ -88,7 +89,9 @@ export const ReleaseWeekPanel: React.FC<{ summary?: ReleaseSummary; onChallenge?
   const ladderTop = LADDER_MILESTONES[LADDER_MILESTONES.length - 1].units;
   const categoryLabel = getCategoryLabel(challengeTheme);
   const isDaily = draftSeed?.startsWith('DAILY-') ?? false;
-  const label = isDaily ? "Today's Drop" : categoryLabel;
+  // The date is on it, so friends in different time zones can tell they played the same songs.
+  const dailyDate = dailySeedDate(draftSeed);
+  const label = isDaily ? `Daily Drop${dailyDate ? ` · ${dailyDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}` : categoryLabel;
   const headline = resultsHeadline({ units: release.finalUnits, milestoneLabel: release.milestone.label, rival, friend: friendTarget });
 
   const chart = (
