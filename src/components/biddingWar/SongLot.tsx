@@ -5,7 +5,7 @@ import type { ArtistSong } from '@/lib/artistMode/types';
 import { findSongCover } from '@/components/artistMode/useCover';
 import { playCrowdCheerSound, playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
 import { REAL_COVERS, nameSteps } from '@/lib/biddingWar/media';
-import { bid, canBid, current, dropsLeft, hammer, isFull, openSpots, SPOTS, tierOf, type Match, type Sale } from '@/lib/biddingWar/rules';
+import { bid, canBid, current, dropsLeft, hammer, isFull, maxBid, openSpots, SPOTS, tierOf, type Match, type Sale } from '@/lib/biddingWar/rules';
 import { hearsAt, hunch, limitFor, thinkingTime } from '@/lib/biddingWar/rival';
 import { CPU, NameTiles, SEATS, Seats, TIERS, Vinyl, lookOf, useVisible, type Play } from './parts';
 import { Sleeve } from './Sleeve';
@@ -45,7 +45,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const [sale, setSale] = useState<Sale | null>(null);
   const visible = useVisible();
   const rival = useMemo(
-    () => (vsCpu ? { hears: hearsAt(start, song, level), limit: limitFor(start, CPU, song, level), hunch: hunch(start, song) } : null),
+    () => (vsCpu ? { hears: hearsAt(start, song, level), limit: limitFor(start, CPU, song, level), opens: hunch(start, CPU, song, level, false), follows: hunch(start, CPU, song, level, true) } : null),
     [vsCpu, start, song, level],
   );
 
@@ -57,9 +57,9 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
     const now = live.current;
     now.cpuAt = null;
     if (!rival || !canBid(now.match, CPU)) return;
-    const { price } = now.match.lot;
+    const { price, holder } = now.match.lot;
     const ready = now.elapsed + thinkingTime(price, Math.max(1, rival.limit), Math.random);
-    if (rival.hunch > price && ready + 0.8 < rival.hears) now.cpuAt = ready + 0.8;
+    if ((holder === null ? rival.opens : rival.follows) > price && ready + 0.8 < rival.hears) now.cpuAt = ready + 0.8;
     else if (rival.limit > price) now.cpuAt = Math.max(ready, rival.hears + 0.3);
   }, [rival]);
 
@@ -156,6 +156,9 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
     const buyer = sale.holder === null ? null : SEATS[sale.holder];
     const tier = TIERS[tierOf(match, song)];
     const steal = isSteal(match, sale, song, vsCpu);
+    // A full album keeps its best five, so someone's song may have just gone.
+    const before = sale.holder === null || !isFull(start.seats[sale.holder]) ? null : start.seats[sale.holder].album;
+    const out = before && sale.holder !== null ? (before.find((win) => !match.seats[sale.holder!].album.includes(win))?.song ?? song) : null;
     return (
       <>
         {vsCpu && <Seats match={match} holder={sale.holder} />}
@@ -168,6 +171,12 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
           <span className={`block text-4xl font-black leading-none ${buyer?.text ?? 'text-zinc-400'}`}>
             {sale.holder === null ? 'No takers' : vsCpu && sale.holder === 0 ? `${steal ? 'Stolen' : 'Yours'} for $${sale.price}` : `${match.seats[sale.holder].name}, $${sale.price}`}
           </span>
+          {out && (
+            <span className="flex items-center gap-2 text-base font-bold text-zinc-300">
+              <Sleeve song={out} look={lookOf(match, out)} className="h-9 w-9 rounded-md opacity-50 grayscale" />
+              {out === song ? 'Not in the best 5' : `${out.title} is out`}
+            </span>
+          )}
           {sale.byEar && !(vsCpu && sale.holder === CPU) && (
             <span className="block rounded-full bg-white/10 px-4 py-1.5 text-base font-black text-white">{sound === 'clip' ? '👂 By ear' : '🎲 Blind buy'}</span>
           )}
@@ -180,7 +189,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const holding = lot.holder === null ? null : match.seats[lot.holder];
   return (
     <>
-      {vsCpu && <Seats match={match} holder={lot.holder} note={(seat) => (seat === CPU && rival && !isFull(match.seats[CPU]) ? (clock.elapsed >= rival.hears ? '💡' : '🎧') : null)} />}
+      {vsCpu && <Seats match={match} holder={lot.holder} note={(seat) => (seat === CPU && rival && maxBid(match.seats[CPU]) > 0 ? (clock.elapsed >= rival.hears ? '💡' : '🎧') : null)} />}
       <section aria-label="The song playing" className="flex flex-1 flex-col items-center gap-3">
         <div className="relative flex w-full flex-1 flex-col items-center justify-center gap-4">
           <span className="absolute right-1 top-1 text-sm font-black tabular-nums text-zinc-300" aria-label={`Song ${progress}`}>{progress}</span>
@@ -224,7 +233,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
                   className={`min-h-28 rounded-3xl border-4 px-3 py-2 text-left font-black active:scale-[0.97] ${winning ? `${SEATS[index].ring} ${SEATS[index].text} bg-white/10` : can ? `${SEATS[index].fill} border-transparent text-black` : 'border-white/10 text-zinc-400'}`}
                 >
                   <span className="flex justify-between gap-1 text-base"><span className="truncate">{seat.name}</span><span className="tabular-nums">${seat.cash}</span></span>
-                  <span className="block text-4xl leading-tight">{isFull(seat) ? 'Done' : winning ? `In ${Math.max(1, Math.ceil(left))}` : can ? `$${lot.price + 1}` : 'Out'}</span>
+                  <span className="block text-4xl leading-tight">{maxBid(seat) < 1 ? 'Done' : winning ? `In ${Math.max(1, Math.ceil(left))}` : can ? `$${lot.price + 1}` : 'Out'}</span>
                   <span className="mt-1 flex gap-1.5" aria-hidden="true">
                     {Array.from({ length: SPOTS }, (_, spot) => <span key={spot} className={`h-3 w-3 rounded-full border-2 border-current ${spot < seat.album.length ? 'bg-current' : ''}`} />)}
                   </span>
