@@ -120,20 +120,24 @@ export default async function bidSteps({ origin, phone, shot, step, check, previ
       await page.getByRole('button', { name: 'Easy' }).click();
       await pick(page, 'SZA');
       await drop(page).click();
-      let heard = 0;
-      for (let song = 0; song < 4 && !heard; song += 1) {
-        await bidOn(page).and(page.locator(':enabled')).click();
-        check((await page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear: the first bid can come before the name');
-        if (song === 0) check((await page.locator('main img').count()) === 0, 'bidding war by ear: no cover on the page while the name is hidden');
-        await next(page).waitFor({ timeout: 30_000 });
-        heard = await page.getByText('By ear').count();
-        if (heard) {
-          await page.waitForTimeout(500);
-          check((await next(page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
-          await shot(page, 'bid-by-ear');
-        }
-        await next(page).click();
-      }
+      await bidOn(page).and(page.locator(':enabled')).click();
+      check((await page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear: the first bid can come before the name');
+      check((await page.locator('main img').count()) === 0, 'bidding war by ear: no cover on the page while the name is hidden');
+      // The computer may answer any bid, so buy by ear with two friends: there nobody else taps.
+      const duo = await phone({ motion: 'no-preference' });
+      await withClips(duo.page);
+      await open(duo.page, `${origin}/bid/`);
+      await duo.page.getByRole('button', { name: 'Friends' }).click();
+      await pick(duo.page, 'SZA');
+      await drop(duo.page).click();
+      await duo.page.getByRole('button', { name: /: bid \$1$/ }).and(duo.page.locator(':enabled')).first().click();
+      check((await duo.page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear with friends: the bid came before the name');
+      await next(duo.page).waitFor({ timeout: 30_000 });
+      const heard = await duo.page.getByText('By ear').count();
+      await duo.page.waitForTimeout(500);
+      check((await next(duo.page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
+      await shot(duo.page, 'bid-by-ear');
+      await finish(duo, 'bidding war by ear with friends');
       check(heard > 0, 'bidding war by ear: a clip played and the song counts as bought by ear');
       await finish(p, 'bidding war by ear');
     }),
