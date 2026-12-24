@@ -25,8 +25,8 @@ function Small() {
     <footer className="pb-2 text-center text-xs text-zinc-400">
       <p>Fan-made game, not affiliated with any artist or label.</p>
       <p className="flex justify-center gap-2">
-        <Link href="/privacy/" className="flex min-h-11 items-center px-3 underline underline-offset-4">Privacy</Link>
-        <Link href="/terms/" className="flex min-h-11 items-center px-3 underline underline-offset-4">Terms</Link>
+        <Link href="/privacy/" prefetch={false} className="flex min-h-11 items-center px-3 underline underline-offset-4">Privacy</Link>
+        <Link href="/terms/" prefetch={false} className="flex min-h-11 items-center px-3 underline underline-offset-4">Terms</Link>
       </p>
     </footer>
   );

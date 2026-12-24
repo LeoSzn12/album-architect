@@ -230,6 +230,7 @@ function Setup({ catalogs, mode, setMode, level, setLevel, names, setNames, slow
       <h1 id="bid-title" className="text-balance text-[2.6rem] font-black leading-[0.95] tracking-tight text-white">
         Who can you <span className="text-amber-300">outsell?</span>
       </h1>
+      <p className="-mt-1 text-[15px] font-bold leading-5 text-zinc-300">Their best first week, against your $20.</p>
 
       {saved && saved.match.sales.length > 0 && (
         <button type="button" onClick={() => onResume(saved)} className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-4 text-base font-black text-black active:scale-[0.98]">

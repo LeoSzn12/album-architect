@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { shareArtistResult } from '@/lib/artistMode/artistShare';
 import { playAirhornSound, playCrowdCheerSound, playCrowdGaspSound } from '@/lib/audioEngine';
 import { challengeUrl, dare, entryOf, groupOf, ranked, reply, units, type Entry } from '@/lib/biddingWar/challenge';
-import { dailyNumber, dailyText, dayOf, loadLog, logDaily, marksOf, resultOf, saveLog, streakOf, todayKey } from '@/lib/biddingWar/daily';
+import { countsToday, dailyNumber, dailyText, dayOf, loadLog, logDaily, marksOf, resultOf, saveLog, streakOf, todayKey } from '@/lib/biddingWar/daily';
 import { loadName, saveName } from '@/lib/biddingWar/player';
 import { SPOTS, albumSales, gotAway, revealOrder, songSales, standings, tierOf } from '@/lib/biddingWar/rules';
 import { getAppleMusicUrl } from '@/lib/musicBridge';
@@ -72,7 +72,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
   const result = useMemo(() => standings(match), [match]);
   const day = vsCpu ? dayOf(match.seed) : null;
   // Counts this one, which is written down when the result shows.
-  const streak = useMemo(() => (day ? streakOf(logDaily(loadLog(), day, resultOf(match)), todayKey()) : 0), [day, match]);
+  const streak = useMemo(() => (day && countsToday(day, todayKey()) ? streakOf(logDaily(loadLog(), day, resultOf(match)), todayKey()) : 0), [day, match]);
   const winner = result[0];
   const tie = result[1].place === 1;
   // Your own album in a match against the computer, and the winner's at a table.
@@ -110,7 +110,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
     cheered.current = true;
     countPlay('game-finished');
     if (toBeat) countPlay('dare-finished');
-    if (day) {
+    if (day && countsToday(day, todayKey())) {
       const log = loadLog();
       const next = logDaily(log, day, resultOf(match));
       const days = streakOf(next, todayKey());
@@ -136,7 +136,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
   }, [done, vsCpu, match, siteUrl, day]);
 
   const [tab, setTab] = useState(star);
-  const [name, setName] = useState(loadName);
+  const [name, setName] = useState(() => loadName().slice(0, 16));
   const [sent, setSent] = useState<string | null>(null);
   const challenge = async () => {
     const base = siteUrl();

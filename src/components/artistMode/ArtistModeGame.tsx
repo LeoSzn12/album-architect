@@ -110,7 +110,7 @@ import {
 import { countPlay } from '@/lib/playCounter';
 import { siteBaseUrl } from '@/lib/siteUrl';
 import { useSoundSetting } from '@/lib/soundSetting';
-import { useDraftStore } from '@/store/useDraftStore';
+import { loadName, saveName } from '@/lib/biddingWar/player';
 import { ROLE_ICON, barWidth, hypeIcon, marketIcon, shortReason } from '@/lib/artistMode/visuals';
 import { albumQuery } from '@/lib/artistMode/albumCover';
 import { SongCover } from './SongCover';
@@ -578,7 +578,7 @@ function useSettled(): boolean {
 function BackToFirstWeek() {
   const settled = useSettled();
   return (
-    <Link href="/" className={`flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white ${settled ? '' : 'pointer-events-none'}`}>
+    <Link href="/" prefetch={false} className={`flex min-h-11 items-center gap-1 text-sm font-bold text-zinc-400 hover:text-white ${settled ? '' : 'pointer-events-none'}`}>
       <ChevronLeft className="h-4 w-4" aria-hidden="true" /> First Week
     </Link>
   );
@@ -669,6 +669,8 @@ function Setup({
 
       {saved && <ResumeCard saved={saved} onResume={onResume} />}
 
+      {/* The day comes from the phone. Its place is kept until then, so nothing jumps under a thumb. */}
+      {!today && <div aria-hidden="true" className="h-[5.25rem] rounded-2xl bg-white/[0.04]" />}
       {todays && today && (
         <button
           type="button"
@@ -1686,9 +1688,7 @@ function Results({
   onChange: () => void;
   onPlayComputer: () => void;
 }) {
-  const playerAlias = useDraftStore((state) => state.playerAlias);
-  const setPlayerAlias = useDraftStore((state) => state.setPlayerAlias);
-  const [name, setName] = useState(playerAlias === 'Executive Architect' ? '' : playerAlias);
+  const [name, setName] = useState(loadName);
   const [image, setImage] = useState<Blob | null>(null);
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const progress = useCountUp(true);
@@ -1731,6 +1731,7 @@ function Results({
   const [saveState, setSaveState] = useState<'idle' | 'saved' | 'failed'>('idle');
 
   // A short wait so typing a name doesn't redraw the image on every key.
+  const drawn = useRef(false);
   useEffect(() => {
     let cancelled = false;
     const wait = setTimeout(() => {
@@ -1739,7 +1740,9 @@ function Results({
           if (!cancelled) setImage(blob);
         })
         .catch(() => {});
-    }, 300);
+      drawn.current = true;
+      // The first one waits for the reveal to finish: drawing it holds the phone up.
+    }, drawn.current ? 300 : 1800);
     return () => {
       cancelled = true;
       clearTimeout(wait);
@@ -1816,7 +1819,7 @@ function Results({
           maxLength={24}
           onChange={(event) => {
             setName(event.target.value);
-            setPlayerAlias(event.target.value);
+            saveName(event.target.value);
           }}
           className="min-h-12 rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-base text-white"
           placeholder="Optional"

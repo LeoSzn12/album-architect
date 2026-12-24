@@ -8,7 +8,8 @@ import { Header } from '@/components/Header';
 import { DraftBoard } from '@/components/DraftBoard';
 import { LandingScreen } from '@/components/LandingScreen';
 import { DockedMusicPlayer } from '@/components/DockedMusicPlayer';
-import { SONG_CLIPS } from '@/lib/realMedia';
+import { REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
+import { SONG_LIBRARY } from '@/data/songs';
 import { LeaderboardPanel } from '@/components/LeaderboardPanel';
 import { parseChallengeInvite, stripChallengeParams, type ChallengeInvite } from '@/lib/challengeInvite';
 import { readChallengeTarget, saveChallengeTarget, type ChallengeTarget } from '@/lib/firstWeek/weekOneChallenge';
@@ -33,6 +34,8 @@ import {
   getLoadedResultsPanel,
   preloadResultsScreen,
 } from '@/components/lazyPanels';
+
+if (REAL_COVERS || SONG_CLIPS) void import('@/data/songMediaLinks').then(({ addMediaLinks }) => addMediaLinks(SONG_LIBRARY)).catch(() => {});
 
 const replaceMessage = (picks: number) => `This replaces the ${picks} ${picks === 1 ? 'song' : 'songs'} you already picked.`;
 

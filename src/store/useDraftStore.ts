@@ -40,6 +40,7 @@ import { getDailySeed, getDailyTheme, calculateDailyStreak, dailySeedDate } from
 import { detectSynergies, computeCrowdHype } from '@/lib/synergyEngine';
 import { dealRival, isRivalFirstRound, isRivalId, rivalPick, RIVALS, type RivalId } from '@/lib/firstWeek/rivals';
 import { SONG_CLIPS } from '@/lib/realMedia';
+import { loadName, saveName } from '@/lib/biddingWar/player';
 import { setSound, soundOn } from '@/lib/soundSetting';
 import { dealRuleCards, isRuleCardId, pickMysteryRound, type RuleCardId } from '@/lib/firstWeek/ruleCards';
 import { relabelSlotsForCategory } from '@/lib/firstWeek/categories';
@@ -307,6 +308,7 @@ export const useDraftStore = create<DraftStoreState>()(
       },
 
       setPlayerAlias: (alias: string) => {
+        saveName(alias);
         set({ playerAlias: alias.trim() || 'Executive Architect' });
       },
 
@@ -1002,8 +1004,9 @@ export const useDraftStore = create<DraftStoreState>()(
       },
       merge: (persistedState, currentState) => {
         const restored = { ...currentState, ...repairSave(persistedState) } as DraftStoreState;
-        // The three games share one sound setting.
+        // The three games share one sound setting and one name.
         restored.audioEnabled = soundOn();
+        restored.playerAlias = loadName() || restored.playerAlias;
         if (!isRivalId(restored.rivalId)) restored.rivalId = 'hitmaker';
         restored.ruleCardIds = Array.isArray(restored.ruleCardIds) ? restored.ruleCardIds.filter(isRuleCardId) : [];
         if (typeof restored.mysteryRoundIndex !== 'number') restored.mysteryRoundIndex = null;

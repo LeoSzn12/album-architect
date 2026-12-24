@@ -9,7 +9,7 @@ import { GROUP_MAX, challengeUrl, dare, groupOf, readChallenge, reply, units } f
 import { FIRST_LETTERS, maskedTitle, nameSteps, sleeveTitle } from '../src/lib/biddingWar/media.ts';
 import { finishAlone, hearsAt, hunch, limitFor, startingMoney, thinkingTime, type Level } from '../src/lib/biddingWar/rival.ts';
 import { BUDGET, SPOTS, albumSales, bid, canBid, current, dropCount, gotAway, hammer, isOver, maxBid, openSpots, pull, replay, revealOrder, songSales, standings, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
-import { dailyNumber, dailyText, dayOf, logDaily, marksOf, outsellArtist, outsellSeed, readLog, resultOf, streakOf } from '../src/lib/biddingWar/daily.ts';
+import { countsToday, dailyNumber, dailyText, dayOf, logDaily, marksOf, outsellArtist, outsellSeed, readLog, resultOf, streakOf } from '../src/lib/biddingWar/daily.ts';
 import { closesAt } from '../src/lib/biddingWar/media.ts';
 import { packBid, unpackBid } from '../src/lib/biddingWar/savedBid.ts';
 
@@ -326,6 +326,7 @@ test('the daily is the same for everyone, changes every day, and counts the firs
   assert.equal(streakOf(three, day(2)), 3);
   assert.equal(streakOf(three, day(3)), 3);
   assert.equal(streakOf(three, day(4)), 0);
+  assert.deepEqual([-1, 0, 1, 2].map((ago) => countsToday(day(5 - ago), day(5))), [false, true, true, false]);
   assert.deepEqual(readLog(JSON.stringify(three)), three);
   for (const bad of ['x', 'null', '[]', '{"soon":{"units":1}}', '{"2026-12-24":{"units":"a"}}', '{"2026-12-24":null}']) assert.deepEqual(readLog(bad), {}, bad);
 });

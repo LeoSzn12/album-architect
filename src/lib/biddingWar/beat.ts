@@ -17,8 +17,32 @@ const PENTATONIC = [0, 3, 5, 7, 10, 12, 15];
 const pitch = (note: number) => 440 * 2 ** ((note - 69) / 12);
 const scale = (degree: number) => MINOR[degree % 7] + 12 * Math.floor(degree / 7);
 
+type Beat = Float32Array<ArrayBuffer>;
+type BeatSong = Pick<ArtistSong, 'id' | 'energy'>;
+
 /** One loop of four bars, as sound samples between -1 and 1. */
-export function makeBeat(song: Pick<ArtistSong, 'id' | 'energy'>): Float32Array<ArrayBuffer> {
+export function makeBeat(song: BeatSong): Beat {
+  const work = beatSteps(song);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
+}
+
+/** The same beat, worked out in short turns, so taps and the clock never wait for it. */
+export async function makeBeatGently(song: BeatSong, turnMs = 6): Promise<Beat> {
+  const work = beatSteps(song);
+  let began = performance.now();
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+    if (performance.now() - began < turnMs) continue;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    began = performance.now();
+  }
+}
+
+function* beatSteps(song: BeatSong): Generator<undefined, Beat, undefined> {
   const random = createSeededRandom(`beat::${song.id}`);
   const pick = <T>(list: T[]) => list[Math.floor(random() * list.length)];
   const energy = Math.min(1, Math.max(0, song.energy / 100));
@@ -38,7 +62,7 @@ export function makeBeat(song: Pick<ArtistSong, 'id' | 'energy'>): Float32Array<
   const wave = (frequency: number, t: number) => Math.sin(2 * Math.PI * frequency * t);
 
   // Soft chords, one a bar.
-  chords.forEach((degree, bar) => {
+  for (const [bar, degree] of chords.entries()) {
     const seconds = (step * 16) / BEAT_RATE;
     for (const third of [0, 2, 4]) {
       const frequency = pitch(root + 12 + scale(degree + third));
@@ -46,8 +70,9 @@ export function makeBeat(song: Pick<ArtistSong, 'id' | 'energy'>): Float32Array<
         const shape = Math.min(1, t / 0.08) * Math.min(1, (seconds - t) / 0.2);
         return 0.055 * shape * (wave(frequency, t) + 0.5 * wave(frequency * 2.003, t) + 0.25 * wave(frequency * 3, t));
       });
+      yield;
     }
-  });
+  }
 
   for (let at = 0; at < STEPS; at += 1) {
     const beat = at % 16;
@@ -59,16 +84,18 @@ export function makeBeat(song: Pick<ArtistSong, 'id' | 'energy'>): Float32Array<
     }
     if (beat === 4 || beat === 12) add(at, 0.2, (t) => (random() * 2 - 1) * 0.3 * Math.exp(-t * 20) + 0.12 * Math.exp(-t * 26) * wave(190, t));
     if (at % 2 === 0 || random() < energy * 0.45) add(at, 0.05, (t) => (random() * 2 - 1) * (at % 4 === 2 ? 0.11 : 0.07) * Math.exp(-t * 90));
+    yield;
   }
 
   // A tune of two bars, played twice.
   const tune = Array.from({ length: 16 }, () => (random() < 0.42 + energy * 0.2 ? pick(PENTATONIC) : null));
   for (const start of [0, 32]) {
-    tune.forEach((note, index) => {
-      if (note === null) return;
+    for (const [index, note] of tune.entries()) {
+      if (note === null) continue;
       const frequency = pitch(root + 24 + note);
       add(start + index * 2, 0.5, (t) => 0.13 * Math.min(1, t / 0.005) * Math.exp(-t * 7) * (wave(frequency, t) + 0.4 * wave(frequency * 2, t) + 0.15 * wave(frequency * 3, t)));
-    });
+      yield;
+    }
   }
 
   for (let i = 0; i < length; i += 1) out[i] = Math.tanh(out[i] * 1.1) * 0.8;

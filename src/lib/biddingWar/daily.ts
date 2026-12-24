@@ -52,6 +52,12 @@ export function marksOf(match: Match): string {
   return [...squares, ...Array.from({ length: SPOTS - squares.length }, () => '⬜')].join('');
 }
 
+/** Only a daily played on its day counts, or one that ran past midnight: an old link can't fill in a missed day. */
+export function countsToday(key: string, today: string): boolean {
+  const days = (Date.parse(today) - Date.parse(key)) / 86_400_000;
+  return days === 0 || days === 1;
+}
+
 /** The first go is kept. Later ones don't change it. */
 export function logDaily(log: DailyLog, key: string, result: DailyResult): DailyLog {
   if (log[key]) return log;
