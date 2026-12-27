@@ -79,7 +79,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
     step('bidding war against the computer', async () => {
       const p = await phone({ motion: 'no-preference' });
       await withClips(p.page);
-      await open(p.page, `${origin}/bid/`);
+      await open(p.page, `${origin}/`);
       await shot(p.page, 'bid-setup', true);
       await pick(p.page);
       await shot(p.page, 'bid-intro');
@@ -98,23 +98,35 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
         check(links.length === 5 && links.every((href) => href.startsWith('https://music.apple.com/')), `bidding war: each song links out to be heard (${links.length})`);
       }
       await p.page.getByPlaceholder('Your name').fill('Maya');
-      await p.page.getByRole('button', { name: 'Challenge a friend' }).click();
+      await p.page.getByRole('button', { name: /^Dare a friend/ }).click();
       await p.page.getByText('Copied').waitFor();
       const card = await p.page.evaluate(() => window.__card ?? '');
       check(card.length > 20_000, 'bidding war challenge: a picture of the result goes with the link');
       fs.writeFileSync(path.join(process.argv[3] ?? 'shots', '00-bid-card.jpg'), Buffer.from(card.split(',')[1] ?? '', 'base64'));
       const link = ((await p.page.evaluate(() => window.__copied ?? '')).match(/https?:\/\/\S+/) ?? [''])[0];
       const friend = await phone({ width: 375, height: 640 });
+      check(new URL(link).pathname.endsWith('/outsell/drake/'), 'bidding war challenge: the link is to the artist, so it previews with their name');
       await friend.page.goto(link);
       await friend.page.getByRole('heading', { name: 'Beat Maya' }).waitFor();
       await shot(friend.page, 'bid-challenge');
-      await friend.page.getByRole('button', { name: 'Take the dare' }).click();
       await drop(friend.page).click();
       await playMatch(friend.page, 'bid-friend', { cap: 8 });
       check(/Maya/.test((await friend.page.getByRole('status').allTextContents()).join(' ')), 'bidding war challenge: the result names the friend to beat');
+      check((await friend.page.getByRole('list', { name: 'Everyone who played these songs' }).getByRole('listitem').count()) === 2, 'bidding war challenge: a table of everyone who played');
+      await friend.page.getByPlaceholder('Your name').fill('Leo');
+      await friend.page.getByRole('button', { name: /^Send (it back to )?Maya/ }).click();
+      await friend.page.getByText('Copied').waitFor();
+      const answer = await friend.page.evaluate(() => window.__copied ?? '');
+      const reply = await phone();
+      await reply.page.goto((answer.match(/https?:\/\/\S+/) ?? [''])[0]);
+      await reply.page.getByRole('heading', { name: 'Beat Leo' }).waitFor();
+      check((await reply.page.getByText(/^2 played/).count()) === 1, 'bidding war reply: the link that comes back carries both results');
+      await shot(reply.page, 'bid-reply');
+      await finish(reply, 'bidding war reply');
       await finish(friend, 'bidding war challenge');
+      // The rules show once: another go starts at the first song.
       await again(p.page).click();
-      await drop(p.page).waitFor();
+      await bidOn(p.page).first().waitFor();
       await finish(p, 'bidding war');
     }),
     ...(clips ? [] : [step('artist mode without clips', async () => {
@@ -144,7 +156,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       const p = await phone({ motion: 'no-preference' });
       const { page } = p;
       await withClips(page);
-      await open(page, `${origin}/bid/`);
+      await open(page, `${origin}/`);
       await page.getByRole('button', { name: 'Easy' }).click();
       await pick(page, 'SZA');
       await drop(page).click();
@@ -154,7 +166,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       // The computer may answer any bid, so buy by ear with two friends: there nobody else taps.
       const duo = await phone({ motion: 'no-preference' });
       await withClips(duo.page);
-      await open(duo.page, `${origin}/bid/`);
+      await open(duo.page, `${origin}/`);
       await duo.page.getByRole('button', { name: 'Friends' }).click();
       await pick(duo.page, 'SZA');
       await drop(duo.page).click();
@@ -284,16 +296,9 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       const p = await phone({ motion: 'no-preference' });
       const { page } = p;
       const menu = page.getByRole('navigation', { name: 'More games' });
-      const back = page.getByRole('link', { name: 'Outsell' });
+      const back = page.getByRole('link', { name: /Outsell|First Week/ }).first();
       const title = page.getByRole('heading', { name: /Who can you/ });
-      // Nobody who opens the other games by themselves sees the unlisted page.
-      for (const way of ['/', '/artist/']) {
-        await page.goto(`${origin}${way}`);
-        await page.getByRole('heading', { level: 1 }).first().waitFor();
-        await page.waitForTimeout(800);
-        check((await page.locator('a[href*="/bid"]').count()) === 0, `bidding war menu: ${way} has no link to the unlisted page`);
-      }
-      await open(page, `${origin}/bid/`);
+      await open(page, `${origin}/`);
       await menu.getByRole('link', { name: 'Artist draft' }).click();
       await page.getByRole('heading', { name: /One artist/ }).waitFor();
       await shot(page, 'bid-menu-artist');
@@ -318,9 +323,42 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       check(true, 'bidding war menu: every game opens and leads back');
       await finish(p, 'bidding war menu');
     }),
+    step('daily', async () => {
+      const p = await phone({ motion: 'no-preference' });
+      const { page } = p;
+      await open(page, `${origin}/`);
+      const tile = page.getByRole('button', { name: /^Daily #\d+/ });
+      await tile.click();
+      await drop(page).click();
+      await playMatch(page, 'daily');
+      const songs = await page.getByRole('link', { name: /^Hear .* on Apple Music$/ }).evaluateAll((list) => list.map((link) => link.getAttribute('aria-label').slice(5, -15)));
+      await page.getByRole('button', { name: /^Share daily #/ }).click();
+      await page.getByText('Copied').waitFor();
+      const text = await page.evaluate(() => window.__copied ?? '');
+      check(/^Outsell #\d+ · .+\n.+ vs .+\n/.test(text) && songs.length > 0 && songs.every((title) => !text.includes(title)), `daily: the result names no songs\n${text}`);
+      await page.getByRole('button', { name: 'Change artist' }).click();
+      await tile.getByText(/You did/).waitFor();
+      await shot(page, 'daily-done');
+      await finish(p, 'daily');
+    }),
+    step('old and new addresses', async () => {
+      const p = await phone();
+      const { page } = p;
+      await page.goto(`${origin}/?seed=QA-OLD&mode=draft&diff=standard&era=all&beat=300000&by=Leo`);
+      await page.getByText(/Beat Leo/).first().waitFor();
+      check(new URL(page.url()).pathname.endsWith('/album/'), 'addresses: a challenge sent before the move still opens the album draft');
+      await open(page, `${origin}/bid/`);
+      await page.goto(`${origin}/outsell/sza/`);
+      await page.getByRole('heading', { name: 'Can you outsell SZA?' }).waitFor();
+      await shot(page, 'outsell-artist');
+      await page.getByRole('button', { name: 'Pick another artist' }).click();
+      await page.getByRole('heading', { name: /Who can you/ }).waitFor();
+      check(true, 'addresses: the first Outsell address and the artist pages open');
+      await finish(p, 'addresses');
+    }),
     step('bidding war with four friends', async () => {
       const p = await phone({ width: 360, height: 640 });
-      await open(p.page, `${origin}/bid/`);
+      await open(p.page, `${origin}/`);
       await p.page.getByRole('button', { name: /Friends/ }).click();
       await p.page.getByRole('button', { name: '+ Player' }).click();
       await p.page.getByRole('button', { name: '+ Player' }).click();
@@ -334,7 +372,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
     step('bidding war is kept through a reload and Back', async () => {
       const p = await phone({ motion: 'no-preference' });
       const { page } = p;
-      await open(page, `${origin}/bid/`);
+      await open(page, `${origin}/`);
       await pick(page);
       await drop(page).click();
       // One sale with the speaker tapped all the way through: the clock must still run out.

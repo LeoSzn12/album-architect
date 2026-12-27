@@ -1,6 +1,15 @@
+import { SONG_CLIPS } from '../realMedia.ts';
+
 /** Seconds into a song when the first letters of its name show, and between the ones after it. */
 export const FIRST_LETTERS = 2.2;
 const NEXT_LETTER = 0.7;
+
+/**
+ * When the clock runs out after a bid. With no clip to hear, a bid before the
+ * first letters is a gamble, so everyone still gets the full time to answer
+ * once there is something to read. Tapping first can't close the sale early.
+ */
+export const closesAt = (now: number, answer: number, clips = SONG_CLIPS) => (clips ? now : Math.max(now, FIRST_LETTERS)) + answer;
 
 /** The part of a title that fits on a sleeve: no "(Remix)" and no second half after a slash. */
 export function sleeveTitle(title: string): string {

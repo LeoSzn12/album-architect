@@ -376,10 +376,7 @@ export const DraftBoard: React.FC<DraftBoardProps> = ({ onEvaluateTrigger, onOpe
                 {currentEraLabel ? ` · ${currentEraLabel}` : ''}
                 {isThemed ? ` · ${getCategoryLabel(challengeTheme) ?? challengeTheme}` : ''}
               </span>
-              <span className="flex flex-shrink-0 items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-rose-200">
-                <Flame className="h-3.5 w-3.5" aria-hidden="true" />
-                {difficulty === 'hardcore' ? 'Energy hidden' : `Aim for ${currentSlot.targetEnergy.ideal}%`}
-              </span>
+              <span className="flex-shrink-0 rounded-full bg-amber-300/15 px-2 py-0.5 text-amber-200">Famous songs sell more</span>
             </p>
             <h2 id="current-slot-heading" className="mt-1 text-xl sm:text-3xl font-black text-white tracking-tight leading-tight">
               <span className="sr-only">Pick your </span>{currentSlot.name}

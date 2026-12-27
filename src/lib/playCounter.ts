@@ -14,7 +14,13 @@ export type PlayEvent =
   | 'game-started'
   | 'game-finished'
   | 'challenge-opened'
-  | 'challenge-sent';
+  | 'challenge-sent'
+  | 'dare-started'
+  | 'dare-finished'
+  | 'reply-sent'
+  | 'daily-finished'
+  | 'streak-2'
+  | 'streak-7';
 
 const EVENT_TITLES: Record<PlayEvent, string> = {
   visit: 'Visit',
@@ -22,6 +28,12 @@ const EVENT_TITLES: Record<PlayEvent, string> = {
   'game-finished': 'Game finished',
   'challenge-opened': 'Challenge link opened',
   'challenge-sent': 'Challenge sent',
+  'dare-started': 'Dare started',
+  'dare-finished': 'Dare finished',
+  'reply-sent': 'Dare sent back',
+  'daily-finished': 'Daily finished',
+  'streak-2': 'Second daily in a row',
+  'streak-7': 'Seventh daily in a row',
 };
 
 /** GoatCounter site codes are short lowercase names; anything else turns the counter off. */

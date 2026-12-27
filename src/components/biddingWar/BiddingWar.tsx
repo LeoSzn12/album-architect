@@ -6,6 +6,8 @@ import { FIRST_WEEK_RECORDS } from '@/data/firstWeekRecords';
 import { partyNames, PARTY_NAME_MAX } from '@/lib/artistMode/party';
 import type { ArtistCatalog } from '@/lib/artistMode/types';
 import { readChallenge, units, type Challenge } from '@/lib/biddingWar/challenge';
+import { dailyNumber, dayOf, loadLog, outsellArtist, outsellSeed, streakOf, todayKey, type DailyLog } from '@/lib/biddingWar/daily';
+import { knowsRules, learnedRules } from '@/lib/biddingWar/player';
 import { finishAlone, startingMoney, type Level } from '@/lib/biddingWar/rival';
 import { BUDGET, MAX_PLAYERS, MIN_PLAYERS, SPOTS, isOver, maxBid, startMatch, type Match } from '@/lib/biddingWar/rules';
 import { countTry, loadBid, storeBid, type SavedBid } from '@/lib/biddingWar/savedBid';
@@ -28,24 +30,31 @@ export interface BiddingWarProps {
   menu?: ReactNode;
   /** One short line under the artists, for a build that has something to say. */
   note?: string;
+  /** The artist whose page this is: their number comes first, then the rest. */
+  artist?: string;
   /** The site's address for challenge links, or null where links can't open the game. */
   siteUrl: () => string | null;
 }
 
 /** Bidding war: name a song, grab it before they do, and outsell the artist's real best week. */
-export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarProps) {
+export function BiddingWar({ catalogs, sound, menu, note, artist, siteUrl }: BiddingWarProps) {
   const [mode, setMode] = useState<Mode>('computer');
-  const [level, setLevel] = useState<Level>('normal');
+  const [level, setLevel] = useState<Level>('easy');
   const [names, setNames] = useState<string[]>(['', '']);
   const [slow, setSlow] = useState(false);
   const [play, setPlay] = useState<Play | null>(null);
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [saved, setSaved] = useState<SavedBid | null>(null);
+  const [landing, setLanding] = useState<ArtistCatalog | null>(() => catalogs.find((entry) => entry.id === artist) ?? null);
   const deck = useSongDeck(sound.enabled);
   const { stop, unlock, prepare } = deck;
 
   useEffect(() => {
-    queueMicrotask(() => setSaved(loadBid(catalogs)));
+    queueMicrotask(() => {
+      setSaved(loadBid(catalogs));
+      // The first game is an easy one. After that the choice is yours.
+      if (knowsRules()) setLevel('normal');
+    });
   }, [catalogs]);
 
   // The phone's Back button goes to the first screen instead of out of the game.
@@ -54,6 +63,7 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
     stop();
     setPlay(null);
     setChallenge(null);
+    setLanding(null);
     setSaved(loadBid(catalogs));
     window.scrollTo({ top: 0 });
   }, [stop, catalogs]);
@@ -98,16 +108,25 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
     window.scrollTo({ top: 0 });
   };
 
-  const start = (catalog: ArtistCatalog) => {
+  /** The rules show once. After a finished match, a tap on an artist goes straight to the first song. */
+  const firstPhase = () => (knowsRules() ? 'song' as const : 'intro' as const);
+  const start = (catalog: ArtistCatalog, seenRules = false) => {
     const vsCpu = mode === 'computer';
     countPlay('game-started');
     const match = startMatch(catalog, vsCpu ? ['You', cpuName(level)] : partyNames(names), newSeed(), vsCpu ? startingMoney(level) : []);
-    enter({ match, mode, level, slow, toBeat: null, tries: 1, phase: 'intro' });
+    enter({ match, mode, level, slow, toBeat: null, tries: 1, phase: seenRules ? 'song' : firstPhase() });
+  };
+  /** Everyone's daily is played at the same level, so the numbers compare. */
+  const startDaily = (key: string) => {
+    countPlay('game-started');
+    const match = startMatch(outsellArtist(catalogs, key), ['You', cpuName('normal')], outsellSeed(key), startingMoney('normal'));
+    enter({ match, mode: 'computer', level: 'normal', slow, toBeat: null, tries: countTry(match.seed), phase: firstPhase() });
   };
   const accept = (dared: Challenge) => {
     countPlay('game-started');
+    countPlay('dare-started');
     const match = startMatch(dared.catalog, ['You', cpuName(dared.level)], dared.seed, startingMoney(dared.level));
-    enter({ match, mode: 'computer', level: dared.level, slow, toBeat: dared, tries: countTry(dared.seed), phase: 'intro' });
+    enter({ match, mode: 'computer', level: dared.level, slow, toBeat: dared, tries: countTry(dared.seed), phase: 'song' });
   };
   const resume = (game: SavedBid) => {
     setMode(game.mode);
@@ -134,7 +153,16 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
     },
     [prepare],
   );
-  const forget = useCallback(() => storeBid(null), []);
+  const forget = useCallback(() => {
+    storeBid(null);
+    learnedRules();
+  }, []);
+  const again = (finished: Play) => {
+    const day = dayOf(finished.match.seed);
+    if (finished.toBeat) accept(finished.toBeat);
+    else if (day) startDaily(day);
+    else start(catalogs.find((entry) => entry.id === finished.match.artist.id)!, true);
+  };
 
   return (
     <main className="min-h-dvh overflow-x-clip touch-manipulation select-none bg-[#08080c] text-zinc-200 [&_button]:touch-manipulation">
@@ -152,20 +180,22 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
             </button>
           </span>
         </nav>
-        {!play && !challenge && menu}
         {!play && challenge && <Challenged challenge={challenge} onStart={() => accept(challenge)} onSkip={() => setChallenge(null)} />}
-        {!play && !challenge && (
-          <Setup catalogs={catalogs} mode={mode} setMode={setMode} level={level} setLevel={setLevel} names={names} setNames={setNames} slow={slow} setSlow={setSlow} saved={saved} note={note} onResume={resume} onStart={start} />
+        {!play && !challenge && landing && <Intro catalog={landing} onGo={() => start(landing, true)} onSkip={() => setLanding(null)} />}
+        {!play && !challenge && !landing && (
+          <Setup catalogs={catalogs} mode={mode} setMode={setMode} level={level} setLevel={setLevel} names={names} setNames={setNames} slow={slow} setSlow={setSlow} saved={saved} note={note} onResume={resume} onStart={start} onDaily={startDaily} />
         )}
-        {play?.phase === 'intro' && <Intro match={play.match} onGo={() => { unlock(); setPlay({ ...play, phase: 'song' }); }} />}
+        {!play && !challenge && !landing && menu}
+        {play?.phase === 'intro' && <Intro catalog={catalogs.find((entry) => entry.id === play.match.artist.id)!} onGo={() => { unlock(); setPlay({ ...play, phase: 'song' }); }} />}
         {play?.phase === 'song' && <SongLot key={`${play.match.seed}-${play.match.sales.length}`} play={play} deck={deck} soundOn={sound.enabled} onSold={keep} onNext={next} />}
         {play?.phase === 'finale' && (
           <Finale
+            key={`${play.match.seed}-${play.tries}`}
             play={play}
             deck={deck}
             soundOn={sound.enabled}
             siteUrl={siteUrl}
-            onAgain={() => (play.toBeat ? accept(play.toBeat) : start(catalogs.find((entry) => entry.id === play.match.artist.id)!))}
+            onAgain={() => again(play)}
             onDone={forget}
             onChange={leave}
           />
@@ -179,7 +209,7 @@ export function BiddingWar({ catalogs, sound, menu, note, siteUrl }: BiddingWarP
 
 const choice = (on: boolean) => `rounded-full border transition ${on ? 'border-white bg-white text-black' : 'border-white/10 bg-white/[0.04] text-zinc-200'}`;
 
-function Setup({ catalogs, mode, setMode, level, setLevel, names, setNames, slow, setSlow, saved, note, onResume, onStart }: {
+function Setup({ catalogs, mode, setMode, level, setLevel, names, setNames, slow, setSlow, saved, note, onResume, onStart, onDaily }: {
   catalogs: ArtistCatalog[];
   mode: Mode;
   setMode: (mode: Mode) => void;
@@ -193,12 +223,14 @@ function Setup({ catalogs, mode, setMode, level, setLevel, names, setNames, slow
   note?: string;
   onResume: (game: SavedBid) => void;
   onStart: (catalog: ArtistCatalog) => void;
+  onDaily: (key: string) => void;
 }) {
   return (
     <section aria-labelledby="bid-title" className="flex flex-1 flex-col gap-4">
       <h1 id="bid-title" className="text-balance text-[2.6rem] font-black leading-[0.95] tracking-tight text-white">
         Who can you <span className="text-amber-300">outsell?</span>
       </h1>
+      <p className="-mt-1 text-[15px] font-bold leading-5 text-zinc-300">Their best first week, against your $20.</p>
 
       {saved && saved.match.sales.length > 0 && (
         <button type="button" onClick={() => onResume(saved)} className="flex min-h-14 items-center justify-between rounded-2xl bg-white px-4 text-base font-black text-black active:scale-[0.98]">
@@ -206,6 +238,8 @@ function Setup({ catalogs, mode, setMode, level, setLevel, names, setNames, slow
           <span className="tabular-nums">{saved.match.sales.length} of {saved.match.drops.length}</span>
         </button>
       )}
+
+      <DailyTile catalogs={catalogs} onDaily={onDaily} />
 
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Who's playing">
         <button type="button" aria-pressed={mode === 'computer'} onClick={() => setMode('computer')} className={`min-h-12 text-base font-black ${choice(mode === 'computer')}`}>🤖 Solo</button>
@@ -262,38 +296,84 @@ function Setup({ catalogs, mode, setMode, level, setLevel, names, setNames, slow
   );
 }
 
+const RULES = [SONG_CLIPS ? ['🎧', 'Hear it'] : ['🔤', 'Guess it'], ['💸', `Grab it. $${BUDGET}`], ['💿', `Best ${SPOTS} count`]];
+function Rules() {
+  return (
+    <ul className="mt-4 grid w-full grid-cols-3 gap-2 text-base font-black leading-tight text-white">
+      {RULES.map(([icon, text]) => (
+        <li key={text} className="rounded-2xl bg-white/[0.06] px-2 py-4">
+          <span className="mb-1.5 block text-4xl" aria-hidden="true">{icon}</span>
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+const GO = 'mt-4 min-h-16 w-full rounded-full bg-rose-400 text-xl font-black text-black active:scale-[0.98]';
+const SKIP = 'min-h-12 w-full rounded-full border border-white/15 text-base font-bold text-zinc-200';
+
+/** Today's artist. The day comes from the phone, so the tile keeps its size until that is known. */
+function DailyTile({ catalogs, onDaily }: { catalogs: ArtistCatalog[]; onDaily: (key: string) => void }) {
+  const [today, setToday] = useState<{ key: string; log: DailyLog } | null>(null);
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState !== 'hidden') setToday({ key: todayKey(), log: loadLog() });
+    };
+    queueMicrotask(look);
+    // A page left open overnight shows the new day.
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, []);
+  if (!today) return <div aria-hidden="true" className="h-[8.5rem] rounded-3xl bg-white/[0.06]" />;
+  const catalog = outsellArtist(catalogs, today.key);
+  const done = today.log[today.key];
+  const streak = streakOf(today.log, today.key);
+  return (
+    <button type="button" onClick={() => onDaily(today.key)} className="flex h-[8.5rem] flex-col justify-between rounded-3xl bg-amber-300 p-4 text-left text-black active:scale-[0.98]">
+      <span className="flex items-center justify-between text-sm font-black">
+        <span>Daily #{dailyNumber(today.key)}</span>
+        {streak > 1 && <span>🔥 {streak} days</span>}
+      </span>
+      <span className="flex items-end justify-between gap-3">
+        <span className="min-w-0">
+          <span className="block truncate text-3xl font-black leading-none">{catalog.name}</span>
+          <span className="mt-1.5 block text-sm font-bold">{done ? `You did ${units(done.units)} ${done.beat ? '✅' : '❌'} Play again` : 'Everyone gets the same songs'}</span>
+        </span>
+        <span className="text-4xl font-black leading-none tabular-nums">{units(FIRST_WEEK_RECORDS[catalog.id].units)}</span>
+      </span>
+    </button>
+  );
+}
+
 /** The number to beat and the three things to know, then the first song. */
-function Intro({ match, onGo }: { match: Match; onGo: () => void }) {
+function Intro({ catalog, onGo, onSkip }: { catalog: ArtistCatalog; onGo: () => void; onSkip?: () => void }) {
+  const record = FIRST_WEEK_RECORDS[catalog.id];
   return (
     <section aria-labelledby="intro-title" className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-      <h1 id="intro-title" className="text-3xl font-black leading-none text-white">Outsell {match.artist.name}</h1>
-      <p className="bid-pop text-8xl font-black leading-none tabular-nums text-amber-300">{units(match.record.units)}</p>
-      <p className="text-lg font-bold text-zinc-200">{match.record.album}, {match.record.year}</p>
-      <ul className="mt-6 grid w-full grid-cols-3 gap-2 text-base font-black leading-tight text-white">
-        {[SONG_CLIPS ? ['🎧', 'Hear it'] : ['🔤', 'Guess it'], ['💸', `Grab it. $${BUDGET}`], ['💿', `Best ${SPOTS} count`]].map(([icon, text]) => (
-          <li key={text} className="rounded-2xl bg-white/[0.06] px-2 py-4">
-            <span className="mb-1.5 block text-4xl" aria-hidden="true">{icon}</span>
-            {text}
-          </li>
-        ))}
-      </ul>
-      <button type="button" onClick={onGo} className="mt-6 min-h-16 w-full rounded-full bg-rose-400 text-xl font-black text-black active:scale-[0.98]">Drop the first song</button>
+      <h1 id="intro-title" className="text-balance text-4xl font-black leading-none text-white">Can you outsell {catalog.name}?</h1>
+      <p className="bid-pop text-8xl font-black leading-none tabular-nums text-amber-300">{units(record.units)}</p>
+      <p className="text-lg font-bold text-zinc-200">first week, {record.album}, {record.year}</p>
+      <Rules />
+      <button type="button" onClick={onGo} className={GO}>Drop the first song</button>
+      {onSkip && <button type="button" onClick={onSkip} className={SKIP}>Pick another artist</button>}
     </section>
   );
 }
 
-/** Opened from a friend's link. */
+/** Opened from a friend's link: who to beat, the rules, and one tap to the first song. */
 function Challenged({ challenge, onStart, onSkip }: { challenge: Challenge; onStart: () => void; onSkip: () => void }) {
+  const { name, catalog, tries, others } = challenge;
   return (
-    <section aria-labelledby="beat-title" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-      <p className="text-6xl" aria-hidden="true">💸</p>
-      <h1 id="beat-title" className="text-4xl font-black leading-none text-white">Beat {challenge.name}</h1>
-      <p className="text-7xl font-black leading-none tabular-nums text-rose-300">{units(challenge.units)}</p>
+    <section aria-labelledby="beat-title" className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
+      <h1 id="beat-title" className="text-4xl font-black leading-none text-white">Beat {name}</h1>
+      <p className="bid-pop text-8xl font-black leading-none tabular-nums text-rose-300">{units(challenge.units)}</p>
       <p className="text-lg font-bold text-zinc-200">
-        {challenge.catalog.name}, same songs{challenge.tries > 1 ? `. It took them ${challenge.tries} tries` : ''}
+        {catalog.name}, same songs{tries > 1 ? `. It took them ${tries} tries` : ''}
       </p>
-      <button type="button" onClick={onStart} className="mt-4 min-h-16 w-full rounded-full bg-rose-400 text-xl font-black text-black active:scale-[0.98]">Take the dare</button>
-      <button type="button" onClick={onSkip} className="min-h-12 w-full rounded-full border border-white/15 text-base font-bold text-zinc-200">Pick another artist</button>
+      {others.length > 0 && <p className="text-base font-bold text-zinc-300">{others.length + 1} played. The best is {units(Math.max(challenge.units, others[0].units))}</p>}
+      <Rules />
+      <button type="button" onClick={onStart} className={GO}>Drop the first song</button>
+      <button type="button" onClick={onSkip} className={SKIP}>Pick another artist</button>
     </section>
   );
 }

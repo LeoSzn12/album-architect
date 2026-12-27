@@ -22,7 +22,7 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy" updated={LEGAL_UPDATED}>
       <p>
-        First Week is a free album-draft game. The web version has no accounts and no ads
+        First Week is a free music game. The web version has no accounts and no ads
         {counterOn
           ? ', and its only analytics is a simple, cookie-free play counter (described below).'
           : ' and no analytics.'}{' '}
@@ -93,7 +93,8 @@ export default function PrivacyPage() {
           <h2>Play counter</h2>
           <p>
             To see how many people play, the game counts a few moments: opening the site, starting
-            a game, finishing one, opening a challenge link and sending one. Each count goes to{' '}
+            a game, finishing one, opening, playing, sending or answering a challenge link, and playing
+            the daily two or seven days in a row. Each count goes to{' '}
             <a href="https://www.goatcounter.com/help/privacy" rel="noopener noreferrer">GoatCounter</a>,
             a privacy-friendly counting service, as a tiny image request.
           </p>

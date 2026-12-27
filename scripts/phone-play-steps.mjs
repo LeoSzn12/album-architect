@@ -136,7 +136,7 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
     }],
     ['main game', async () => {
       const p = await phone(); const { page } = p;
-      await page.goto(`${origin}/`);
+      await page.goto(`${origin}/album/`);
       const start = page.getByRole('button', { name: /^Draft an? .*album/ }).first();
       await start.waitFor();
       await shot(page, 'main-home');
@@ -200,7 +200,7 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
       await done(p, 'main game');
 
       const friend = await phone();
-      await friend.page.goto(`${origin}/`);
+      await friend.page.goto(`${origin}/album/`);
       await tapUntil(friend.page, friend.page.getByRole('button', { name: /^Draft an? .*album/ }).first(), pick(friend.page));
       await finishMain(friend.page, 0, 2);
       await saved(friend.page);
@@ -221,7 +221,7 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
       const p = await phone({ width: 360, height: 740 }); const { page } = p;
       const played = { ep: ['genre-country', 7], album: ['genre-edm', 14], budget: ['era-90s', 5] };
       for (const [mode, [theme, count]] of Object.entries(played)) {
-        await page.goto(`${origin}/?seed=QA-${mode.toUpperCase()}&mode=${mode}&diff=standard&era=all&theme=${theme}`);
+        await page.goto(`${origin}/album/?seed=QA-${mode.toUpperCase()}&mode=${mode}&diff=standard&era=all&theme=${theme}`);
         await pick(page).first().waitFor();
         await page.waitForTimeout(1200);
         await shot(page, `${mode}-${theme}`);
@@ -235,7 +235,7 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
     }],
     ['daily drop, menu and pages', async () => {
       const p = await phone(); const { page } = p;
-      await page.goto(`${origin}/`);
+      await page.goto(`${origin}/album/`);
       await tapUntil(page, page.getByRole('button', { name: /Play Today/ }), pick(page));
       await shot(page, 'daily-round-1');
       await finishMain(page, 0, 7);
@@ -264,13 +264,13 @@ export default async function steps({ origin, phone, shot, step, check, pickCard
     }],
     ['damaged saves', async () => {
       const p = await phone(); const { page } = p;
-      await page.goto(`${origin}/`);
+      await page.goto(`${origin}/album/`);
       const saves = ['{"state":{"draftedTracks":null,"currentRoundIndex":3,"dailyStreak":4},"version":7}', '{"state":{"candidateHistory":[{"roundIndex":0,"pools":[[null]]}]},"version":7}', 'not json', '{"state":null,"version":7}', '{"state":{"evaluationResult":{"overallScore":9}},"version":1}'];
       for (const [at, value] of saves.entries()) {
         await page.evaluate(([key, text]) => { localStorage.setItem(key, text); localStorage.setItem('first-week-artist-draft-v1', text); }, [SAVE, value]);
         await page.goto(`${origin}/terms/`);
         await page.evaluate(([key, text]) => { localStorage.setItem(key, text); }, [SAVE, value]);
-        await page.goto(`${origin}/`);
+        await page.goto(`${origin}/album/`);
         await tapUntil(page, page.getByRole('button', { name: /^Draft an? .*album/ }).first(), pick(page));
         await page.goto(`${origin}/artist/`);
         await page.getByRole('button', { name: /^Draft / }).waitFor();

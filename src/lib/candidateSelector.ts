@@ -265,6 +265,8 @@ export function generateCandidatePool(context: CandidateContext, count: number =
   const prngKey = seed
     ? `${seed}:${slotId}:${era}:reroll-${rerollIndex}`
     : `solo:${slotId}:${context.recentlyShownSongIds.length}:${rerollIndex}:${Math.random()}`;
+
+  // For the few choices made after the list is ranked.
   const prng = createPrng(prngKey);
 
   // 4. Pre-compute sampling weights & PRNG jitter BEFORE sorting (deterministic sort order)
@@ -272,8 +274,9 @@ export function generateCandidatePool(context: CandidateContext, count: number =
     const affinity = getSlotAffinity(song, slotId);
     const recentPenalty = getRecentExposurePenalty(song, context);
     const freshnessBoost = context.seed === null && !context.recentlyShownSongIds.includes(song.id) ? 1.25 : 1.0;
-    // Computed once per candidate in array order. Wide enough that a spot's best-known song isn't in every game.
-    const jitter = 0.4 + prng() * 1.2;
+    // Wide enough that a spot's best-known song isn't in every game. It belongs to the song, not to its place
+    // in the list, so two friends on one seed keep seeing the same songs after they pick different ones.
+    const jitter = 0.4 + createPrng(`${prngKey}:${song.id}`)() * 1.2;
 
     const baseWeight = affinity * recentPenalty * freshnessBoost;
     const finalWeight = baseWeight * (draftedArtists.includes(song.artist) ? 0.5 : 1.0);

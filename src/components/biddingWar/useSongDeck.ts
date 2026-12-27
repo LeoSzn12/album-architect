@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { albumQuery } from '@/lib/artistMode/albumCover';
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { getAudioContext } from '@/lib/audioEngine';
-import { BEAT_RATE, makeBeat } from '@/lib/biddingWar/beat';
+import { BEAT_RATE, makeBeatGently } from '@/lib/biddingWar/beat';
 import { lookupPreview } from '@/lib/previewLookup';
 import { SONG_CLIPS } from '@/lib/realMedia';
 
@@ -12,7 +12,12 @@ export type SongSound = 'clip' | 'beat';
 
 /** Clip addresses found this visit, so a song is never looked up twice. */
 const found = new Map<string, Promise<string | null>>();
-const beats = new Map<string, Float32Array<ArrayBuffer>>();
+const beats = new Map<string, Promise<Float32Array<ArrayBuffer>>>();
+function beatFor(song: ArtistSong) {
+  const beat = beats.get(song.id) ?? makeBeatGently(song);
+  beats.set(song.id, beat);
+  return beat;
+}
 /** Lookups in a row that found nothing. After a few with no clip at all, clips can't be reached here. */
 let misses = 0;
 let anyClip = false;
@@ -96,14 +101,17 @@ export function useSongDeck(soundOn: boolean, { beats: standIns = true, patience
   /** Looks songs up ahead of time, one after another, so they start at once when they come up. */
   const prepare = useCallback(async (songs: ArtistSong[]) => {
     for (const song of songs) await clipFor(song);
-  }, []);
+    // One ahead is enough: the rest are made as they come nearer.
+    if (standIns && !reachable()) for (const song of songs.slice(0, 2)) await beatFor(song);
+  }, [standIns]);
 
-  const playBeat = useCallback((song: ArtistSong) => {
+  const playBeat = useCallback(async (song: ArtistSong, mine: number) => {
     const context = getAudioContext();
     if (!context) return;
     try {
-      const samples = beats.get(song.id) ?? makeBeat(song);
-      beats.set(song.id, samples);
+      const samples = await beatFor(song);
+      // Another song may have come up while this one was being made.
+      if (mine !== request.current) return;
       const buffer = context.createBuffer(1, samples.length, BEAT_RATE);
       buffer.copyToChannel(samples, 0);
       const source = context.createBufferSource();
@@ -142,7 +150,7 @@ export function useSongDeck(soundOn: boolean, { beats: standIns = true, patience
         } else audio.pause();
       }
       if (sound === 'beat' && !standIns) return null;
-      if (sound === 'beat') playBeat(song);
+      if (sound === 'beat') void playBeat(song, mine);
       sounded.add(song.id);
       setPlaying({ id: song.id, sound });
       return sound;

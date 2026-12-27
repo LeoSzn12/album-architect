@@ -1,16 +1,21 @@
 import { findSongCover } from '@/components/artistMode/useCover';
 import { loadCover, storyCoverSrc } from '@/lib/firstWeek/shareImage';
 import { units } from '@/lib/biddingWar/challenge';
+import { dailyNumber } from '@/lib/biddingWar/daily';
 import { sleeveTitle } from '@/lib/biddingWar/media';
-import { albumSales, revealOrder, songSales, type Match } from '@/lib/biddingWar/rules';
+import { albumSales, revealOrder, songSales, tierOf, type Match } from '@/lib/biddingWar/rules';
 import { REAL_COVERS } from '@/lib/realMedia';
 import { INKS, lookAt, sleeveDataUrl } from '@/lib/sleeveArt';
-import { lookOf } from './parts';
+import { TIERS, lookOf } from './parts';
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
-/** A picture of the result for a group chat: the number, the line it had to cross, and the five songs. */
-export async function resultCard(match: Match): Promise<Blob | null> {
+/**
+ * A picture of the result for a group chat: the number, the line it had to
+ * cross, the five songs, and where to play. A daily shows how big each song
+ * was instead of its name, so it spoils nothing.
+ */
+export async function resultCard(match: Match, { address = null, day = null }: { address?: string | null; day?: string | null } = {}): Promise<Blob | null> {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
@@ -56,7 +61,7 @@ export async function resultCard(match: Match): Promise<Blob | null> {
     }),
   );
   album.forEach((win, row) => {
-    const y = 680 + row * 112;
+    const y = 665 + row * 112;
     const [ground, shape] = INKS[lookOf(match, win.song) % INKS.length];
     pen.fillStyle = ground;
     pen.fillRect(60, y, 92, 92);
@@ -66,12 +71,15 @@ export async function resultCard(match: Match): Promise<Blob | null> {
     pen.fill();
     const cover = covers[row];
     if (cover) pen.drawImage(cover, 60, y, 92, 92);
-    write(`${sleeveTitle(win.song.title)}`, 180, y + 62, 48, '#ffffff', 540);
+    write(day ? TIERS[tierOf(match, win.song)].label : sleeveTitle(win.song.title), 180, y + 62, 48, '#ffffff', 540);
     pen.textAlign = 'right';
     write(`$${win.price}`, 850, y + 62, 44, '#a1a1aa', 100);
     write(units(songSales(match, win.song)), 1020, y + 62, 48, '#ffffff', 160);
     pen.textAlign = 'left';
   });
-  write('First Week', 60, 1310, 40, '#a1a1aa');
+  // The daily's sleeves are the same for everyone too, but a drawing names no song.
+  const site = address?.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  write(site ? `${day ? `Daily #${dailyNumber(day)}. ` : ''}Beat it: ${site}` : 'First Week', 60, 1284, 44, '#ffffff');
+  write('Fan-made game. Not affiliated with any artist or label.', 60, 1326, 26, '#a1a1aa');
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }

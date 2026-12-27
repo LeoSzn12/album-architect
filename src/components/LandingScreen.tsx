@@ -132,7 +132,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
         <p className="-mt-2 text-xs font-medium text-zinc-400">Free · No account</p>
 
         <Link
-          href="/artist/"
+          href="/artist/" prefetch={false}
           className="flex w-full max-w-sm min-h-12 items-center justify-between gap-3 rounded-2xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-left transition hover:border-rose-300 active:scale-98"
         >
           <span>

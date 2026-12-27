@@ -2,6 +2,7 @@ import type { DraftedTrack } from '../../types/draft.ts';
 import { getSongBudgetPrice } from '../budgetEngine.ts';
 import { SONG_CLIPS } from '../realMedia.ts';
 import { createSeededRandom } from '../seededRandom.ts';
+import { trendForSeed } from './weeklyTrend.ts';
 
 export type RuleCardId =
   | 'snippet-round'
@@ -158,6 +159,18 @@ export function isRuleCardId(value: unknown): value is RuleCardId {
  * card. Every other deal stays the same, so old challenge links keep their cards.
  */
 export function dealRuleCards(seedKey: string, clips: boolean = SONG_CLIPS): RuleCardId[] {
+  const cards = dealPlayable(seedKey, clips);
+  const opposite = OPPOSITES[trendForSeed(seedKey).id];
+  if (!opposite || !cards.includes(opposite)) return cards;
+  const spare = RULE_CARD_IDS.filter((id) => id !== 'snippet-round' && !id.startsWith('mood-') && !cards.includes(id));
+  const swap = spare[Math.floor(createSeededRandom(`${seedKey}::rules-vs-trend`)() * spare.length)];
+  return cards.map((id) => (id === opposite ? swap : id));
+}
+
+/** A week that pays for loud songs never comes with a card that wants quiet ones, and the other way round. */
+const OPPOSITES: Record<string, RuleCardId | undefined> = { 'party-week': 'mood-late-night', 'late-night-wave': 'mood-gym' };
+
+function dealPlayable(seedKey: string, clips: boolean): RuleCardId[] {
   const dealt = dealFromAll(seedKey);
   if (clips || !dealt.includes('snippet-round')) return dealt;
   const kept = dealt.filter((id) => id !== 'snippet-round');

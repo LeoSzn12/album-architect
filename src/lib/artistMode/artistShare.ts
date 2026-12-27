@@ -8,6 +8,7 @@
  * roast on top are the game's own words. Every share carries the
  * not-affiliated line.
  */
+import { siteName } from '../siteUrl.ts';
 import { formatUnits } from '../firstWeek/ladder.ts';
 import { STORY_HEIGHT, STORY_WIDTH } from '../firstWeek/shareImage.ts';
 import { cleanChallengerName } from '../firstWeek/weekOneChallenge.ts';
@@ -147,7 +148,7 @@ export function artistStoryText(input: ArtistShareInput): ArtistStoryText {
       lead: pick.song.id === input.leadSingleId,
     })),
     beat: input.owner ? `${input.owner} takes the week` : `Beat ${from ? `${from}'s` : 'my'} ${units}`,
-    footer: input.owner ? 'Think you can outsell them?' : 'Same artist. Same week. Can you outsell me?',
+    footer: [input.owner ? 'Think you can outsell them?' : 'Can you outsell me?', siteName()].filter(Boolean).join(' · '),
     disclaimer: notAffiliatedLine(input.artistName),
     tile: ['MY', input.artistName.toUpperCase(), 'ALBUM'],
     verdict: shareVerdict(input),

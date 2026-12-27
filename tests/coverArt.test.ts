@@ -1,3 +1,4 @@
+import { SONG_MEDIA_LINKS } from '../src/data/songMediaLinks.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { coverSrc, coverSrcSet } from '../src/lib/coverArt.ts';
@@ -22,7 +23,8 @@ test('other links are left alone', () => {
 
 test('every catalogue cover is an Apple link the resizer understands', async () => {
   const { SONG_LIBRARY } = await import('../src/data/songs.ts');
-  const covers = SONG_LIBRARY.map((song) => song.artwork).filter((url): url is string => Boolean(url));
+  assert.ok(SONG_LIBRARY.every((song) => !song.artwork), 'the addresses stay out of the file every player downloads');
+  const covers = SONG_LIBRARY.map((song) => SONG_MEDIA_LINKS[song.id]?.artwork).filter((url): url is string => Boolean(url));
   assert.ok(covers.length > 100);
   for (const url of covers) assert.match(coverSrc(url), /\/(300x300bb|250x250-000000-80-0-0)\.jpg$/);
 });

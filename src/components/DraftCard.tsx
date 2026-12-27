@@ -148,6 +148,11 @@ export const DraftCard: React.FC<DraftCardProps> = ({
               {song.onSale ? '🏷️ ' : ''}{songPrice === 0 ? 'Free' : `$${songPrice}`}{song.onSale ? ' sale' : ''}
             </span>
           )}
+          {!isMystery && (
+            <span className="rounded-full bg-amber-300 px-2 py-0.5 text-black" title="How well known the song is. Famous songs sell more.">
+              Fame {song.recognition}
+            </span>
+          )}
           <span className="flex items-center gap-1 rounded-full bg-white/[0.06] px-2 py-0.5 text-zinc-200" title="Energy">
             <Flame className="w-3 h-3 text-rose-400" aria-hidden="true" /> <span className="sr-only">Energy </span>{song.energy}%
           </span>
