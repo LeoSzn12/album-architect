@@ -262,7 +262,14 @@
 .bid-flip { animation: bidFlip 0.5s ease-out; }
 .bid-stamp { transform: rotate(-7deg); animation: bidStamp 0.28s ease-out 0.35s backwards; }
 .bid-fall { animation: bidFall 2.8s linear forwards; }
+@keyframes bidStripes { to { background-position: 14px 0; } }
+.bid-stripes {
+  background-image: repeating-linear-gradient(115deg, rgb(8 8 12 / 0.62) 0 5px, transparent 5px 10px);
+  background-size: 14px 100%;
+  animation: bidStripes 0.6s linear infinite;
+}
+.bid-gold { background-image: radial-gradient(60% 45% at 50% 42%, rgb(252 211 77 / 0.28), transparent 75%); }
 @media (prefers-reduced-motion: reduce) {
-  .bid-spin, .bid-fall { animation: none; }
+  .bid-spin, .bid-fall, .bid-stripes { animation: none; }
   .bid-fall { display: none; }
 }

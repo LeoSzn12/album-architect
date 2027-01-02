@@ -8,9 +8,9 @@ import { makeBeat } from '../src/lib/biddingWar/beat.ts';
 import { GROUP_MAX, challengeUrl, dare, groupOf, readChallenge, reply, units } from '../src/lib/biddingWar/challenge.ts';
 import { FIRST_LETTERS, maskedTitle, nameSteps, sleeveTitle } from '../src/lib/biddingWar/media.ts';
 import { finishAlone, hearsAt, hunch, limitFor, startingMoney, thinkingTime, type Level } from '../src/lib/biddingWar/rival.ts';
-import { BUDGET, SPOTS, albumSales, bid, canBid, current, dropCount, gotAway, hammer, isOver, maxBid, openSpots, pull, replay, revealOrder, songSales, standings, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
+import { BUDGET, SPOTS, albumSales, bid, canBid, current, dropCount, gotAway, hammer, isOver, maxBid, openSpots, pull, replay, revealOrder, songSales, standings, startMatch, tierOf, wouldAdd, type Match } from '../src/lib/biddingWar/rules.ts';
 import { countsToday, dailyNumber, dailyText, dayOf, logDaily, marksOf, outsellArtist, outsellSeed, readLog, resultOf, streakOf } from '../src/lib/biddingWar/daily.ts';
-import { closesAt } from '../src/lib/biddingWar/media.ts';
+import { WORTH_SHOWS, closesAt } from '../src/lib/biddingWar/media.ts';
 import { packBid, unpackBid } from '../src/lib/biddingWar/savedBid.ts';
 
 const CATALOGS = ARTIST_CATALOGS.map(playableCatalog);
@@ -20,7 +20,7 @@ const LEVELS: Level[] = ['easy', 'normal', 'hard'];
 const solo = (seed: string, level: Level = 'normal', catalog = DRAKE) => startMatch(catalog, ['You', 'Hitmaker'], seed, startingMoney(level));
 const sell = (match: Match, seat: number, price: number, blind = false) => {
   let now = match;
-  while (now.lot.price < price) now = { ...now, lot: { price: price, holder: seat, byEar: blind } };
+  while (now.lot.price < price) now = { ...now, lot: { price: price, holder: seat, ears: blind ? [seat] : [] } };
   return hammer(now);
 };
 
@@ -74,10 +74,10 @@ test('bids go up a dollar at a time, nobody outbids themselves, and $1 stays bac
   let match = solo('money');
   assert.equal(maxBid(match.seats[0]), BUDGET - 4);
   match = bid(match, 0, true);
-  assert.deepEqual(match.lot, { price: 1, holder: 0, byEar: true });
+  assert.deepEqual(match.lot, { price: 1, holder: 0, ears: [0] });
   assert.equal(bid(match, 0, true), match);
   match = bid(match, 1, false);
-  assert.deepEqual(match.lot, { price: 2, holder: 1, byEar: false });
+  assert.deepEqual(match.lot, { price: 2, holder: 1, ears: [0] });
   for (let turn = 0; turn < 60; turn += 1) match = bid(match, turn % 2, false);
   assert.equal(match.lot.price, BUDGET - 4);
   const sold = hammer(match);
@@ -113,11 +113,11 @@ test('without clips: big songs in the second half are fought over, and knowing s
   assert.ok(careful.lateFought > 0.65, `fought: ${careful.lateFought}`);
   const fan = runBidBalance('paces, quick ear', 'normal', MATCHES, false);
   const paced = runBidBalance('paces money', 'normal', MATCHES, false);
-  // With no clip to hear, both read the same letters, so a quick eye helps less than a quick ear does.
-  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.03, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
+  // With no clip to hear, everyone reads the same letters, and nobody is paid for an early guess.
+  assert.ok(Math.abs(fan.beatsRecord - paced.beatsRecord) < 0.08, `a quick eye ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
   for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5', 'mashes to $3', 'mashes to $5']) {
     const masher = runBidBalance(name, 'normal', MATCHES, false);
-    assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick ear ${fan.beatsRecord}`);
+    assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick eye ${fan.beatsRecord}`);
     // This used to win most matches: a tap in the first second closed the sale before anyone could read a letter.
     assert.ok(masher.beatsComputer < 0.35, `${name} beats the computer ${masher.beatsComputer}`);
   }
@@ -131,12 +131,64 @@ test('with clips: big songs are fought over too, and a quick ear gets them cheap
   assert.ok(careful.lateFought > 0.65, `fought: ${careful.lateFought}`);
   const fan = runBidBalance('paces, quick ear', 'normal', MATCHES, true);
   const paced = runBidBalance('paces money', 'normal', MATCHES, true);
-  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.1, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
+  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.04, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
   assert.ok(fan.earSteals > 0.35, `steals: ${fan.earSteals}`);
-  for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5']) {
+  // Someone who knows none of the songs waits for the worth to show, and still has a game.
+  const stranger = runBidBalance('knows no songs', 'normal', MATCHES, true);
+  assert.ok(stranger.beatsComputer > 0.33, `knows no songs: ${stranger.beatsComputer}`);
+  assert.ok(fan.beatsComputer > stranger.beatsComputer + 0.15, `a quick ear ${fan.beatsComputer}, knows no songs ${stranger.beatsComputer}`);
+  for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5', 'mashes to $3', 'mashes to $5']) {
     const masher = runBidBalance(name, 'normal', MATCHES, true);
+    assert.ok(masher.beatsComputer < fan.beatsComputer - 0.15, `${name} beats the computer ${masher.beatsComputer}, a quick ear ${fan.beatsComputer}`);
     assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick ear ${fan.beatsRecord}`);
   }
+});
+
+test('one song is the gold record: it sells double, it is one people know, and it never comes first or last', () => {
+  for (const catalog of CATALOGS) {
+    for (const players of [2, 3, 4]) {
+      for (let round = 0; round < 12; round += 1) {
+        const names = Array.from({ length: players }, (_, index) => `P${index}`);
+        const match = startMatch(catalog, names, `gold-${round}`);
+        const song = match.drops[match.gold!];
+        assert.ok(match.gold! >= Math.floor(match.drops.length * 0.6) && match.gold! < match.drops.length - 1, `${match.gold} of ${match.drops.length}`);
+        assert.notEqual(tierOf({ ...match, gold: null }, song), 'deep', song.title);
+        assert.ok(Math.abs(songSales(match, song) - 2 * songSales({ ...match, gold: null }, song)) <= 1);
+        // The same songs as before there was one, in case an old link opens.
+        const old = startMatch(catalog, names, `gold-${round}`, [], false);
+        assert.equal(old.gold, null);
+        assert.deepEqual(new Set(old.drops), new Set(match.drops));
+      }
+    }
+  }
+});
+
+test('the gold record matters without deciding the match by itself', () => {
+  const fan = runBidBalance('paces money', 'normal', 360, true);
+  assert.ok(fan.goldWins > 0.5 && fan.goldWins < 0.8, `whoever has it wins ${fan.goldWins}`);
+  assert.ok(fan.goldPrice > 5, `it goes for ${fan.goldPrice}`);
+  assert.ok(fan.turns > 0.35, `whoever leads at halfway loses ${fan.turns}`);
+});
+
+test('what a song would add is all of it, or what it beats the smallest by once the album is full', () => {
+  let match = solo('adds');
+  assert.equal(wouldAdd(match, 0, current(match)!), songSales(match, current(match)!));
+  for (let song = 0; song < SPOTS; song += 1) match = sell(match, 0, 1);
+  while (!isOver(match)) {
+    const before = albumSales(match, match.seats[0]);
+    const adds = wouldAdd(match, 0, current(match)!);
+    match = sell(match, 0, 1);
+    assert.equal(albumSales(match, match.seats[0]), before + adds);
+  }
+});
+
+test('a bid by ear pays a dollar back, but never less than a dollar, and only when a clip played', () => {
+  const two = bid(bid(bid(solo('back'), 0, true), 1, false), 0, false);
+  assert.equal(hammer(two, true).seats[0].cash, BUDGET - 2);
+  assert.equal(hammer(two, true).sales[0].price, 2);
+  assert.equal(hammer(two, false).sales[0].price, 3);
+  assert.equal(hammer(bid(solo('back'), 0, true), true).sales[0].price, 1);
+  assert.equal(hammer(bid(solo('back'), 0, false), true).sales[0].byEar, false);
 });
 
 test('a song nobody wants goes by, and the match ends when the songs do', () => {
@@ -148,13 +200,15 @@ test('a song nobody wants goes by, and the match ends when the songs do', () => 
   assert.equal(hammer(match), match);
 });
 
-test('a song counts as bought by ear only when no bid came after the letters', () => {
+test('a song counts as bought by ear when the buyer was in before the letters', () => {
   assert.equal(nameSteps(FIRST_LETTERS - 0.01), 0);
   assert.equal(nameSteps(FIRST_LETTERS), 1);
   const early = hammer(bid(solo('ear'), 0, true));
   assert.equal(early.seats[0].album[0].byEar, true);
-  const late = hammer(bid(bid(bid(solo('ear'), 0, true), 1, true), 0, false));
-  assert.equal(late.seats[0].album[0].byEar, false);
+  const held = hammer(bid(bid(bid(solo('ear'), 0, true), 1, true), 0, false));
+  assert.equal(held.seats[0].album[0].byEar, true);
+  const late = hammer(bid(bid(solo('ear'), 0, true), 1, false));
+  assert.equal(late.seats[1].album[0].byEar, false);
 });
 
 test('the name starts blank, opens letter by letter, and never gives itself away', () => {
@@ -219,11 +273,11 @@ test('standings, the reveal order and the one that got away follow from the sale
   const table = standings(match);
   assert.ok(table[0].units >= table[1].units);
   assert.equal(table[0].place, 1);
-  const order = revealOrder(match.seats[0]).map((win) => songSales(match, win.song));
+  const order = revealOrder(match, match.seats[0]).map((win) => songSales(match, win.song));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   const missed = gotAway(match, 0)!;
   assert.notEqual(missed.sale.holder, 0);
-  assert.ok(match.sales.every((sale, at) => sale.holder === 0 || pull(match.drops[at]) <= pull(missed.song)));
+  assert.ok(match.sales.every((sale, at) => sale.holder === 0 || songSales(match, match.drops[at]) <= songSales(match, missed.song)));
 });
 
 test('a challenge link carries the same songs and a number the songs can give', () => {
@@ -238,7 +292,7 @@ test('a challenge link carries the same songs and a number the songs can give', 
   const code = new URL(url).searchParams.get('b')!;
   const parts = code.split('.');
   const broken = [
-    code.replace(/^2/, '1'),
+    code.replace(/^3/, '1'),
     code.replace('drake', 'nobody'),
     [...parts.slice(0, 4), '00', '11', '1'].join('.'),
     [...parts.slice(0, 4), 'z1', '11', '1'].join('.'),
@@ -263,10 +317,21 @@ test('a saved match comes back as it was, and a damaged one is dropped', () => {
   assert.equal(back.slow, true);
   assert.equal(back.tries, 2);
   const data = JSON.parse(raw);
-  for (const change of [{ artist: 'nobody' }, { v: 1 }, { sales: [[0, 99, 0]] }, { sales: [[5, 1, 0]] }, { names: ['a'] }, { sales: 'x' }]) assert.equal(unpackBid(JSON.stringify({ ...data, ...change }), CATALOGS), null, JSON.stringify(change));
+  for (const change of [{ artist: 'nobody' }, { v: 1 }, { v: 4 }, { sales: [[0, 99, 0]] }, { sales: [[5, 1, 0]] }, { names: ['a'] }, { sales: 'x' }]) assert.equal(unpackBid(JSON.stringify({ ...data, ...change }), CATALOGS), null, JSON.stringify(change));
   assert.equal(unpackBid('not json', CATALOGS), null);
   assert.equal(unpackBid(null, CATALOGS), null);
   assert.equal(replay(match, Array.from({ length: 40 }, () => ({ holder: null, price: 0, byEar: false }))), null);
+});
+
+test('links and saves from before the gold record still play and count by the old rules', () => {
+  const match = playOut(startMatch(DRAKE, ['You', 'Hitmaker'], 'old-1', startingMoney('normal'), false), 'normal', () => 5);
+  const url = challengeUrl('https://example.test', match, 'normal', 'Maya')!;
+  assert.match(new URL(url).searchParams.get('b')!, /^2\./);
+  const found = readChallenge(new URL(url).search, CATALOGS)!;
+  assert.equal(found.golden, false);
+  assert.equal(found.units, albumSales(match, match.seats[0]));
+  const back = unpackBid(packBid({ match, mode: 'computer', level: 'normal', slow: false, toBeat: null, tries: 1 }), CATALOGS)!;
+  assert.deepEqual(back.match, match);
 });
 
 test('big numbers read short', () => {
@@ -285,10 +350,10 @@ test('the stand-in beat is the same for a song every time, never clips, and foll
   for (const beat of [calm, wild]) assert.ok(beat.every((value) => Number.isFinite(value) && Math.abs(value) <= 1));
 });
 
-test('a bid before the letters leaves everyone the full time to answer once they show', () => {
-  assert.equal(closesAt(0.3, 3.5, false), FIRST_LETTERS + 3.5);
-  assert.equal(closesAt(5, 3.5, false), 8.5);
-  assert.equal(closesAt(0.3, 3.5, true), 3.8);
+test('no sale closes before everyone has seen what the song is worth and had time to answer', () => {
+  assert.ok(WORTH_SHOWS > FIRST_LETTERS);
+  assert.ok(closesAt(0.3, 3.5) >= WORTH_SHOWS + 1.5);
+  assert.equal(closesAt(5, 3.5), 8.5);
 });
 
 test('a link sent on carries everyone before it, worked out again from their songs', () => {

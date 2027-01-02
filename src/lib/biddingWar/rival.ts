@@ -6,7 +6,7 @@
  */
 import type { ArtistSong } from '../artistMode/types.ts';
 import { SONG_CLIPS } from '../realMedia.ts';
-import { BUDGET, SPOTS, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, pull, smallest, tierOf, type Match } from './rules.ts';
+import { BUDGET, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, perSong, smallest, tierOf, weight, type Match } from './rules.ts';
 
 export type Level = 'easy' | 'normal' | 'hard';
 
@@ -28,7 +28,7 @@ interface Ear {
 
 const EARS: Record<Level, Ear> = {
   easy: { hears: [3.6, 11], taste: 0.5, focus: 0.7, saves: 0.7, follows: 5 },
-  normal: { hears: [2.8, 10], taste: 0.4, focus: 0.9, saves: 0.5, follows: 5 },
+  normal: { hears: [2.8, 10], taste: 0.4, focus: 0.9, saves: 0.5, follows: 7 },
   hard: { hears: [2.2, 9], taste: 0.25, focus: 0.95, saves: 0.5, follows: 6 },
 };
 
@@ -53,15 +53,17 @@ export function hunch(match: Match, index: number, song: ArtistSong, level: Leve
 }
 
 /** What an average song of each size pulls, next to what a record-breaking album needs from each of its five. */
-const TYPICAL = { smash: 1.25, hit: 0.78, deep: 0.35 };
+const TYPICAL = { smash: 1.25, hit: 0.78, deep: 0.35, gold: 2 };
+/** How much of the gold record it saves for. It may not win it. */
+const GOLD_PULL = 1;
 /** About how many of the songs in a match are smashes and hits. Anyone who has played a few knows this. */
 const MIX = { smash: 0.42, hit: 0.33 };
 
 /** How much a song adds to an album: all of it to an open spot past a dollar song's worth, or what it beats the smallest by. */
 function gain(match: Match, index: number, size: number): number {
   const seat = match.seats[index];
-  const bar = match.record.units / (match.perPoint * SPOTS);
-  const floor = isFull(seat) ? pull(smallest(seat)!.song) / bar : TYPICAL.deep;
+  const bar = perSong(match) / match.perPoint;
+  const floor = isFull(seat) ? weight(match, smallest(match, seat)!.song) / bar : TYPICAL.deep;
   return Math.max(0, size - floor);
 }
 
@@ -74,12 +76,13 @@ function gain(match: Match, index: number, size: number): number {
 export function limitFor(match: Match, index: number, song: ArtistSong, level: Level): number {
   const seat = match.seats[index];
   const { taste, focus, saves } = EARS[level];
-  const bar = match.record.units / (match.perPoint * SPOTS);
-  const now = gain(match, index, pull(song) / bar) ** focus;
+  const bar = perSong(match) / match.perPoint;
+  const now = gain(match, index, weight(match, song) / bar) ** focus;
   const after = dropsLeft(match) - 1;
   const seen = (tier: 'smash' | 'hit') => match.sales.filter((_, at) => tierOf(match, match.drops[at]) === tier).length + (tierOf(match, song) === tier ? 1 : 0);
   const coming = (tier: 'smash' | 'hit') => Math.min(after, Math.max(after * 0.15, match.drops.length * MIX[tier] - seen(tier)));
-  const later = coming('smash') * gain(match, index, TYPICAL.smash) ** focus + coming('hit') * gain(match, index, TYPICAL.hit) ** focus;
+  const goldAhead = match.gold !== null && match.gold > match.sales.length ? gain(match, index, TYPICAL.gold) ** focus * GOLD_PULL : 0;
+  const later = goldAhead + coming('smash') * gain(match, index, TYPICAL.smash) ** focus + coming('hit') * gain(match, index, TYPICAL.hit) ** focus;
   const spare = seat.cash - openSpots(seat);
   let value = now > 0 ? 1 + ((spare * now) / (now + later * saves)) * (1 + (luck(match, `limit::${song.id}`) * 2 - 1) * taste) : 0;
   // Fewer songs left than it can be choosy about.
@@ -100,8 +103,8 @@ export function finishAlone(match: Match, index: number): Match {
     const song = current(now)!;
     const seat = now.seats[index];
     const left = now.drops.slice(now.sales.length);
-    const better = left.filter((other) => pull(other) > pull(song)).length;
-    const wants = isFull(seat) ? pull(song) > pull(smallest(seat)!.song) : better < openSpots(seat);
+    const better = left.filter((other) => weight(now, other) > weight(now, song)).length;
+    const wants = isFull(seat) ? weight(now, song) > weight(now, smallest(now, seat)!.song) : better < openSpots(seat);
     now = hammer(wants ? bid(now, index, false) : now);
   }
   return now;

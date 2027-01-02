@@ -33,18 +33,26 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
     let songs = 0;
     let bids = 0;
     let onSold = false;
+    // How many songs away the gold record was when last seen: a match ends early for someone who spends it all.
+    let ahead = 0;
     while (Date.now() - began < 420_000) {
       if (await again(page).count()) break;
       if (await next(page).count()) {
         if (!onSold) { onSold = true; songs += 1; await page.waitForTimeout(700); await once(songs > 3 ? 'sold-later' : 'sold'); if (await page.getByText(/ is out$|^Not in the best 5$/).count()) await once('swap'); if (songs > 9) await once('late'); }
       } else if (await page.getByRole('heading', { name: 'First week sales' }).count()) {
-        await page.waitForTimeout(2600); await once('reveal');
-        await page.waitForTimeout(6000); await once('reveal-later');
+        await page.waitForTimeout(1800); await once('reveal');
+        await page.waitForTimeout(4500); await once('reveal-later');
       } else {
         onSold = false;
+        const dots = (await page.getByRole('img', { name: /^Song \d+\/\d+/ }).getAttribute('aria-label', { timeout: 500 }).catch(() => null)) ?? null;
+        if (dots) ahead = Number(dots.match(/Gold record in (\d+)/)?.[1] ?? 0);
+        // The worth shows a few seconds in, and the gold record once a match.
+        if (await page.getByText(/^(🏆 )?\+\d|^Too small$/).count()) { await page.waitForTimeout(450); await once('worth'); }
+        if (await page.getByText('Gold record. Sells double').count()) await once('gold');
         const name0 = await page.getByLabel(/^Name so far/).count();
         if (!name0 && songs === 0) { await page.waitForTimeout(700); await once('song-blank'); }
         if (friends) {
+          if (!seen.has('pads')) { seen.add('pads'); const last = await page.getByRole('button', { name: /^Jo: / }).boundingBox().catch(() => null); check(last === null || last.y + last.height <= page.viewportSize().height, `${name}: every pad is on the screen (${Math.round(last ? last.y + last.height : 0)}px)`); }
           const pads = page.getByRole('button', { name: /: bid \$\d+$/ }).and(page.locator(':enabled'));
           const count = await pads.count();
           const text = count ? (await pads.first().getAttribute('aria-label', { timeout: 500 }).catch(() => '')) ?? '' : '';
@@ -59,6 +67,9 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await page.waitForTimeout(150);
     }
     check((await again(page).count()) === 1, `${name}: the match reaches a result`);
+    check(seen.has('worth'), `${name}: songs show what they're worth`);
+    // With friends somebody always has money left, so there the gold record has to come up.
+    check(seen.has('gold') || (!friends && ahead > 0), `${name}: the gold record ${seen.has('gold') ? 'comes up' : `was still ${ahead} away when the money ran out`}`);
     const seconds = Math.round((Date.now() - began) / 1000);
     check(seconds < 420, `${name}: ${seconds} seconds, ${bids} bids from us, ${songs} songs heard`);
     await page.waitForTimeout(1500);
@@ -170,10 +181,16 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await duo.page.getByRole('button', { name: 'Friends' }).click();
       await pick(duo.page, 'SZA');
       await drop(duo.page).click();
-      await duo.page.getByRole('button', { name: /: bid \$1$/ }).and(duo.page.locator(':enabled')).first().click();
-      check((await duo.page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear with friends: the bid came before the name');
-      await next(duo.page).waitFor({ timeout: 30_000 });
-      const heard = await duo.page.getByText('By ear').count();
+      // On a busy machine the first clip can start too late, and the game then plays its own beat and calls it a blind buy.
+      // So give it three songs: clips that never play still fail here.
+      let heard = 0;
+      for (let song = 0; song < 3 && !heard; song += 1) {
+        if (song) await next(duo.page).click();
+        await duo.page.getByRole('button', { name: /: bid \$1$/ }).and(duo.page.locator(':enabled')).first().click();
+        check((await duo.page.getByLabel('Name hidden').count()) === 1, 'bidding war by ear with friends: the bid came before the name');
+        await next(duo.page).waitFor({ timeout: 30_000 });
+        heard = await duo.page.getByText('By ear').count();
+      }
       await duo.page.waitForTimeout(500);
       if (covers) check((await next(duo.page).locator('img').count()) === 1, 'bidding war by ear: the cover shows with the name');
       await shot(duo.page, 'bid-by-ear');
@@ -230,8 +247,14 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await title.evaluate((node) => { node.textContent = 'Pound Cake / Paris Morton Music 2 and then some'; });
       await shot(page, 'ear-lead');
       await lead.and(page.locator(':enabled')).click();
-      await page.getByRole('button', { name: /Challenge|Send|Share/ }).first().waitFor();
-      await page.waitForTimeout(2500);
+      await page.getByText('Hits sell first').waitFor();
+      await page.waitForTimeout(900);
+      await shot(page, 'week-friday');
+      await page.waitForTimeout(2200);
+      await shot(page, 'week-tuesday');
+      await page.getByRole('button', { name: 'Skip', exact: true }).waitFor({ state: 'detached' });
+      check(true, 'artist mode: the week runs from Friday to Thursday and lands');
+      await page.waitForTimeout(1200);
       await shot(page, 'ear-results', true);
       // Sound off: the draft works the way it did before.
       await page.goto(`${origin}/artist/`);

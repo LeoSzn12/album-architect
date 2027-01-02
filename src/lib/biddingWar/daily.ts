@@ -48,7 +48,7 @@ export type DailyLog = Record<string, DailyResult>;
 const MARKS = { smash: '🟨', hit: '🟩', deep: '🟫' } as const;
 /** Five squares, biggest song first, that give no song away. */
 export function marksOf(match: Match): string {
-  const squares = revealOrder(match.seats[0]).reverse().map((win) => MARKS[tierOf(match, win.song)]);
+  const squares = revealOrder(match, match.seats[0]).reverse().map((win) => MARKS[tierOf(match, win.song)]);
   return [...squares, ...Array.from({ length: SPOTS - squares.length }, () => '⬜')].join('');
 }
 

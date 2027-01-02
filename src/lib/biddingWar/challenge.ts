@@ -27,6 +27,8 @@ export interface Challenge extends Entry {
   catalog: ArtistCatalog;
   level: Level;
   seed: string;
+  /** False for a link from before the gold record: it plays and counts by the rules it was made with. */
+  golden: boolean;
   /** Everyone who played these songs before the sender, best first. */
   others: Entry[];
   /** The link's own words, so a saved match can carry them. */
@@ -85,7 +87,7 @@ export const groupOf = (challenge: Challenge): Entry[] => {
 export function challengeUrl(base: string, match: Match, level: Level, name: string, tries = 1, before: Entry[] = []): string | null {
   if (!isOver(match) || match.seats.length !== 2 || match.seats[0].album.length === 0) return null;
   const mine = entryOf(match, name, tries);
-  const params = new URLSearchParams({ [PARAM]: ['2', match.artist.id, level, match.seed, mine.picks, mine.paid, mine.tries].join('.') });
+  const params = new URLSearchParams({ [PARAM]: [match.gold === null ? '2' : '3', match.artist.id, level, match.seed, mine.picks, mine.paid, mine.tries].join('.') });
   if (mine.name) params.set('n', mine.name);
   const group = ranked(before).filter((entry) => !mine.name || entry.name.toLowerCase() !== mine.name.toLowerCase()).slice(0, GROUP_MAX);
   if (group.length) params.set(GROUP, group.map((entry) => [entry.name === NOBODY ? '' : groupName(entry.name), entry.picks, entry.paid, entry.tries].join('.')).join('_'));
@@ -96,8 +98,8 @@ export function readChallenge(search: string, catalogs: ArtistCatalog[]): Challe
   const params = new URLSearchParams(search);
   const [version, artist, level, seed, picks = '', paid = '', tries = '', extra] = (params.get(PARAM) ?? '').split('.');
   const catalog = catalogs.find((entry) => entry.id === artist);
-  if (version !== '2' || extra !== undefined || !catalog || !LEVELS.includes(level as Level) || !/^[a-z0-9-]{4,40}$/.test(seed)) return null;
-  const match = startMatch(catalog, ['', ''], seed);
+  if (!['2', '3'].includes(version) || extra !== undefined || !catalog || !LEVELS.includes(level as Level) || !/^[a-z0-9-]{4,40}$/.test(seed)) return null;
+  const match = startMatch(catalog, ['', ''], seed, [], version === '3');
   const sender = readEntry(match, params.get('n') ?? '', picks, paid, tries);
   if (!sender) return null;
   // A damaged group is left out. The dare itself still works.
@@ -106,7 +108,7 @@ export function readChallenge(search: string, catalogs: ArtistCatalog[]): Challe
     const entry = readEntry(match, name, theirs, cost, go);
     return entry ? [entry] : [];
   });
-  return { ...sender, catalog, level: level as Level, seed, others: ranked(others), search };
+  return { ...sender, catalog, level: level as Level, seed, golden: version === '3', others: ranked(others), search };
 }
 
 /** 1.04M, 603K. */

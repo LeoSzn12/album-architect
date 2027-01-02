@@ -125,7 +125,7 @@ export function BiddingWar({ catalogs, sound, menu, note, artist, siteUrl }: Bid
   const accept = (dared: Challenge) => {
     countPlay('game-started');
     countPlay('dare-started');
-    const match = startMatch(dared.catalog, ['You', cpuName(dared.level)], dared.seed, startingMoney(dared.level));
+    const match = startMatch(dared.catalog, ['You', cpuName(dared.level)], dared.seed, startingMoney(dared.level), dared.golden);
     enter({ match, mode: 'computer', level: dared.level, slow, toBeat: dared, tries: countTry(dared.seed), phase: 'song' });
   };
   const resume = (game: SavedBid) => {
