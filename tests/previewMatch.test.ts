@@ -28,3 +28,9 @@ test('the album\'s own copy wins over a party mix, so the cover is right', () =>
   assert.equal(bestMatch(results, readAll, 'Hey Ya!', 'OutKast', [], 'Speakerboxxx/The Love Below'), results[1]);
   assert.equal(bestMatch(results.slice(0, 1), readAll, 'Hey Ya!', 'OutKast', [], 'Speakerboxxx/The Love Below'), results[0]);
 });
+
+test('another song by the same artist is never taken for this one', () => {
+  const tyler = [{ title: "You're a Mean One, Mr. Grinch", artist: 'Tyler, The Creator' }, { title: 'See You Again', artist: 'Tyler, The Creator' }];
+  assert.equal(bestMatch(tyler, read, 'SIR BAUDELAIRE', 'Tyler, The Creator'), undefined);
+  assert.ok(bestMatch([{ title: 'Father Stretch My Hands Part 1', artist: 'Kanye West' }], read, 'Father Stretch My Hands Pt. 1', 'Kanye West'));
+});

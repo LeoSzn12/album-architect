@@ -79,3 +79,11 @@ test('every guest album names a host', () => {
   }
   assert.ok(guests > 50, 'the lists hold many guest verses');
 });
+
+test('the next album in a series is not the one we asked for', () => {
+  const wayne = (title: string) => ({ title, artist: 'Lil Wayne', artworkUrl: `https://is1.example.com/${title.length}/100x100bb.jpg` });
+  const asked = { album: 'Tha Carter', artist: 'Lil Wayne' };
+  assert.equal(pickAlbum([wayne('Tha Carter IV'), wayne('Tha Carter III (Deluxe)')], asked), null);
+  assert.equal(pickAlbum([wayne('Tha Carter IV'), wayne('Tha Carter')], asked)?.title, 'Tha Carter');
+  assert.ok(pickAlbum([{ ...wayne('The Blueprint (Explicit Version)'), artist: 'JAY-Z' }], { album: 'The Blueprint', artist: 'Jay-Z' }));
+});
