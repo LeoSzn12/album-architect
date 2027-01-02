@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { findSongCover } from '@/components/artistMode/useCover';
 import { playCrowdCheerSound, playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
-import { closesAt, nameSteps } from '@/lib/biddingWar/media';
-import { bid, canBid, current, dropsLeft, hammer, isFull, maxBid, openSpots, SPOTS, tierOf, type Match, type Sale } from '@/lib/biddingWar/rules';
+import { units } from '@/lib/biddingWar/challenge';
+import { WORTH_SHOWS, closesAt, nameSteps } from '@/lib/biddingWar/media';
+import { GOLD_TIMES, albumSales, bid, canBid, current, dropsLeft, hammer, isFull, isGold, maxBid, openSpots, songSales, SPOTS, tierOf, toPay, wouldAdd, type Match, type Sale } from '@/lib/biddingWar/rules';
 import { hearsAt, hunch, limitFor, thinkingTime } from '@/lib/biddingWar/rival';
 import { REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
-import { CPU, NameTiles, SEATS, Seats, TIERS, Vinyl, lookOf, useVisible, type Play } from './parts';
+import { CPU, NameTiles, Race, SEATS, Seats, Songs, TIERS, Vinyl, lookOf, useVisible, type Play } from './parts';
 import { Sleeve } from './Sleeve';
 import type { SongDeck, SongSound } from './useSongDeck';
 
@@ -17,7 +18,7 @@ const LISTEN = 8;
 const ANSWER = 3.5;
 const SLOW_LISTEN = 14;
 const SLOW_ANSWER = 9;
-const SOLD_MS = 2400;
+const SOLD_MS = 2200;
 const TICK_MS = 100;
 
 interface Clock {
@@ -36,6 +37,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const vsCpu = play.mode === 'computer';
   const start = play.match;
   const song = current(start)!;
+  const gold = isGold(start, song);
   const answer = slow ? SLOW_ANSWER : ANSWER;
   const listen = slow ? SLOW_LISTEN : LISTEN;
 
@@ -43,7 +45,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const [clock, setClock] = useState<Clock>({ elapsed: 0, deadline: listen, span: listen });
   const [sound, setSound] = useState<SongSound | null>(null);
   const [passed, setPassed] = useState(false);
-  const [sale, setSale] = useState<Sale | null>(null);
+  const [sale, setSale] = useState<(Sale & { back: number }) | null>(null);
   const visible = useVisible();
   const rival = useMemo(
     () => (vsCpu ? { hears: hearsAt(start, song, level), limit: limitFor(start, CPU, song, level), opens: hunch(start, CPU, song, level, false), follows: hunch(start, CPU, song, level, true) } : null),
@@ -51,7 +53,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   );
 
   /** The running state. The screen shows a copy of it, ten times a second. */
-  const live = useRef({ match: start, elapsed: 0, deadline: listen, span: listen, cpuAt: null as number | null, last: 0, started: false, passed: false, over: false });
+  const live = useRef({ match: start, elapsed: 0, deadline: listen, span: listen, cpuAt: null as number | null, last: 0, started: false, heard: false, passed: false, over: false });
 
   /** When the computer will bid next, if it will. */
   const planRival = useCallback(() => {
@@ -92,8 +94,9 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const finish = useCallback(() => {
     const now = live.current;
     now.over = true;
-    const next = hammer(now.match);
-    const last = next.sales[next.sales.length - 1];
+    const back = now.match.lot.price - toPay(now.match.lot, now.heard);
+    const next = hammer(now.match, now.heard);
+    const last = { ...next.sales[next.sales.length - 1], back };
     now.match = next;
     setMatch(next);
     setSale(last);
@@ -110,6 +113,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
       if (gone || !kind) return;
       live.current.last = performance.now();
       live.current.started = true;
+      live.current.heard = kind === 'clip';
       planRival();
       setSound(kind);
       // Fetched out of sight, so the cover is there the moment the name is, and never before.
@@ -151,7 +155,6 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
   const me = match.seats[0];
   const left = Math.max(0, clock.deadline - clock.elapsed);
   const steps = nameSteps(clock.elapsed);
-  const progress = `${Math.min(start.sales.length + 1, start.drops.length)}/${start.drops.length}`;
 
   if (sale) {
     const buyer = sale.holder === null ? null : SEATS[sale.holder];
@@ -163,15 +166,17 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
     return (
       <>
         {vsCpu && <Seats match={match} holder={sale.holder} />}
+        <Race match={match} seats={[]} />
         <button type="button" onClick={() => onNext(match)} aria-label="Next song" className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
           <span className="relative block w-[min(58vw,15rem)]">
             <Sleeve song={song} look={lookOf(match, song)} className="bid-flip aspect-square w-full rounded-2xl shadow-2xl" />
-            <span className={`bid-stamp absolute -bottom-3 -right-4 rounded-lg px-3 py-1 text-2xl font-black ${tier.className}`}>{tier.label}</span>
+            <span className={`bid-stamp absolute -bottom-3 -right-4 rounded-lg px-3 py-1 text-2xl font-black ${tier.className}`}>{gold ? `GOLD ×${GOLD_TIMES}` : tier.label}</span>
           </span>
           <span className="mt-2 block text-balance text-3xl font-black leading-tight text-white" role="status">{song.title}</span>
           <span className={`block text-4xl font-black leading-none ${buyer?.text ?? 'text-zinc-400'}`}>
             {sale.holder === null ? 'No takers' : vsCpu && sale.holder === 0 ? `${steal ? 'Stolen' : 'Yours'} for $${sale.price}` : `${match.seats[sale.holder].name}, $${sale.price}`}
           </span>
+          <span className="block text-2xl font-black leading-none tabular-nums text-white">{units(songSales(match, song))} sales</span>
           {out && (
             <span className="flex items-center gap-2 text-base font-bold text-zinc-300">
               <Sleeve song={out} look={lookOf(match, out)} className="h-9 w-9 rounded-md opacity-50 grayscale" />
@@ -179,7 +184,7 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
             </span>
           )}
           {sale.byEar && !(vsCpu && sale.holder === CPU) && (
-            <span className="block rounded-full bg-white/10 px-4 py-1.5 text-base font-black text-white">{sound === 'clip' ? '👂 By ear' : '🎲 Blind buy'}</span>
+            <span className="block rounded-full bg-white/10 px-4 py-1.5 text-base font-black text-white">{sound === 'clip' ? `👂 By ear${sale.back > 0 ? `, $${sale.back} back` : ''}` : '🎲 Blind buy'}</span>
           )}
         </button>
       </>
@@ -188,18 +193,33 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
 
   const mustBuy = vsCpu && dropsLeft(match) <= openSpots(me);
   const holding = lot.holder === null ? null : match.seats[lot.holder];
+  // Before this, only someone who knows the song knows what it's worth.
+  const worthOut = clock.elapsed >= WORTH_SHOWS;
+  const adds = vsCpu ? wouldAdd(match, 0, song) : songSales(match, song);
+  const total = albumSales(match, me);
+  const crosses = vsCpu && worthOut && total < match.record.units && total + adds >= match.record.units;
+  const wanting = worthOut ? match.seats.flatMap((seat, index) => ((vsCpu ? index === 0 && !passed : true) && maxBid(seat) > 0 ? [index] : [])) : [];
   return (
     <>
       {vsCpu && <Seats match={match} holder={lot.holder} note={(seat) => (seat === CPU && rival && maxBid(match.seats[CPU]) > 0 ? (clock.elapsed >= rival.hears ? '💡' : SONG_CLIPS ? '🎧' : '🤔') : null)} />}
-      <section aria-label="The song playing" className="flex flex-1 flex-col items-center gap-3">
-        <div className="relative flex w-full flex-1 flex-col items-center justify-center gap-4">
-          <span className="absolute right-1 top-1 text-sm font-black tabular-nums text-zinc-300" aria-label={`Song ${progress}`}>{progress}</span>
-          <span className={`block ${vsCpu ? 'w-[min(50vw,13rem,28vh)]' : 'w-[min(40vw,10rem,20vh)]'} aspect-square`}>
-            <Vinyl color={lot.holder === null ? '#ffffff' : SEATS[lot.holder].hex} spinning={visible && sound !== null} />
+      <Race match={match} song={song} seats={wanting} />
+      <Songs match={start} at={start.sales.length} />
+      <section aria-label="The song playing" className={`flex flex-1 flex-col items-center gap-3 ${gold ? 'bid-gold' : ''}`}>
+        <div className="flex w-full flex-1 flex-col items-center justify-center gap-3">
+          {gold && <span className="bid-pop block text-center text-2xl font-black leading-none text-amber-300">Gold record. Sells double</span>}
+          <span className={`relative block ${vsCpu ? 'w-[min(46vw,12rem,23vh)]' : 'w-[min(36vw,9rem,17vh)]'} aspect-square`}>
+            <Vinyl color={lot.holder === null ? '#ffffff' : SEATS[lot.holder].hex} spinning={visible && sound !== null} gold={gold} />
+            {worthOut && (
+              <span className="absolute inset-x-0 -bottom-2 flex justify-center">
+              <span className={`bid-stamp whitespace-nowrap rounded-lg px-2.5 py-1 text-2xl font-black tabular-nums shadow-lg ${crosses || gold ? 'bg-amber-300 text-black' : adds > 0 ? 'bg-white text-black' : 'bg-zinc-700 text-white'}`}>
+                {adds > 0 ? `${crosses ? '🏆 ' : ''}+${units(adds)}` : 'Too small'}
+              </span>
+              </span>
+            )}
           </span>
           <NameTiles title={song.title} steps={steps} />
           <p key={lot.price} className={`bid-pop text-center text-4xl font-black leading-none ${lot.holder === null ? 'text-white' : SEATS[lot.holder].text}`} role="status">
-            {holding ? `${holding.name} $${lot.price}` : mustBuy ? 'You need this one' : 'Know it?'}
+            {holding ? `${holding.name} $${lot.price}` : mustBuy ? 'You need this one' : crosses ? 'This one does it' : worthOut && adds > 0 ? 'Want it?' : 'Know it?'}
           </p>
         </div>
         <span className="block h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
@@ -211,11 +231,11 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
               type="button"
               disabled={passed || !canBid(match, 0) || sound === null}
               onClick={() => place(0)}
-              className="min-h-24 rounded-3xl bg-rose-400 text-4xl font-black text-black active:scale-[0.97] disabled:bg-white/10 disabled:text-2xl disabled:text-zinc-200"
+              className="min-h-20 rounded-3xl bg-rose-400 text-4xl font-black text-black active:scale-[0.97] disabled:bg-white/10 disabled:text-2xl disabled:text-zinc-200"
             >
               {lot.holder === 0 ? `Yours in ${Math.max(1, Math.ceil(left))}` : passed ? 'Let it go' : canBid(match, 0) ? `Bid $${lot.price + 1}` : 'Out of money'}
             </button>
-            <button type="button" disabled={passed || lot.holder === 0 || sound === null} onClick={letGo} className="min-h-24 rounded-3xl border border-white/20 text-lg font-black text-white active:scale-[0.97] disabled:opacity-40">
+            <button type="button" disabled={passed || lot.holder === 0 || sound === null} onClick={letGo} className="min-h-20 rounded-3xl border border-white/20 text-lg font-black text-white active:scale-[0.97] disabled:opacity-40">
               Skip
             </button>
           </div>

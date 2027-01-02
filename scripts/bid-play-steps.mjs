@@ -38,10 +38,13 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       if (await next(page).count()) {
         if (!onSold) { onSold = true; songs += 1; await page.waitForTimeout(700); await once(songs > 3 ? 'sold-later' : 'sold'); if (await page.getByText(/ is out$|^Not in the best 5$/).count()) await once('swap'); if (songs > 9) await once('late'); }
       } else if (await page.getByRole('heading', { name: 'First week sales' }).count()) {
-        await page.waitForTimeout(2600); await once('reveal');
-        await page.waitForTimeout(6000); await once('reveal-later');
+        await page.waitForTimeout(1800); await once('reveal');
+        await page.waitForTimeout(4500); await once('reveal-later');
       } else {
         onSold = false;
+        // The worth shows a few seconds in, and the gold record once a match.
+        if (await page.getByText(/^(🏆 )?\+\d|^Too small$/).count()) { await page.waitForTimeout(450); await once('worth'); }
+        if (await page.getByText('Gold record. Sells double').count()) await once('gold');
         const name0 = await page.getByLabel(/^Name so far/).count();
         if (!name0 && songs === 0) { await page.waitForTimeout(700); await once('song-blank'); }
         if (friends) {
@@ -59,6 +62,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await page.waitForTimeout(150);
     }
     check((await again(page).count()) === 1, `${name}: the match reaches a result`);
+    check(seen.has('gold') && seen.has('worth'), `${name}: the gold record comes up, and songs show what they're worth`);
     const seconds = Math.round((Date.now() - began) / 1000);
     check(seconds < 420, `${name}: ${seconds} seconds, ${bids} bids from us, ${songs} songs heard`);
     await page.waitForTimeout(1500);
@@ -230,8 +234,14 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await title.evaluate((node) => { node.textContent = 'Pound Cake / Paris Morton Music 2 and then some'; });
       await shot(page, 'ear-lead');
       await lead.and(page.locator(':enabled')).click();
-      await page.getByRole('button', { name: /Challenge|Send|Share/ }).first().waitFor();
-      await page.waitForTimeout(2500);
+      await page.getByText('Hits sell first').waitFor();
+      await page.waitForTimeout(900);
+      await shot(page, 'week-friday');
+      await page.waitForTimeout(2200);
+      await shot(page, 'week-tuesday');
+      await page.getByRole('button', { name: 'Skip', exact: true }).waitFor({ state: 'detached' });
+      check(true, 'artist mode: the week runs from Friday to Thursday and lands');
+      await page.waitForTimeout(1200);
       await shot(page, 'ear-results', true);
       // Sound off: the draft works the way it did before.
       await page.goto(`${origin}/artist/`);

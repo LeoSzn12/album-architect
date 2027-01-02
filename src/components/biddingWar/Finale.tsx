@@ -6,7 +6,7 @@ import { playAirhornSound, playCrowdCheerSound, playCrowdGaspSound } from '@/lib
 import { challengeUrl, dare, entryOf, groupOf, ranked, reply, units, type Entry } from '@/lib/biddingWar/challenge';
 import { countsToday, dailyNumber, dailyText, dayOf, loadLog, logDaily, marksOf, resultOf, saveLog, streakOf, todayKey } from '@/lib/biddingWar/daily';
 import { loadName, saveName } from '@/lib/biddingWar/player';
-import { SPOTS, albumSales, gotAway, revealOrder, songSales, standings, tierOf } from '@/lib/biddingWar/rules';
+import { GOLD_TIMES, SPOTS, albumSales, gotAway, isGold, revealOrder, songSales, standings, tierOf } from '@/lib/biddingWar/rules';
 import { getAppleMusicUrl } from '@/lib/musicBridge';
 import { countPlay } from '@/lib/playCounter';
 import { SONG_CLIPS } from '@/lib/realMedia';
@@ -15,8 +15,9 @@ import { resultCard } from './shareCard';
 import { Sleeve } from './Sleeve';
 import { heardClip, type SongDeck } from './useSongDeck';
 
-const ROUND_MS = 2700;
-const LAST_ROUND_MS = 3400;
+/** The race was on the screen all match, so the drop is a quick victory lap. */
+const ROUND_MS = 1700;
+const LAST_ROUND_MS = 2600;
 
 /** Counts up to a number instead of jumping to it. */
 function useCountUp(target: number, ms: number): number {
@@ -47,7 +48,7 @@ const CONFETTI = Array.from({ length: 28 }, (_, index) => ({
 }) as CSSProperties);
 
 function SalesBar({ name, seat, value, most, line, big }: { name: string; seat: number; value: number; most: number; line: number; big: boolean }) {
-  const shown = useCountUp(value, 1100);
+  const shown = useCountUp(value, 900);
   return (
     <div>
       <p className="flex items-baseline gap-2.5">
@@ -77,7 +78,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
   const tie = result[1].place === 1;
   // Your own album in a match against the computer, and the winner's at a table.
   const star = vsCpu ? 0 : winner.seat;
-  const albums = useMemo(() => match.seats.map((seat) => [...Array.from({ length: SPOTS - seat.album.length }, () => null), ...revealOrder(seat)]), [match]);
+  const albums = useMemo(() => match.seats.map((seat) => [...Array.from({ length: SPOTS - seat.album.length }, () => null), ...revealOrder(match, seat)]), [match]);
   const totals = albums.map((album) => album.slice(0, round).reduce((sum, win) => sum + (win ? songSales(match, win.song) : 0), 0));
   const most = Math.max(record.units * 1.15, winner.units * 1.04);
   const spotlight = round >= 1 && round <= SPOTS ? albums[star][round - 1] : null;
@@ -234,7 +235,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
           )}
 
           <div className="flex flex-col gap-2">
-            {vsCpu && (
+            {vsCpu && match.seats[0].album.length > 0 && (
               <>
                 <button type="button" onClick={() => void challenge()} className="min-h-16 rounded-full bg-rose-400 px-4 text-xl font-black text-black active:scale-[0.98]">{shareLabel}</button>
                 <label className="flex min-h-12 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-5 text-base font-bold text-zinc-300">
@@ -258,7 +259,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
             ))}
           </div>
           <ol className="flex flex-col gap-1.5" aria-label={SONG_CLIPS ? 'Songs, tap to listen' : 'Songs, tap to hear one on Apple Music'}>
-            {revealOrder(match.seats[tab]).reverse().map((win) => {
+            {revealOrder(match, match.seats[tab]).reverse().map((win) => {
               const on = deck.playing?.id === win.song.id;
               const row = `flex w-full items-center gap-3 rounded-2xl p-1.5 pr-3 text-left ${on ? 'bg-white/15' : 'bg-white/[0.05]'}`;
               const inside = (
@@ -271,7 +272,7 @@ export function Finale({ play, deck, soundOn, siteUrl, onDone, onAgain, onChange
                       <span className="block truncate text-base font-black text-white">{win.song.title}</span>
                       <span className="flex items-center gap-2 text-sm font-bold text-zinc-300">
                         ${win.price}
-                        <span className={`rounded px-1.5 text-xs font-black ${TIERS[tierOf(match, win.song)].className}`}>{TIERS[tierOf(match, win.song)].label}</span>
+                        <span className={`rounded px-1.5 text-xs font-black ${TIERS[tierOf(match, win.song)].className}`}>{isGold(match, win.song) ? `GOLD ×${GOLD_TIMES}` : TIERS[tierOf(match, win.song)].label}</span>
                         {win.byEar && !(vsCpu && tab === CPU) && <span title="Bought before the name showed">{heardClip(win.song.id) ? '👂' : '🎲'}</span>}
                       </span>
                     </span>

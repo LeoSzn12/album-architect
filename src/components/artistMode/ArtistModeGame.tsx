@@ -97,6 +97,7 @@ import {
   type CpuLevel,
   type PickOptions,
 } from '@/lib/artistMode/session';
+import { WEEK_DAYS, leaderOn, salesAt, salesByDay } from '@/lib/artistMode/releaseWeek';
 import { PROMO_FULL_DOLLARS, PROMO_UNITS_PER_DOLLAR, type ArtistScoreParts } from '@/lib/artistMode/scoring';
 import type { ArtistPick, ArtistRoleId, ArtistSong } from '@/lib/artistMode/types';
 import { albumVerdict, type AlbumVerdict } from '@/lib/artistMode/verdict';
@@ -1596,26 +1597,90 @@ function Receipts({ children }: { children: ReactNode }) {
   );
 }
 
-/** Counts both totals up together, so the result lands as a race. */
-function useCountUp(done: boolean): number {
-  const [progress, setProgress] = useState(() => (prefersReducedMotion() ? 1 : 0));
+/** Seconds the whole week takes on the screen. */
+const WEEK_MS = 5600;
+
+/** Runs the first week day by day: 0 is release night, 7 is the end of Thursday. finish() jumps to the end. */
+function useReleaseWeek(): { moment: number; finish: () => void } {
+  const length = WEEK_DAYS.length;
+  const [moment, setMoment] = useState(() => (prefersReducedMotion() ? length : 0));
+  const over = useRef(false);
+  const finish = useCallback(() => {
+    over.current = true;
+    setMoment(length);
+  }, [length]);
   useEffect(() => {
-    if (!done || progress >= 1) return;
+    if (prefersReducedMotion()) return;
     // Start from the first frame's own clock. A frame time can be a little earlier than
     // performance.now(), which made the first frame count below zero.
     let startedAt: number | null = null;
     let frame = 0;
     const step = (now: number) => {
+      if (over.current) return;
       startedAt ??= now;
-      const t = Math.max(0, Math.min(1, (now - startedAt) / 1600));
-      setProgress(1 - (1 - t) ** 3);
-      if (t < 1) frame = requestAnimationFrame(step);
+      const at = Math.max(0, Math.min(length, ((now - startedAt) / WEEK_MS) * length));
+      setMoment(at);
+      if (at < length) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done]);
-  return progress;
+  }, [length]);
+  return { moment, finish };
+}
+
+interface WeekEntry {
+  key: number;
+  name: string;
+  tone: string;
+  /** Sales so far at the end of each day. */
+  days: number[];
+  note?: string;
+}
+
+/** The albums' first week as a race, Friday to Thursday. Hits jump out first, and good albums come back. */
+function ReleaseWeek({ entries, moment, onSkip }: { entries: WeekEntry[]; moment: number; onSkip: () => void }) {
+  const landed = moment >= WEEK_DAYS.length;
+  const day = Math.min(WEEK_DAYS.length - 1, Math.floor(moment));
+  const sold = entries.map((entry) => salesAt(entry.days, moment));
+  const top = Math.max(1, ...entries.map((entry) => entry.days[entry.days.length - 1]));
+  const best = Math.max(...sold);
+  const ahead = moment > 0 ? sold.indexOf(best) : -1;
+  // Who led at the end of each day that is over, so a change at the top gets its moment.
+  const before = day > 0 ? leaderOn(entries.map((entry) => entry.days), day - 1) : null;
+  const changed = !landed && before !== null && ahead !== before;
+  const hits = day < 3;
+  return (
+    <div className="flex flex-col gap-4 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-4">
+      <ol className="grid grid-cols-7 gap-1" aria-hidden="true">
+        {WEEK_DAYS.map((name, index) => (
+          <li key={name} className={`rounded-lg py-1.5 text-center text-xs font-black transition-colors ${landed || index < day ? 'bg-white/15 text-zinc-200' : index === day ? 'bg-white text-black' : 'bg-white/[0.05] text-zinc-400'}`}>
+            {name}
+          </li>
+        ))}
+      </ol>
+      {entries.map((entry, index) => (
+        <div key={entry.key} className="flex flex-col gap-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="min-w-0 truncate text-base font-black text-zinc-200">
+              {index === ahead && <span aria-hidden="true">👑 </span>}
+              {entry.name}
+            </span>
+            <span className="text-3xl font-black tabular-nums text-white">{units(sold[index])}</span>
+          </div>
+          <div className="h-5 overflow-hidden rounded-full bg-white/10">
+            <div className={`h-full rounded-full ${entry.tone}`} style={{ width: `${(sold[index] / top) * 100}%` }} />
+          </div>
+          {entry.note && <p className="truncate text-[11px] text-zinc-400">{entry.note}</p>}
+        </div>
+      ))}
+      {!landed && (
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-base font-black text-amber-200">{changed ? '🔄 New leader!' : hits ? '🎤 Hits sell first' : '🧩 Good albums grow'}</p>
+          <button type="button" onClick={onSkip} className="min-h-11 rounded-full px-4 text-sm font-bold text-zinc-300">Skip</button>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The meme-style card: a big caption, one roast and the covers. */
@@ -1691,8 +1756,8 @@ function Results({
   const [name, setName] = useState(loadName);
   const [image, setImage] = useState<Blob | null>(null);
   const [shareState, setShareState] = useState<'idle' | 'copied' | 'failed'>('idle');
-  const progress = useCountUp(true);
-  const landed = progress >= 1;
+  const { moment, finish } = useReleaseWeek();
+  const landed = moment >= WEEK_DAYS.length;
   const cheered = useRef(false);
 
   const rivalName = challenge ? challenge.rivalName : match.cpu.name;
@@ -1731,8 +1796,9 @@ function Results({
   const [saveState, setSaveState] = useState<'idle' | 'saved' | 'failed'>('idle');
 
   // A short wait so typing a name doesn't redraw the image on every key.
-  const drawn = useRef(false);
+  // Drawing holds the phone up, so it waits for the week to finish.
   useEffect(() => {
+    if (!landed) return;
     let cancelled = false;
     const wait = setTimeout(() => {
       void renderArtistShareImage(shareInput)
@@ -1740,14 +1806,12 @@ function Results({
           if (!cancelled) setImage(blob);
         })
         .catch(() => {});
-      drawn.current = true;
-      // The first one waits for the reveal to finish: drawing it holds the phone up.
-    }, drawn.current ? 300 : 1800);
+    }, 300);
     return () => {
       cancelled = true;
       clearTimeout(wait);
     };
-  }, [shareInput]);
+  }, [shareInput, landed]);
 
   const saveImage = async () => {
     if (!image) return;
@@ -1761,7 +1825,6 @@ function Results({
     setShareState(outcome === 'copied' ? 'copied' : outcome === 'failed' ? 'failed' : 'idle');
   };
 
-  const top = Math.max(result.player.units, result.rival.units, 1);
   const title = headline
     ? headline.title
     : result.tie
@@ -1770,27 +1833,17 @@ function Results({
         ? `You beat ${rivalName} by ${units(Math.abs(result.margin))}`
         : `${rivalName} outsold you by ${units(Math.abs(result.margin))}`;
 
-  const bar = (label: string, value: number, tone: string) => (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-bold text-zinc-300">{label}</span>
-        <span className="text-2xl font-black tabular-nums text-white">{units(value * progress)}</span>
-      </div>
-      <div className="h-3 overflow-hidden rounded-full bg-white/10">
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${((value * progress) / top) * 100}%` }} />
-      </div>
-    </div>
-  );
+  const entries: WeekEntry[] = [
+    { key: 0, name: 'You', tone: 'bg-rose-400', days: salesByDay(result.player.parts, result.player.units) },
+    { key: 1, name: rivalName, tone: 'bg-zinc-400', days: salesByDay(result.rival.parts, result.rival.units) },
+  ];
 
   return (
     <section aria-labelledby="result-title" className="flex flex-col gap-4">
       <p className="text-center text-xs font-bold uppercase tracking-widest text-rose-300">
         {headline ? headline.versus : daily ? `Today's artist · ${dailyLabel(daily.key)} · ${match.catalog.name}` : `My ${match.catalog.name} album · week one`}
       </p>
-      <div className="flex flex-col gap-3 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-4">
-        {bar('You', result.player.units, 'bg-rose-400')}
-        {bar(rivalName, result.rival.units, 'bg-zinc-400')}
-      </div>
+      <ReleaseWeek entries={entries} moment={moment} onSkip={finish} />
       <header className={`flex flex-col items-center gap-2 py-1 text-center transition-opacity duration-300 ${landed ? 'opacity-100' : 'opacity-0'}`}>
         {result.playerWon && landed && <Trophy className="animate-fade-in h-9 w-9 text-amber-300" aria-hidden="true" />}
         <h1 id="result-title" className="text-3xl font-black text-white">
@@ -2144,10 +2197,20 @@ function PartyResults({
   onRematch: () => void;
   onChange: () => void;
 }) {
-  const progress = useCountUp(true);
-  const landed = progress >= 1;
+  const { moment, finish } = useReleaseWeek();
+  const landed = moment >= WEEK_DAYS.length;
   const cheered = useRef(false);
-  const top = Math.max(1, ...standings.map((entry) => entry.result.units));
+  // In seat order while the week runs, so the order doesn't give the winner away.
+  const entries: WeekEntry[] = (landed ? standings : [...standings].sort((a, b) => a.player - b.player)).map((entry) => {
+    const lead = party.players[entry.player]?.picks.find((pick) => pick.song.id === entry.result.leadSingleId);
+    return {
+      key: entry.player,
+      name: landed ? `${entry.place}. ${entry.name}` : entry.name,
+      tone: SEAT_TONES[entry.player],
+      days: salesByDay(entry.result.parts, entry.result.units, entry.result.units - entry.beforeHype),
+      note: `${hypeIcon(entry.hype.id)} ${entry.hype.name} ${hypeShareText(entry.hype)}${lead ? ` · ⭐ ${lead.song.title}` : ''}`,
+    };
+  });
   const winners = standings.filter((entry) => entry.place === 1);
   const someoneWon = winners.length < standings.length;
   const second = standings.find((entry) => entry.place > 1);
@@ -2173,6 +2236,7 @@ function PartyResults({
     };
   }, [party, winner, second]);
   useEffect(() => {
+    if (!landed) return;
     let cancelled = false;
     void renderArtistShareImage(shareInput)
       .then((blob) => {
@@ -2184,7 +2248,7 @@ function PartyResults({
     };
     // The result is fixed once this screen opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [landed]);
   const saveImage = async () => {
     if (!image) return;
     const outcome = await saveArtistImage(image, fileName);
@@ -2214,32 +2278,7 @@ function PartyResults({
       <p className="text-center text-xs font-bold uppercase tracking-widest text-rose-300">
         {party.catalog.name} · pass the phone · week one
       </p>
-      <div className="flex flex-col gap-3 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-4">
-        {standings.map((entry) => {
-          const lead = party.players[entry.player]?.picks.find((pick) => pick.song.id === entry.result.leadSingleId);
-          const value = entry.result.units * progress;
-          return (
-            <div key={entry.player} className="flex flex-col gap-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-zinc-300">
-                  {entry.place === 1 && someoneWon && landed && <Trophy className="h-4 w-4 flex-shrink-0 text-amber-300" aria-label="Winner" />}
-                  <span className="truncate">
-                    {entry.place}. {entry.name}
-                  </span>
-                </span>
-                <span className="text-2xl font-black tabular-nums text-white">{units(value)}</span>
-              </div>
-              <div className="h-3 overflow-hidden rounded-full bg-white/10">
-                <div className={`h-full rounded-full ${SEAT_TONES[entry.player]}`} style={{ width: `${(value / top) * 100}%` }} />
-              </div>
-              <p className="truncate text-[11px] text-zinc-400">
-                {hypeIcon(entry.hype.id)} {entry.hype.name} {hypeShareText(entry.hype)}
-                {lead ? ` · ⭐ ${lead.song.title}` : ''}
-              </p>
-            </div>
-          );
-        })}
-      </div>
+      <ReleaseWeek entries={entries} moment={moment} onSkip={finish} />
       <header className={`flex flex-col items-center gap-2 py-1 text-center transition-opacity duration-300 ${landed ? 'opacity-100' : 'opacity-0'}`}>
         {someoneWon && landed && <Trophy className="animate-fade-in h-9 w-9 text-amber-300" aria-hidden="true" />}
         <h1 id="party-result-title" className="text-3xl font-black text-white">

@@ -53,7 +53,7 @@ export async function resultCard(match: Match, { address = null, day = null }: {
   write(`${match.artist.name} ${units(match.record.units)}, ${match.record.album} ${match.record.year}`, line > 700 ? 1020 : line, 625, 40, '#fcd34d', 900);
   pen.textAlign = 'left';
 
-  const album = revealOrder(match.seats[0]).reverse();
+  const album = revealOrder(match, match.seats[0]).reverse();
   const covers = await Promise.all(
     album.map(async (win) => {
       const url = REAL_COVERS ? await Promise.race([findSongCover(win.song), new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))]) : null;
