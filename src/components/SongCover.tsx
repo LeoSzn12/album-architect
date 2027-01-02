@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { coverSrc, coverSrcSet } from '@/lib/coverArt';
 import { REAL_COVERS } from '@/lib/realMedia';
 import { songSleeve } from '@/lib/sleeveArt';
-import { findSongMedia, songArtwork } from '@/lib/songMedia';
+import { findSongMedia, shippedMedia, songArtwork } from '@/lib/songMedia';
 import type { Song } from '@/types/draft';
 import { DrawnSleeve } from './DrawnSleeve';
 
@@ -23,7 +23,7 @@ export const SongCover: React.FC<SongCoverProps> = ({ song, hidden = false, size
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!REAL_COVERS || hidden || song.artwork) return;
+    if (!REAL_COVERS || hidden || shippedMedia(song).artwork) return;
     let live = true;
     const known = songArtwork(song);
     void (known ? Promise.resolve(known) : findSongMedia(song).then((media) => media.artworkUrl)).then((url) => {
@@ -32,7 +32,7 @@ export const SongCover: React.FC<SongCoverProps> = ({ song, hidden = false, size
     return () => { live = false; };
   }, [song, hidden]);
 
-  const url = hidden || !REAL_COVERS ? null : song.artwork ?? (looked.id === song.id ? looked.url : null);
+  const url = hidden || !REAL_COVERS ? null : shippedMedia(song).artwork ?? (looked.id === song.id ? looked.url : null);
   if (url && url !== brokenUrl) {
     return (
       <img

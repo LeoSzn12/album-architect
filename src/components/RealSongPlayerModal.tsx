@@ -14,6 +14,7 @@ import {
   resolveBestSource,
   getAvailableSources,
 } from '@/lib/musicBridge';
+import { FULL_PLAYERS } from '@/lib/realMedia';
 import {
   X,
   Play,
@@ -64,6 +65,9 @@ export const RealSongPlayerModal: React.FC = () => {
   const currentTrackIndex = draftedTracks.findIndex((t) => t.song.id === selectedRealSong.id);
   // Local snapshot so TS keeps narrowing inside nested JSX closures.
   const spState = spotify.currentState;
+
+  /** With the full-song players off, the window only plays Apple's clip. */
+  const source = FULL_PLAYERS ? audioSourcePreference : 'apple';
 
   const handleSourceSwitch = (pref: typeof audioSourcePreference) => {
     setAudioSourcePreference(pref);
@@ -134,6 +138,7 @@ export const RealSongPlayerModal: React.FC = () => {
         </div>
 
         {/* Source Selector Tabs */}
+        {FULL_PLAYERS && (
         <div className="flex border-b border-white/[0.08] bg-[#09090c] p-1.5 gap-1.5">
           <button
             onClick={() => handleSourceSwitch('youtube')}
@@ -175,10 +180,11 @@ export const RealSongPlayerModal: React.FC = () => {
           </button>
 
         </div>
+        )}
 
         {/* Active Player View Area */}
         <div className="p-6 bg-[#0e0e12] flex flex-col items-center justify-center gap-4">
-          {audioSourcePreference === 'youtube' && (
+          {source === 'youtube' && (
             <div className="w-full flex flex-col gap-4 items-center">
               {ytEmbedUrl ? (
                 <div className="w-full aspect-video rounded-xl overflow-hidden border border-gray-800 shadow-2xl bg-black relative">
@@ -228,7 +234,7 @@ export const RealSongPlayerModal: React.FC = () => {
             </div>
           )}
 
-          {audioSourcePreference === 'spotify' && (
+          {source === 'spotify' && (
             <div className="w-full flex flex-col gap-4 items-center">
               {spotifyEmbedUrl ? (
                 <div className="w-full h-[152px] rounded-2xl overflow-hidden border border-white/[0.08] shadow-xl bg-black">
@@ -322,7 +328,7 @@ export const RealSongPlayerModal: React.FC = () => {
             </div>
           )}
 
-          {audioSourcePreference === 'apple' && (
+          {source === 'apple' && (
             <div className="w-full flex flex-col gap-4 items-center">
               {applePreviewUrl ? (
                 <div className="w-full max-w-md rounded-2xl overflow-hidden border border-rose-500/20 bg-rose-500/5 p-5 flex flex-col items-center gap-4">
@@ -369,7 +375,7 @@ export const RealSongPlayerModal: React.FC = () => {
             </div>
           )}
 
-          {audioSourcePreference === 'synth' && (
+          {source === 'synth' && (
             <p className="w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] px-4 py-8 text-center text-sm font-bold text-zinc-300">No preview for this song. Open it in Apple Music, Spotify or YouTube.</p>
           )}
         </div>

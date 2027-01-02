@@ -105,23 +105,38 @@ test('a full album can still bid: the best five stay, and the match goes on to t
   assert.equal(isOver(broke), false);
 });
 
-test('big songs in the second half are fought over, and knowing songs beats tapping everything', () => {
+test('without clips: big songs in the second half are fought over, and knowing songs beats tapping everything', () => {
   const MATCHES = 360;
-  const careful = runBidBalance('holds back early', 'normal', MATCHES);
+  const careful = runBidBalance('holds back early', 'normal', MATCHES, false);
   // Nearly all of these used to go for a dollar, because the computer's album was full.
   assert.ok(careful.lateFree < 0.05, `free: ${careful.lateFree}`);
   assert.ok(careful.lateFought > 0.65, `fought: ${careful.lateFought}`);
-  const fan = runBidBalance('paces, quick ear', 'normal', MATCHES);
-  const paced = runBidBalance('paces money', 'normal', MATCHES);
-  // With no clip to hear, both read the same letters, so a quick eye helps less than a quick ear did.
+  const fan = runBidBalance('paces, quick ear', 'normal', MATCHES, false);
+  const paced = runBidBalance('paces money', 'normal', MATCHES, false);
+  // With no clip to hear, both read the same letters, so a quick eye helps less than a quick ear does.
   assert.ok(fan.beatsRecord > paced.beatsRecord + 0.03, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
   for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5', 'mashes to $3', 'mashes to $5']) {
-    const masher = runBidBalance(name, 'normal', MATCHES);
+    const masher = runBidBalance(name, 'normal', MATCHES, false);
     assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick ear ${fan.beatsRecord}`);
     // This used to win most matches: a tap in the first second closed the sale before anyone could read a letter.
     assert.ok(masher.beatsComputer < 0.35, `${name} beats the computer ${masher.beatsComputer}`);
   }
   assert.ok(paced.beatsComputer > 0.5, `a fair fight: ${paced.beatsComputer}`);
+});
+
+test('with clips: big songs are fought over too, and a quick ear gets them cheap', () => {
+  const MATCHES = 360;
+  const careful = runBidBalance('holds back early', 'normal', MATCHES, true);
+  assert.ok(careful.lateFree < 0.05, `free: ${careful.lateFree}`);
+  assert.ok(careful.lateFought > 0.65, `fought: ${careful.lateFought}`);
+  const fan = runBidBalance('paces, quick ear', 'normal', MATCHES, true);
+  const paced = runBidBalance('paces money', 'normal', MATCHES, true);
+  assert.ok(fan.beatsRecord > paced.beatsRecord + 0.1, `a quick ear ${fan.beatsRecord}, without one ${paced.beatsRecord}`);
+  assert.ok(fan.earSteals > 0.35, `steals: ${fan.earSteals}`);
+  for (const name of ['taps blind to $1', 'taps blind to $3', 'taps blind to $5']) {
+    const masher = runBidBalance(name, 'normal', MATCHES, true);
+    assert.ok(masher.beatsRecord < fan.beatsRecord - 0.1, `${name}: ${masher.beatsRecord}, a quick ear ${fan.beatsRecord}`);
+  }
 });
 
 test('a song nobody wants goes by, and the match ends when the songs do', () => {

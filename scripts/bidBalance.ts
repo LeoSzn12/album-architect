@@ -11,6 +11,7 @@ import type { ArtistSong } from '../src/lib/artistMode/types.ts';
 import { closesAt, nameSteps } from '../src/lib/biddingWar/media.ts';
 import { finishAlone, hearsAt, hunch, limitFor, startingMoney, thinkingTime, type Level } from '../src/lib/biddingWar/rival.ts';
 import { albumSales, bid, canBid, current, dropsLeft, hammer, isOver, maxBid, openSpots, pull, SPOTS, startMatch, tierOf, type Match } from '../src/lib/biddingWar/rules.ts';
+import { SONG_CLIPS } from '../src/lib/realMedia.ts';
 import { createSeededRandom } from '../src/lib/seededRandom.ts';
 
 const LISTEN = 8;
@@ -58,9 +59,9 @@ const PLAYERS: Record<string, Player> = {
 };
 
 /** One song, in seconds. Returns the match before the hammer, and who bid. */
-function sellOne(start: Match, player: Player, level: Level, random: () => number): { match: Match; bidders: Set<number> } {
+function sellOne(start: Match, player: Player, level: Level, random: () => number, clips: boolean): { match: Match; bidders: Set<number> } {
   const song = current(start)!;
-  const cpu = { limit: limitFor(start, 1, song, level), hears: hearsAt(start, song, level), opens: hunch(start, 1, song, level, false), follows: hunch(start, 1, song, level, true) };
+  const cpu = { limit: limitFor(start, 1, song, level), hears: hearsAt(start, song, level, clips), opens: hunch(start, 1, song, level, false), follows: hunch(start, 1, song, level, true) };
   const mine = player.limit(start, song);
   const ear = player.hears[0] + (player.hears[1] - player.hears[0]) * (0.6 * random() + 0.4 * (1 - song.fame / 100));
   const bidders = new Set<number>();
@@ -79,7 +80,7 @@ function sellOne(start: Match, player: Player, level: Level, random: () => numbe
     const who = myAt <= cpuAt ? 0 : 1;
     match = bid(match, who, nameSteps(now) === 0);
     bidders.add(who);
-    deadline = closesAt(now, ANSWER);
+    deadline = closesAt(now, ANSWER, clips);
   }
   return { match, bidders };
 }
@@ -95,8 +96,8 @@ export interface BidBalance {
   beatsComputer: number;
 }
 
-/** Plays whole matches as one kind of player and says how they went. */
-export function runBidBalance(name: string, level: Level, matches: number): BidBalance {
+/** Plays whole matches as one kind of player and says how they went, with song clips or without. */
+export function runBidBalance(name: string, level: Level, matches: number, clips = SONG_CLIPS): BidBalance {
   const player = PLAYERS[name];
   const sum = { smashes: 0, paid: 0, late: 0, fought: 0, free: 0, ear: 0, record: 0, win: 0 };
   for (let round = 0; round < matches; round += 1) {
@@ -106,7 +107,7 @@ export function runBidBalance(name: string, level: Level, matches: number): BidB
       const smash = tierOf(match, current(match)!) === 'smash';
       const late = match.sales.length >= match.drops.length / 2;
       const rivalCan = maxBid(match.seats[1]) >= 2;
-      const { match: sold, bidders } = sellOne(match, player, level, random);
+      const { match: sold, bidders } = sellOne(match, player, level, random, clips);
       const { holder, price, byEar } = sold.lot;
       if (smash) {
         sum.smashes += 1;

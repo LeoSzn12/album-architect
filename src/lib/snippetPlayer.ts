@@ -1,6 +1,6 @@
 import type { Song } from '@/types/draft';
 import { SONG_CLIPS } from './realMedia';
-import { findSongMedia } from './songMedia';
+import { findSongMedia, shippedMedia } from './songMedia';
 
 export interface SnippetPlayerState {
   song: Song | null;
@@ -100,11 +100,12 @@ class SnippetAudioController {
     this.notify();
 
     // The clip that ships with the song first, then whatever the stores have now.
-    let result: 'playing' | 'failed' | 'replaced' = song.appleMusicPreviewUrl ? await this.start(song.appleMusicPreviewUrl, request) : 'failed';
+    const own = shippedMedia(song).appleMusicPreviewUrl;
+    let result: 'playing' | 'failed' | 'replaced' = own ? await this.start(own, request) : 'failed';
     if (result === 'failed') {
       const { previewUrl } = await findSongMedia(song, true);
       if (request !== this.request) return;
-      if (previewUrl && previewUrl !== song.appleMusicPreviewUrl) result = await this.start(previewUrl, request);
+      if (previewUrl && previewUrl !== own) result = await this.start(previewUrl, request);
     }
     if (result === 'replaced') return;
     this.isLoading = false;

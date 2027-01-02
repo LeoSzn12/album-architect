@@ -1,5 +1,7 @@
 import type { AudioSourcePreference, Song } from '@/types/draft';
 import { lookupPreview } from './previewLookup';
+import { FULL_PLAYERS } from './realMedia';
+import { shippedMedia } from './songMedia';
 
 // ---------------------------------------------------------------------------
 // ID Validators
@@ -90,10 +92,8 @@ export function getAppleMusicUrl(song: Pick<Song, 'title' | 'artist' | 'appleMus
  * subscription, works for the general public. Returns null when unavailable.
  */
 export function getAppleMusicPreviewUrl(song: Song): string | null {
-  if (song.appleMusicPreviewUrl && /^https?:\/\//u.test(song.appleMusicPreviewUrl)) {
-    return song.appleMusicPreviewUrl;
-  }
-  return null;
+  const url = shippedMedia(song).appleMusicPreviewUrl;
+  return url && /^https?:\/\//u.test(url) ? url : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -108,8 +108,8 @@ export function getAppleMusicPreviewUrl(song: Song): string | null {
 export function getAvailableSources(song: Song): AudioSourcePreference[] {
   const sources: AudioSourcePreference[] = [];
   if (getAppleMusicPreviewUrl(song)) sources.push('apple');
-  if (isValidSpotifyId(song.spotifyId)) sources.push('spotify');
-  if (isValidYouTubeId(song.youtubeId)) sources.push('youtube');
+  if (FULL_PLAYERS && isValidSpotifyId(song.spotifyId)) sources.push('spotify');
+  if (FULL_PLAYERS && isValidYouTubeId(song.youtubeId)) sources.push('youtube');
   sources.push('synth'); // always available
   return sources;
 }

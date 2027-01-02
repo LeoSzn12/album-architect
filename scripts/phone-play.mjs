@@ -113,6 +113,7 @@ await PLAY.default({ origin, phone, shot, step, check, pickCards });
 const BID = await import(path.resolve('scripts/bid-play-steps.mjs'));
 await BID.default({ origin, phone, shot, step, check, covers, clips, preview: fs.existsSync(path.join(outDir, 'bid-preview')) });
 
+check(!outside.some((host) => /spotify|youtube/.test(host)), 'no page loads a Spotify or YouTube player');
 if (!covers && !clips) check(outside.length === 0, `no page asks another site for anything ${[...new Set(outside)].join(', ')}`);
 
 await browser.close();
