@@ -3,15 +3,15 @@ import { lookupPreview, type PreviewLookup } from './previewLookup.ts';
 import { REAL_COVERS } from './realMedia.ts';
 
 /**
- * Covers and 30-second clips for songs that ship without them (Country, EDM,
- * Bollywood, 2025). Each song is looked up once, two at a time. Covers found
- * stay on this device, so the next visit shows them straight away.
+ * Covers and 30-second clips for the album draft. Most ship with the game. A
+ * clip that is missing or gone is looked up once, two at a time. Covers looked up
+ * (src/components/SongCover.tsx) stay on this device, so the next visit shows
+ * them straight away.
  */
-/** v2: covers kept before a lookup knew the album could be a compilation's. */
-const STORAGE_KEY = 'fw-song-covers-v2';
+/** v3: earlier ones came from a song search, which could find another album. */
+const STORAGE_KEY = 'fw-song-covers-v3';
 const MAX_AT_ONCE = 2;
 
-const found = new Map<string, PreviewLookup>();
 const asked = new Map<string, Promise<PreviewLookup>>();
 const queue: (() => void)[] = [];
 let running = 0;
@@ -54,7 +54,7 @@ function next() {
   }
 }
 
-/** The song's clip and cover from the stores, asked for once per visit. `first` jumps the line (someone tapped play). */
+/** The song's clip from the stores, asked for once per visit. `first` jumps the line (someone tapped play). */
 export function findSongMedia(song: Song, first = false): Promise<PreviewLookup> {
   const pending = asked.get(song.id);
   if (pending) return pending;
@@ -63,16 +63,8 @@ export function findSongMedia(song: Song, first = false): Promise<PreviewLookup>
       void lookupPreview(song.title, song.artist, song.featuredArtists ?? [], song.album).then((media) => {
         running -= 1;
         next();
-        if (media.previewUrl || media.artworkUrl) {
-          found.set(song.id, media);
-          if (media.artworkUrl && !shippedMedia(song).artwork) {
-            savedCovers()[song.id] = media.artworkUrl;
-            try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(covers)); } catch { /* full or blocked */ }
-          }
-        } else {
-          // A miss can be a slow connection, so a later tap may ask again.
-          asked.delete(song.id);
-        }
+        // A miss can be a slow connection, so a later tap may ask again.
+        if (!media.previewUrl) asked.delete(song.id);
         resolve(media);
       });
     };
@@ -83,12 +75,16 @@ export function findSongMedia(song: Song, first = false): Promise<PreviewLookup>
   return promise;
 }
 
-/** The real cover known right now, or null while real covers are off: shipped with the game, found this visit, or kept from an earlier one. */
+/** Keeps a cover that was looked up, for the share picture and the next visit. */
+export function keepCover(song: Song, url: string): void {
+  savedCovers()[song.id] = url;
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(covers)); } catch { /* full or blocked */ }
+}
+
+/** The real cover known right now, or null while real covers are off: shipped with the game, or looked up now or on an earlier visit. */
 export function songArtwork(song: Song): string | null {
   if (!REAL_COVERS) return null;
   const own = shippedMedia(song).artwork;
   if (own) return own;
-  const media = found.get(song.id);
-  if (media?.artworkUrl) return media.artworkUrl;
   return typeof window === 'undefined' ? null : savedCovers()[song.id] ?? null;
 }

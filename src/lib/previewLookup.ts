@@ -39,8 +39,9 @@ const plainTitle = (value?: string) => normalize(value?.replace(/\(.*?\)|\[.*?\]
 
 /**
  * The store result that is this song: right title first, then a title that
- * contains it (remasters, features), and only then another title under exactly
- * this artist (censored spellings). Never someone who just shares a first name.
+ * contains it (remasters, features), and only then one by exactly this artist
+ * that is spelled a little differently (censored with stars, "Part 2" for
+ * "Pt. 2"). Never another song, and never someone who just shares a first name.
  * With an album, its own copy comes before a compilation's, so the cover is right.
  */
 export function bestMatch<T>(results: T[], read: (result: T) => { title?: string; artist?: string; album?: string }, title: string, artist: string, others: string[] = [], album?: string): T | undefined {
@@ -52,7 +53,11 @@ export function bestMatch<T>(results: T[], read: (result: T) => { title?: string
   return results.find((result) => onAlbum(result) && want && titleOf(result).startsWith(want) && byArtist(result))
     ?? results.find((result) => want && titleOf(result) === want && byArtist(result))
     ?? results.find((result) => want.length > 3 && titleOf(result).includes(want) && byArtist(result))
-    ?? results.find((result) => normalize(read(result).artist) === normalize(artist));
+    ?? results.find((result) => {
+      const named = read(result).title ?? '';
+      const same = want.length > 5 ? titleOf(result).startsWith(want.slice(0, Math.ceil(want.length * 0.6))) : false;
+      return (named.includes('*') || same) && normalize(read(result).artist) === normalize(artist);
+    });
 }
 
 let jsonpCounter = 0;
