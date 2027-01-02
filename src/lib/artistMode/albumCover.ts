@@ -67,7 +67,8 @@ export interface StoreAlbum {
 /**
  * The best store album for our song, or null. The title has to match: exactly
  * first, then a store title that starts with ours (such as a deluxe edition),
- * and the artist has to be the album's owner. A wrong cover is worse than the
+ * but never the next album in a series: "Tha Carter" is not "Tha Carter IV".
+ * The artist has to be the album's owner. A wrong cover is worse than the
  * album's letters, so anything less certain is left out.
  */
 export function pickAlbum(albums: StoreAlbum[], song: Pick<ArtistSong, 'album' | 'artist'>): StoreAlbum | null {
@@ -78,7 +79,10 @@ export function pickAlbum(albums: StoreAlbum[], song: Pick<ArtistSong, 'album' |
   const usable = albums.filter((album) => album.artworkUrl?.startsWith('https://') && ownerMatches(album.artist, query, song.artist));
   const exact = usable.find((album) => normalizeName(album.title) === want || baseAlbumTitle(album.title) === wantBase);
   if (exact) return exact;
-  return usable.find((album) => wantBase.length >= 4 && baseAlbumTitle(album.title).startsWith(wantBase)) ?? null;
+  return usable.find((album) => {
+    const title = baseAlbumTitle(album.title);
+    return wantBase.length >= 4 && title.startsWith(wantBase) && !/^(\d|[ivx]+$)/.test(title.slice(wantBase.length));
+  }) ?? null;
 }
 
 export interface StoreTrackArt extends StoreAlbum {

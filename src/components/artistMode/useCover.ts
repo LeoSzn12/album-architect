@@ -45,6 +45,9 @@ function save(key: string, url: string) {
   }
 }
 
+/** What a cover lookup needs to know about a song, from artist mode or the album draft. */
+export type CoverSong = Pick<ArtistSong, 'title' | 'artist' | 'artistId' | 'album'>;
+
 let loaded = false;
 
 /** Covers found on earlier visits, read the first time a cover is needed rather than while the page is built. */
@@ -56,7 +59,7 @@ function loadSaved() {
   }
 }
 
-async function appleAlbums(song: ArtistSong): Promise<StoreAlbum[]> {
+async function appleAlbums(song: CoverSong): Promise<StoreAlbum[]> {
   const { title, owner } = albumQuery(song);
   const term = `${title} ${owner}`.slice(0, 100);
   const data = await jsonp<{ results?: { collectionName?: string; artistName?: string; artworkUrl100?: string }[] }>(
@@ -69,7 +72,7 @@ async function appleAlbums(song: ArtistSong): Promise<StoreAlbum[]> {
   }));
 }
 
-async function deezerAlbums(song: ArtistSong): Promise<StoreAlbum[]> {
+async function deezerAlbums(song: CoverSong): Promise<StoreAlbum[]> {
   const { title, owner } = albumQuery(song);
   const query = `artist:"${owner.replace(/"/g, '')}" album:"${title.replace(/"/g, '')}"`.slice(0, 120);
   const data = await jsonp<{ data?: { title?: string; artist?: { name?: string }; cover_xl?: string }[] }>(
@@ -79,7 +82,7 @@ async function deezerAlbums(song: ArtistSong): Promise<StoreAlbum[]> {
 }
 
 /** Last resort for guest verses: the song itself, by the artist whose record it is. */
-async function appleTrackArt(song: ArtistSong): Promise<StoreTrackArt[]> {
+async function appleTrackArt(song: CoverSong): Promise<StoreTrackArt[]> {
   const term = `${song.title} ${albumQuery(song).owner}`.slice(0, 100);
   const data = await jsonp<{ results?: { trackName?: string; artistName?: string; collectionName?: string; artworkUrl100?: string }[] }>(
     (callback) => `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=10&country=US&callback=${callback}`,
@@ -92,7 +95,7 @@ async function appleTrackArt(song: ArtistSong): Promise<StoreTrackArt[]> {
   }));
 }
 
-async function findCover(song: ArtistSong): Promise<string | null> {
+async function findCover(song: CoverSong): Promise<string | null> {
   const apple = pickAlbum(await appleAlbums(song), song);
   const found =
     apple ?? pickAlbum(await deezerAlbums(song), song) ?? (albumQuery(song).guest ? pickTrackArt(await appleTrackArt(song), song) : null);
@@ -111,7 +114,7 @@ function runNext() {
   next.run();
 }
 
-function fetchCover(song: ArtistSong): Promise<string | null> {
+function fetchCover(song: CoverSong): Promise<string | null> {
   if (!REAL_COVERS) return Promise.resolve(null);
   loadSaved();
   const key = albumKey(song);
@@ -152,7 +155,7 @@ function fetchCover(song: ArtistSong): Promise<string | null> {
 }
 
 /** Finds a cover ahead of time, or for a picture: the link, or null when no album matches for sure. */
-export async function findSongCover(song: ArtistSong): Promise<string | null> {
+export async function findSongCover(song: CoverSong): Promise<string | null> {
   const key = albumKey(song);
   wanted.set(key, (wanted.get(key) ?? 0) + 1);
   try {
@@ -163,7 +166,7 @@ export async function findSongCover(song: ArtistSong): Promise<string | null> {
 }
 
 /** The song's album cover link once found, or null while looking or if none was found. */
-export function useCover(song: ArtistSong): string | null {
+export function useCover(song: CoverSong): string | null {
   const key = albumKey(song);
   const [found, setFound] = useState<{ key: string; url: string | null }>(() => ({ key, url: covers.get(key) ?? null }));
   useEffect(() => {
