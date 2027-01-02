@@ -10,10 +10,10 @@ export const WEEK_DAYS = ['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'] as co
 
 /** The share of each part that sells on each day. Each row adds up to 1. */
 const PACE: Record<keyof ArtistScoreParts | 'hype', number[]> = {
-  songs: [0.4, 0.2, 0.13, 0.09, 0.07, 0.06, 0.05],
+  songs: [0.45, 0.2, 0.11, 0.08, 0.06, 0.05, 0.05],
   promo: [0.5, 0.25, 0.1, 0.05, 0.04, 0.03, 0.03],
-  rest: [0.2, 0.17, 0.15, 0.13, 0.12, 0.12, 0.11],
-  fit: [0.03, 0.06, 0.1, 0.15, 0.19, 0.22, 0.25],
+  rest: [0.16, 0.16, 0.15, 0.14, 0.13, 0.13, 0.13],
+  fit: [0.01, 0.04, 0.09, 0.15, 0.2, 0.24, 0.27],
   hype: [0, 0, 0, 0.4, 0.3, 0.2, 0.1],
 };
 
