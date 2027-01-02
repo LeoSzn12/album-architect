@@ -6,7 +6,7 @@
  */
 import type { ArtistSong } from '../artistMode/types.ts';
 import { SONG_CLIPS } from '../realMedia.ts';
-import { BUDGET, SPOTS, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, smallest, tierOf, weight, type Match } from './rules.ts';
+import { BUDGET, bid, current, dropsLeft, hammer, isFull, isOver, luck, maxBid, openSpots, perSong, smallest, tierOf, weight, type Match } from './rules.ts';
 
 export type Level = 'easy' | 'normal' | 'hard';
 
@@ -28,7 +28,7 @@ interface Ear {
 
 const EARS: Record<Level, Ear> = {
   easy: { hears: [3.6, 11], taste: 0.5, focus: 0.7, saves: 0.7, follows: 5 },
-  normal: { hears: [2.8, 10], taste: 0.4, focus: 0.9, saves: 0.5, follows: 5 },
+  normal: { hears: [2.8, 10], taste: 0.4, focus: 0.9, saves: 0.5, follows: 7 },
   hard: { hears: [2.2, 9], taste: 0.25, focus: 0.95, saves: 0.5, follows: 6 },
 };
 
@@ -62,7 +62,7 @@ const MIX = { smash: 0.42, hit: 0.33 };
 /** How much a song adds to an album: all of it to an open spot past a dollar song's worth, or what it beats the smallest by. */
 function gain(match: Match, index: number, size: number): number {
   const seat = match.seats[index];
-  const bar = match.record.units / (match.perPoint * SPOTS);
+  const bar = perSong(match) / match.perPoint;
   const floor = isFull(seat) ? weight(match, smallest(match, seat)!.song) / bar : TYPICAL.deep;
   return Math.max(0, size - floor);
 }
@@ -76,7 +76,7 @@ function gain(match: Match, index: number, size: number): number {
 export function limitFor(match: Match, index: number, song: ArtistSong, level: Level): number {
   const seat = match.seats[index];
   const { taste, focus, saves } = EARS[level];
-  const bar = match.record.units / (match.perPoint * SPOTS);
+  const bar = perSong(match) / match.perPoint;
   const now = gain(match, index, weight(match, song) / bar) ** focus;
   const after = dropsLeft(match) - 1;
   const seen = (tier: 'smash' | 'hit') => match.sales.filter((_, at) => tierOf(match, match.drops[at]) === tier).length + (tierOf(match, song) === tier ? 1 : 0);

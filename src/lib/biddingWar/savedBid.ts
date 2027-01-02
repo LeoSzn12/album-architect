@@ -24,7 +24,7 @@ export interface SavedBid {
 
 export function packBid({ match, mode, level, slow, toBeat, tries }: SavedBid): string {
   return JSON.stringify({
-    v: 2,
+    v: match.gold === null ? 2 : 3,
     artist: match.artist.id,
     seed: match.seed,
     names: match.seats.map((seat) => seat.name),
@@ -41,12 +41,12 @@ export function unpackBid(raw: string | null, catalogs: ArtistCatalog[]): SavedB
   try {
     const data = JSON.parse(raw ?? 'null');
     const catalog = catalogs.find((entry) => entry.id === data?.artist);
-    if (data?.v !== 2 || !catalog || typeof data.seed !== 'string' || !Array.isArray(data.names) || !Array.isArray(data.sales)) return null;
+    if (![2, 3].includes(data?.v) || !catalog || typeof data.seed !== 'string' || !Array.isArray(data.names) || !Array.isArray(data.sales)) return null;
     if (!['computer', 'table'].includes(data.mode) || !['easy', 'normal', 'hard'].includes(data.level)) return null;
     const names = data.names.map((name: unknown) => String(name).slice(0, 24));
     if (names.length < MIN_PLAYERS || names.length > MAX_PLAYERS || (data.mode === 'computer' && names.length !== 2)) return null;
     const match = replay(
-      startMatch(catalog, names, data.seed, data.mode === 'computer' ? startingMoney(data.level) : []),
+      startMatch(catalog, names, data.seed, data.mode === 'computer' ? startingMoney(data.level) : [], data.v === 3),
       data.sales.map(([holder, price, byEar]: number[]) => ({ holder: holder === -1 ? null : holder, price, byEar: byEar === 1 })),
     );
     if (!match) return null;

@@ -80,6 +80,9 @@ export const RECORD_BAR = 0.86;
 /** With a gold record in the match an album needs this many songs' worth more, so the record is as hard to beat as before. */
 export const GOLD_EXTRA = 0.5;
 
+/** What a record-breaking album needs from each of its songs, in sales. */
+export const perSong = ({ record, gold }: Pick<Match, 'record' | 'gold'>) => record.units / (SPOTS + (gold === null ? 0 : GOLD_EXTRA));
+
 export function salesPerPoint(songs: ArtistSong[], record: FirstWeekRecord, gold = false): number {
   const ranked = songs.map(pull).sort((a, b) => a - b);
   const bar = ranked[Math.min(ranked.length - 1, Math.floor(ranked.length * RECORD_BAR))] ?? 1;
@@ -96,7 +99,7 @@ export const albumSales = (match: Scored, seat: Seat) => seat.album.reduce((sum,
 export type Tier = 'smash' | 'hit' | 'deep';
 /** How big a song is next to what a record-breaking album needs from each of its five. */
 export function tierOf(match: Match, song: ArtistSong): Tier {
-  const share = (songSales(match, song) * SPOTS) / match.record.units;
+  const share = songSales(match, song) / perSong(match);
   return share >= 1 ? 'smash' : share >= 0.6 ? 'hit' : 'deep';
 }
 
@@ -132,7 +135,7 @@ export function dealDrops(songs: ArtistSong[], players: number, seed: string): A
 
 /** The gold record is between these places in the match's songs, biggest first. */
 const GOLD_FROM = 2;
-const GOLD_TO = 6;
+const GOLD_TO = 5;
 
 /**
  * Where the gold record comes up: in the last third, but never the last song,

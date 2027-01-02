@@ -7,7 +7,8 @@ import { REAL_COVERS } from './realMedia.ts';
  * Bollywood, 2025). Each song is looked up once, two at a time. Covers found
  * stay on this device, so the next visit shows them straight away.
  */
-const STORAGE_KEY = 'fw-song-covers-v1';
+/** v2: covers kept before a lookup knew the album could be a compilation's. */
+const STORAGE_KEY = 'fw-song-covers-v2';
 const MAX_AT_ONCE = 2;
 
 const found = new Map<string, PreviewLookup>();
@@ -15,6 +16,22 @@ const asked = new Map<string, Promise<PreviewLookup>>();
 const queue: (() => void)[] = [];
 let running = 0;
 let covers: Record<string, string> | null = null;
+
+type MediaLinks = Pick<Song, 'appleMusicPreviewUrl' | 'artwork'>;
+let shipped: Record<string, MediaLinks> = {};
+
+/** The covers and clips that ship with the game, by song id. */
+export function shipMediaLinks(links: Record<string, MediaLinks>): void {
+  shipped = links;
+}
+
+/**
+ * The cover and clip that ship with a song. Goes by id, because a saved album
+ * holds its own copies of the songs, which may have no links, or old wrong ones.
+ */
+export function shippedMedia(song: Song): MediaLinks {
+  return shipped[song.id] ?? song;
+}
 
 function savedCovers(): Record<string, string> {
   if (covers) return covers;
@@ -43,12 +60,12 @@ export function findSongMedia(song: Song, first = false): Promise<PreviewLookup>
   if (pending) return pending;
   const promise = new Promise<PreviewLookup>((resolve) => {
     const run = () => {
-      void lookupPreview(song.title, song.artist, song.featuredArtists ?? []).then((media) => {
+      void lookupPreview(song.title, song.artist, song.featuredArtists ?? [], song.album).then((media) => {
         running -= 1;
         next();
         if (media.previewUrl || media.artworkUrl) {
           found.set(song.id, media);
-          if (media.artworkUrl && !song.artwork) {
+          if (media.artworkUrl && !shippedMedia(song).artwork) {
             savedCovers()[song.id] = media.artworkUrl;
             try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(covers)); } catch { /* full or blocked */ }
           }
@@ -69,7 +86,8 @@ export function findSongMedia(song: Song, first = false): Promise<PreviewLookup>
 /** The real cover known right now, or null while real covers are off: shipped with the game, found this visit, or kept from an earlier one. */
 export function songArtwork(song: Song): string | null {
   if (!REAL_COVERS) return null;
-  if (song.artwork) return song.artwork;
+  const own = shippedMedia(song).artwork;
+  if (own) return own;
   const media = found.get(song.id);
   if (media?.artworkUrl) return media.artworkUrl;
   return typeof window === 'undefined' ? null : savedCovers()[song.id] ?? null;

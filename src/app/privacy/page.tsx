@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { CONTACT_URL, LEGAL_UPDATED, LegalPage } from '@/components/legal/LegalPage';
 import { counterCode } from '@/lib/playCounter';
-import { REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
+import { FULL_PLAYERS, REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
 
 export const metadata: Metadata = {
   title: 'Privacy',
@@ -45,7 +45,7 @@ export default function PrivacyPage() {
       <p>
         When you tap Send the challenge or Copy text, the game makes a link with the
         game&apos;s song pool, your first-week number and the name you chose, if you set one.
-        Send the challenge can also attach a story image of your album: its sleeves, tracklist,
+        Send the challenge can also attach a story image of your album: its covers, tracklist,
         number and that name. The image is made on your device. Both go only where you send
         them, and anyone you send them to can see that name and number.
       </p>
@@ -62,20 +62,23 @@ export default function PrivacyPage() {
         </li>
         {STORES && <>
         <li>
-          <strong>Apple</strong> supplies most cover art and the 30-second song previews. When
-          you play a preview, your browser asks Apple&apos;s search service for that song, which
-          sends Apple the song name and your IP address. See{' '}
+          <strong>Apple</strong> supplies most cover art and the 30-second song previews. When a
+          game shows or plays a song whose cover or preview it doesn&apos;t have yet, your browser
+          asks Apple&apos;s search service for it, which sends Apple the song, album and artist
+          names and your IP address. See{' '}
           <a href="https://www.apple.com/legal/privacy/" rel="noopener noreferrer">Apple&apos;s privacy policy</a>.
         </li>
         <li>
           <strong>Deezer</strong> supplies some cover art, loaded from its image servers. When Apple
-          has no preview for a song, your browser asks Deezer&apos;s search service for one, which
-          sends Deezer the song name and your IP address. Deezer&apos;s own privacy policy applies.
+          has no cover or preview for a song, your browser asks Deezer&apos;s search service for
+          one, which sends Deezer the same names and your IP address. Deezer&apos;s own privacy policy applies.
         </li>
-        <li>
-          <strong>YouTube and Spotify</strong> players load only if you choose to play a full
-          song through them. Their own privacy policies and cookies apply.
-        </li>
+        {FULL_PLAYERS && (
+          <li>
+            <strong>YouTube and Spotify</strong> players load only if you choose to play a full
+            song through them. Their own privacy policies and cookies apply.
+          </li>
+        )}
         </>}
       </ul>
       {!STORES && (
@@ -113,7 +116,7 @@ export default function PrivacyPage() {
       <h2>Cookies</h2>
       <p>
         The game itself doesn&apos;t set cookies{counterOn ? ', and neither does its play counter' : ''}.
-        {STORES && 'YouTube or Spotify may, if you use their players.'}
+        {FULL_PLAYERS && ' YouTube or Spotify may, if you use their players.'}
       </p>
 
       <h2>Children</h2>

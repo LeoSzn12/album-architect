@@ -331,7 +331,9 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await tile.click();
       await drop(page).click();
       await playMatch(page, 'daily');
-      const songs = await page.getByRole('link', { name: /^Hear .* on Apple Music$/ }).evaluateAll((list) => list.map((link) => link.getAttribute('aria-label').slice(5, -15)));
+      const songs = clips
+        ? await page.getByRole('button', { name: /^Play ./ }).evaluateAll((list) => list.map((button) => button.getAttribute('aria-label')?.slice(5)).filter(Boolean))
+        : await page.getByRole('link', { name: /^Hear .* on Apple Music$/ }).evaluateAll((list) => list.map((link) => link.getAttribute('aria-label').slice(5, -15)));
       await page.getByRole('button', { name: /^Share daily #/ }).click();
       await page.getByText('Copied').waitFor();
       const text = await page.evaluate(() => window.__copied ?? '');

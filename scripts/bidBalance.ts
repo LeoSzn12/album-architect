@@ -64,9 +64,9 @@ const PLAYERS: Record<string, Player> = {
 };
 
 /** One song, in seconds. Returns the match before the hammer, and who bid. */
-function sellOne(start: Match, player: Player, level: Level, random: () => number): { match: Match; bidders: Set<number> } {
+function sellOne(start: Match, player: Player, level: Level, random: () => number, clips: boolean): { match: Match; bidders: Set<number> } {
   const song = current(start)!;
-  const cpu = { limit: limitFor(start, 1, song, level), hears: hearsAt(start, song, level), opens: hunch(start, 1, song, level, false), follows: hunch(start, 1, song, level, true) };
+  const cpu = { limit: limitFor(start, 1, song, level), hears: hearsAt(start, song, level, clips), opens: hunch(start, 1, song, level, false), follows: hunch(start, 1, song, level, true) };
   const mine = player.limit(start, song);
   const ear = player.hears[0] + (player.hears[1] - player.hears[0]) * (0.6 * random() + 0.4 * (1 - song.fame / 100));
   const bidders = new Set<number>();
@@ -103,12 +103,12 @@ export interface BidBalance {
   getsGold: number;
   goldPrice: number;
   goldWins: number;
-  /** How often the lead is different after the gold record than before it or at the end than halfway. */
+  /** How often whoever led at halfway didn't win. */
   turns: number;
 }
 
-/** Plays whole matches as one kind of player and says how they went. */
-export function runBidBalance(name: string, level: Level, matches: number): BidBalance {
+/** Plays whole matches as one kind of player and says how they went, with song clips or without. */
+export function runBidBalance(name: string, level: Level, matches: number, clips = SONG_CLIPS): BidBalance {
   const player = PLAYERS[name];
   const sum = { smashes: 0, paid: 0, late: 0, fought: 0, free: 0, ear: 0, record: 0, win: 0, gold: 0, goldPaid: 0, goldSold: 0, goldWins: 0, turns: 0 };
   for (let round = 0; round < matches; round += 1) {
@@ -121,7 +121,7 @@ export function runBidBalance(name: string, level: Level, matches: number): BidB
       const smash = tierOf(match, current(match)!) === 'smash';
       const late = match.sales.length >= match.drops.length / 2;
       const rivalCan = maxBid(match.seats[1]) >= 2;
-      const { match: sold, bidders } = sellOne(match, player, level, random);
+      const { match: sold, bidders } = sellOne(match, player, level, random, clips);
       const { holder, price, ears } = sold.lot;
       const byEar = holder !== null && ears.includes(holder);
       if (smash) {
@@ -132,7 +132,7 @@ export function runBidBalance(name: string, level: Level, matches: number): BidB
         if (late && holder === 0 && price <= 2 && !rivalCan) sum.free += 1;
         if (holder === 0 && byEar && price <= 4) sum.ear += 1;
       }
-      match = hammer(sold, SONG_CLIPS);
+      match = hammer(sold, clips);
     }
     match = finishAlone(match, 1);
     const [mine, cpu] = match.seats.map((seat) => albumSales(match, seat));
