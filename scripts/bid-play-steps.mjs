@@ -33,6 +33,8 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
     let songs = 0;
     let bids = 0;
     let onSold = false;
+    // How many songs away the gold record was when last seen: a match ends early for someone who spends it all.
+    let ahead = 0;
     while (Date.now() - began < 420_000) {
       if (await again(page).count()) break;
       if (await next(page).count()) {
@@ -42,6 +44,8 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
         await page.waitForTimeout(4500); await once('reveal-later');
       } else {
         onSold = false;
+        const dots = (await page.getByRole('img', { name: /^Song \d+\/\d+/ }).getAttribute('aria-label', { timeout: 500 }).catch(() => null)) ?? null;
+        if (dots) ahead = Number(dots.match(/Gold record in (\d+)/)?.[1] ?? 0);
         // The worth shows a few seconds in, and the gold record once a match.
         if (await page.getByText(/^(🏆 )?\+\d|^Too small$/).count()) { await page.waitForTimeout(450); await once('worth'); }
         if (await page.getByText('Gold record. Sells double').count()) await once('gold');
@@ -63,7 +67,9 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
       await page.waitForTimeout(150);
     }
     check((await again(page).count()) === 1, `${name}: the match reaches a result`);
-    check(seen.has('gold') && seen.has('worth'), `${name}: the gold record comes up, and songs show what they're worth`);
+    check(seen.has('worth'), `${name}: songs show what they're worth`);
+    // With friends somebody always has money left, so there the gold record has to come up.
+    check(seen.has('gold') || (!friends && ahead > 0), `${name}: the gold record ${seen.has('gold') ? 'comes up' : `was still ${ahead} away when the money ran out`}`);
     const seconds = Math.round((Date.now() - began) / 1000);
     check(seconds < 420, `${name}: ${seconds} seconds, ${bids} bids from us, ${songs} songs heard`);
     await page.waitForTimeout(1500);
