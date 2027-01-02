@@ -232,3 +232,37 @@
   animation: equalizerDance 0.7s ease-in-out infinite 0.1s;
 }
 
+
+/* Bidding war */
+@keyframes bidSpin { to { transform: rotate(360deg); } }
+@keyframes bidPop {
+  from { transform: scale(1.35); }
+  to { transform: scale(1); }
+}
+@keyframes bidTurn {
+  from { transform: rotateX(90deg); }
+  to { transform: none; }
+}
+@keyframes bidFlip {
+  from { opacity: 0; transform: perspective(700px) rotateY(100deg) scale(0.8); }
+  60% { opacity: 1; transform: perspective(700px) rotateY(-12deg) scale(1.06); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bidStamp {
+  from { opacity: 0; transform: scale(2.4) rotate(-16deg); }
+  to { opacity: 1; transform: scale(1) rotate(-7deg); }
+}
+@keyframes bidFall {
+  from { opacity: 1; transform: translate3d(0, -12vh, 0) rotate(0deg); }
+  to { opacity: 0.9; transform: translate3d(var(--drift, 0), 105vh, 0) rotate(720deg); }
+}
+.bid-spin { animation: bidSpin 2.4s linear infinite; }
+.bid-pop { animation: bidPop 0.22s ease-out; }
+.bid-turn { animation: bidTurn 0.25s ease-out; }
+.bid-flip { animation: bidFlip 0.5s ease-out; }
+.bid-stamp { transform: rotate(-7deg); animation: bidStamp 0.28s ease-out 0.35s backwards; }
+.bid-fall { animation: bidFall 2.8s linear forwards; }
+@media (prefers-reduced-motion: reduce) {
+  .bid-spin, .bid-fall { animation: none; }
+  .bid-fall { display: none; }
+}

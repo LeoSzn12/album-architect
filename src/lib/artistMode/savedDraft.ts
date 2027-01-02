@@ -18,7 +18,7 @@ import {
 } from './artistChallenge.ts';
 import { openHand, partyPick, partyReshuffle, startParty, isPartyDone, type PartyMatch } from './party.ts';
 import { ARTIST_ROLES } from './rules.ts';
-import { chooseLeadSingle, isDraftDone, playerPick, redealHand, reshuffle, type ArtistMatch, type CpuLevel } from './session.ts';
+import { chooseLeadSingle, closeEar, isDraftDone, playerPick, redealHand, reshuffle, type ArtistMatch, type CpuLevel } from './session.ts';
 import { playableCatalog } from './songCheck.ts';
 import { dealMarket } from './market.ts';
 import type { ArtistCatalog, ArtistPick } from './types.ts';
@@ -28,8 +28,8 @@ export const SAVED_DRAFT_KEY = 'first-week-artist-draft-v1';
 /** A draft left alone this long is forgotten. */
 const MAX_AGE_MS = 14 * 86_400_000;
 
-/** Song id, reshuffles paid before it, and 1 if it used the Wildcard. */
-type SavedMove = [string, number, 0 | 1];
+/** Song id, reshuffles paid before it, and 1 if it used the Wildcard or 2 if it was grabbed by ear. */
+type SavedMove = [string, number, 0 | 1 | 2];
 
 export interface SavedDraft {
   v: typeof VERSION;
@@ -40,6 +40,8 @@ export interface SavedDraft {
   moves: SavedMove[];
   /** Reshuffles paid this round, before the next pick. */
   pending: number;
+  /** This round's mystery song has already gone by. */
+  heard?: boolean;
   /** The hand on screen, to be sure the draft comes back as it was. */
   hand?: string[];
   /** Vs the computer or a friend's album. */
@@ -52,7 +54,7 @@ export type ResumedDraft =
   | { kind: 'solo'; match: ArtistMatch; challenge: ResolvedArtistChallenge | null; daily: string | null }
   | { kind: 'party'; party: PartyMatch };
 
-const move = (pick: ArtistPick): SavedMove => [pick.song.id, pick.reshuffles ?? 0, pick.wildcard ? 1 : 0];
+const move = (pick: ArtistPick): SavedMove => [pick.song.id, pick.reshuffles ?? 0, pick.wildcard ? 1 : pick.byEar ? 2 : 0];
 
 export function saveSolo(match: ArtistMatch, challenge: ResolvedArtistChallenge | null, daily: string | null, now: number): SavedDraft {
   return {
@@ -63,6 +65,7 @@ export function saveSolo(match: ArtistMatch, challenge: ResolvedArtistChallenge 
     seed: match.matchSeed,
     moves: match.player.map(move),
     pending: match.reshuffles,
+    ...(match.heard ? { heard: true } : {}),
     hand: match.hand,
     solo: {
       level: match.cpu.level,
@@ -84,6 +87,7 @@ export function saveParty(party: PartyMatch, now: number): SavedDraft {
     seed: party.matchSeed,
     moves: party.moves.map((entry) => move(entry.pick)),
     pending: party.reshuffles,
+    ...(party.heard ? { heard: true } : {}),
     hand: party.hand,
     party: { names: party.players.map((player) => player.name) },
   };
@@ -113,12 +117,13 @@ function resumeSolo(saved: SavedDraft, catalog: ArtistCatalog, catalogs: ArtistC
   };
   for (const [songId, reshuffles, wildcard] of saved.moves) {
     if (!redeal(reshuffles)) return null;
-    const options = { wildcard: wildcard === 1 };
+    const options = { wildcard: wildcard === 1, byEar: wildcard === 2 };
     const next = challenge ? challengePick(match, challenge.picks, songId, options) : playerPick(match, songId, options);
     if (next === match) return null;
     match = next;
   }
   if (!isDraftDone(match) && !redeal(saved.pending)) return null;
+  if (saved.heard && !isDraftDone(match)) match = closeEar(match);
   // The computer has to have made the picks the player saw.
   if (match.rival.map((pick) => pick.song.id).join() !== solo.rival.join() || !sameHand(match.hand, saved)) return null;
   if (solo.lead) match = chooseLeadSingle(match, solo.lead);
@@ -140,7 +145,7 @@ function resumeParty(saved: SavedDraft, catalog: ArtistCatalog): ResumedDraft | 
   for (const [songId, reshuffles, wildcard] of saved.moves) {
     party = openHand(party);
     if (!redeal(reshuffles)) return null;
-    const next = partyPick(party, songId, { wildcard: wildcard === 1 });
+    const next = partyPick(party, songId, { wildcard: wildcard === 1, byEar: wildcard === 2 });
     if (next === party) return null;
     party = next;
   }
@@ -150,6 +155,7 @@ function resumeParty(saved: SavedDraft, catalog: ArtistCatalog): ResumedDraft | 
     // Back to the hand-off screen, so the wrong person never sees the hand.
     party = { ...party, handoff: true };
   }
+  if (saved.heard && !isPartyDone(party)) party = { ...party, heard: true };
   if (!isPartyDone(party) && !party.handoff) party = { ...party, handoff: true };
   return sameHand(party.hand, saved) ? { kind: 'party', party } : null;
 }
@@ -175,7 +181,7 @@ export function parseSavedDraft(raw: string | null, now: number): SavedDraft | n
     const data = JSON.parse(raw) as SavedDraft;
     if (!data || data.v !== VERSION || typeof data.at !== 'number' || now - data.at > MAX_AGE_MS) return null;
     if (![data.artistId, data.weekKey, data.seed].every(isText) || !Array.isArray(data.moves) || !isCount(data.pending)) return null;
-    if (!data.moves.every((entry) => Array.isArray(entry) && isText(entry[0]) && isCount(entry[1]) && (entry[2] === 0 || entry[2] === 1))) return null;
+    if (!data.moves.every((entry) => Array.isArray(entry) && isText(entry[0]) && isCount(entry[1]) && (entry[2] === 0 || entry[2] === 1 || entry[2] === 2))) return null;
     if (data.hand !== undefined && (!Array.isArray(data.hand) || !data.hand.every(isText))) return null;
     if (data.party) {
       if (!Array.isArray(data.party.names) || !data.party.names.every(isText) || data.moves.length > data.party.names.length * ARTIST_ROLES.length) return null;

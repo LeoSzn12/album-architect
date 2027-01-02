@@ -1,14 +1,17 @@
 'use client';
 
 import React from 'react';
-import { ArrowLeft, Dices, Disc3, Flame, Headphones, Play, Repeat2, Swords, TrendingUp, Trophy } from 'lucide-react';
+import { SONG_CLIPS } from '@/lib/realMedia';
+import { ArrowLeft, Dices, Disc3, Flame, Headphones, ListMusic, Play, Repeat2, Swords, TrendingUp, Trophy } from 'lucide-react';
 
 interface HowToPlayPanelProps {
   onBackToDraft: () => void;
 }
 
 const STEPS = [
-  { icon: Headphones, color: 'from-violet-500 to-indigo-700', title: 'Listen', text: 'Tap a cover to hear it.' },
+  SONG_CLIPS
+    ? { icon: Headphones, color: 'from-violet-500 to-indigo-700', title: 'Listen', text: 'Tap a cover to hear it.' }
+    : { icon: ListMusic, color: 'from-violet-500 to-indigo-700', title: 'See five songs', text: 'Five real songs every round.' },
   { icon: Disc3, color: 'from-rose-500 to-rose-800', title: 'Pick', text: 'One song a round, opener to closer.' },
   { icon: Swords, color: 'from-amber-500 to-orange-700', title: 'Beat your rival', text: 'They pick from the same songs.' },
   { icon: TrendingUp, color: 'from-emerald-500 to-teal-700', title: 'Release it', text: 'See what it sells in week one.' },

@@ -42,6 +42,8 @@ export interface ArtistPick {
   reshuffles?: number;
   /** Picked with the once-per-draft Wildcard, from the whole board. */
   wildcard?: boolean;
+  /** Grabbed while it played, before its name showed, for EAR_PRICE instead of its own price. */
+  byEar?: boolean;
 }
 
 export interface ArtistReason {

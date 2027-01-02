@@ -5,6 +5,7 @@ import { albumQuery, coverKey, pickAlbum, pickTrackArt, type StoreAlbum, type St
 import type { ArtistSong } from '@/lib/artistMode/types';
 import { coverSrc } from '@/lib/coverArt';
 import { jsonp } from '@/lib/previewLookup';
+import { REAL_COVERS } from '@/lib/realMedia';
 
 /**
  * Album covers for artist mode song cards. Songs from one album share one
@@ -111,6 +112,7 @@ function runNext() {
 }
 
 function fetchCover(song: ArtistSong): Promise<string | null> {
+  if (!REAL_COVERS) return Promise.resolve(null);
   loadSaved();
   const key = albumKey(song);
   const known = covers.get(key);
@@ -147,6 +149,17 @@ function fetchCover(song: ArtistSong): Promise<string | null> {
   });
   waiting.set(key, promise);
   return promise;
+}
+
+/** Finds a cover ahead of time, or for a picture: the link, or null when no album matches for sure. */
+export async function findSongCover(song: ArtistSong): Promise<string | null> {
+  const key = albumKey(song);
+  wanted.set(key, (wanted.get(key) ?? 0) + 1);
+  try {
+    return await fetchCover(song);
+  } finally {
+    wanted.set(key, Math.max(0, (wanted.get(key) ?? 1) - 1));
+  }
 }
 
 /** The song's album cover link once found, or null while looking or if none was found. */

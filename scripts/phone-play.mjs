@@ -1,6 +1,8 @@
 // Plays First Week in a phone-sized Chrome on a static build and fails on any
-// page error, sideways scroll or broken step. Store lookups are answered with
-// made-up covers, so the run never depends on Apple or Deezer.
+// page error, sideways scroll or broken step. With real covers and clips switched
+// off (src/lib/realMedia.ts), it also fails if a page asks any outside site for
+// anything. With them on, store lookups are answered with made-up covers, so the
+// run never depends on Apple or Deezer.
 // Usage: node scripts/phone-play.mjs <out dir> [shots dir]
 import fs from 'node:fs';
 import http from 'node:http';
@@ -31,6 +33,12 @@ function serve(dir) {
   });
 }
 
+const SWITCHES = fs.readFileSync('src/lib/realMedia.ts', 'utf8');
+const covers = /REAL_COVERS: boolean = true/.test(SWITCHES);
+const clips = /SONG_CLIPS: boolean = true/.test(SWITCHES);
+/** Every request that left for another site. */
+const outside = [];
+
 const failures = [];
 const check = (ok, message) => { if (!ok) { failures.push(message); console.log(`FAIL ${message}`); } else console.log(`ok   ${message}`); };
 
@@ -38,9 +46,9 @@ const server = await serve(outDir);
 const origin = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch();
 
-async function phone({ width = 390, height = 844 } = {}) {
+async function phone({ width = 390, height = 844, motion = 'reduce' } = {}) {
   const context = await browser.newContext({
-    viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
+    viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: motion,
     userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36',
   });
   const lookups = { apple: 0, deezer: 0 };
@@ -51,6 +59,7 @@ async function phone({ width = 390, height = 844 } = {}) {
   };
   await context.route(/^https:\/\/(?!127)/, async (route) => {
     const url = new URL(route.request().url());
+    outside.push(url.hostname);
     if (url.hostname === 'itunes.apple.com') {
       lookups.apple += 1;
       const term = url.searchParams.get('term') ?? '';
@@ -89,7 +98,8 @@ async function shot(page, name, fullPage = false) {
   shotNumber += 1;
   const file = path.join(shotsDir, `${String(shotNumber).padStart(2, '0')}-${name}.jpg`);
   await page.screenshot({ path: file, type: 'jpeg', quality: 45, fullPage, scale: 'css' });
-  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  // Against the phone's own width: a page that is too wide makes the phone zoom out, and innerWidth grows with it.
+  const wide = (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize().width;
   check(wide <= 0, `${name}: no sideways scroll (${wide}px)`);
 }
 
@@ -100,6 +110,10 @@ async function step(name, run) {
 const pickCards = (page) => page.getByRole('button', { name: /^Pick .* for \$/ });
 const PLAY = await import(path.resolve('scripts/phone-play-steps.mjs'));
 await PLAY.default({ origin, phone, shot, step, check, pickCards });
+const BID = await import(path.resolve('scripts/bid-play-steps.mjs'));
+await BID.default({ origin, phone, shot, step, check, covers, clips, preview: fs.existsSync(path.join(outDir, 'bid-preview')) });
+
+if (!covers && !clips) check(outside.length === 0, `no page asks another site for anything ${[...new Set(outside)].join(', ')}`);
 
 await browser.close();
 server.close();

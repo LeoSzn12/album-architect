@@ -1,3 +1,6 @@
+/** The address as people type it, for pictures: firstweek.ankitpatel.si. Empty off the web. */
+export const siteName = () => siteBaseUrl().replace(/^https?:\/\//, '');
+
 /**
  * The game's own web address, including the path it is served under
  * (for example https://leoszn12.github.io/album-architect on GitHub Pages).

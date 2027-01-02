@@ -29,7 +29,7 @@ describe('1. Challenge a friend', () => {
     });
     assert.equal(link.kind, 'beat');
     assert.equal(link.seed, 'ARCH-FIN1');
-    assert.ok(link.url.startsWith(`${SITE}/?`), link.url);
+    assert.ok(link.url.startsWith(`${SITE}/album/?`), link.url);
     assert.deepEqual(parseChallengeInvite(link.url), { ...settings, seed: 'ARCH-FIN1', toBeat: 412346, from: 'Leo' });
   });
 
@@ -139,7 +139,7 @@ describe('6. Privacy page and terms', () => {
   test('both pages exist and the home page links to them', () => {
     assert.ok(exists('src/app/privacy/page.tsx'));
     assert.ok(exists('src/app/terms/page.tsx'));
-    const home = read('src/app/page.tsx');
+    const home = read('src/components/biddingWar/BidGame.tsx');
     assert.match(home, /href="\/privacy\/"/);
     assert.match(home, /href="\/terms\/"/);
   });
@@ -147,6 +147,8 @@ describe('6. Privacy page and terms', () => {
   test('the privacy page names the outside services the web game actually uses', () => {
     const privacy = read('src/app/privacy/page.tsx');
     for (const name of ['GitHub', 'Apple', 'Deezer', 'YouTube', 'Spotify']) assert.match(privacy, new RegExp(name));
+    // The music stores are named as loading things only in a build that asks them.
+    assert.match(privacy, /const STORES = REAL_COVERS \|\| SONG_CLIPS/);
     assert.match(privacy, /no accounts/);
   });
 

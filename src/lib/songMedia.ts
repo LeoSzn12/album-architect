@@ -1,5 +1,6 @@
 import type { Song } from '../types/draft.ts';
 import { lookupPreview, type PreviewLookup } from './previewLookup.ts';
+import { REAL_COVERS } from './realMedia.ts';
 
 /**
  * Covers and 30-second clips for songs that ship without them (Country, EDM,
@@ -65,8 +66,9 @@ export function findSongMedia(song: Song, first = false): Promise<PreviewLookup>
   return promise;
 }
 
-/** The cover known right now: shipped with the game, found this visit, or kept from an earlier one. */
+/** The real cover known right now, or null while real covers are off: shipped with the game, found this visit, or kept from an earlier one. */
 export function songArtwork(song: Song): string | null {
+  if (!REAL_COVERS) return null;
   if (song.artwork) return song.artwork;
   const media = found.get(song.id);
   if (media?.artworkUrl) return media.artworkUrl;

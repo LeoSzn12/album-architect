@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
 import { CONTACT_URL, LEGAL_UPDATED, LegalPage } from '@/components/legal/LegalPage';
+import { REAL_COVERS, SONG_CLIPS } from '@/lib/realMedia';
+
+/** Covers or clips come from the music stores in this build. */
+const STORES = REAL_COVERS || SONG_CLIPS;
 
 export const metadata: Metadata = {
   title: 'Terms',
@@ -15,15 +19,20 @@ export default function TermsPage() {
       <p>
         First Week is a free game. Sales numbers, chart places, scores and rivals in the game are
         made up by the game. They aren&apos;t real sales or chart data, and they aren&apos;t a
-        review of any artist or song.
+        review of any artist or song. The one exception is the number to beat in Outsell: that is
+        the artist&apos;s biggest first week in the United States, as publicly reported.
       </p>
 
       <h2>Songs, artists and artwork</h2>
       <p>
-        Song titles, artist names, cover art and previews belong to their owners. First Week
-        isn&apos;t made by, sponsored by or connected to any artist, record label, Apple, Spotify,
-        YouTube or Deezer. Previews and most artwork come from Apple, and the game links to Apple
-        Music so you can hear full tracks there.
+        {STORES
+          ? 'Song titles, artist names, cover art and previews belong to their owners.'
+          : 'Song titles and artist names belong to their owners, and the game uses them only to name the songs.'}{' '}
+        First Week isn&apos;t made by, sponsored by or connected to any artist, record label, Apple,
+        Spotify, YouTube or Deezer.{' '}
+        {STORES
+          ? 'Previews and most artwork come from Apple, and the game links to Apple Music so you can hear full tracks there.'
+          : 'The sleeves are drawn by the game and are not the real covers. To hear a song, the game links out to music services such as Apple Music.'}
       </p>
 
       <h2>Playing fair</h2>

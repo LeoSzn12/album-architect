@@ -25,6 +25,8 @@ import {
 import { playHoverSound, playDraftCompleteFanfare } from '@/lib/audioEngine';
 import { scoreToVerdict } from '@/lib/scoringEngine';
 import { deriveCuratorPersona } from '@/lib/curatorPersona';
+import { getAppleMusicUrl } from '@/lib/musicBridge';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { SongCover } from './SongCover';
 import { ReleaseWeekPanel } from './ReleaseWeekPanel';
 import { isSoloSeed } from '@/lib/soloSeed';
@@ -352,12 +354,9 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
       {draftedTracks.length > 0 && (
         <div>
           <div className="flex flex-col gap-2">
-            {draftedTracks.map((dt, i) => (
-              <button
-                key={dt.song.id}
-                onClick={() => openRealSongPlayer(dt.song)}
-                className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.15] transition group text-left cursor-pointer"
-              >
+            {draftedTracks.map((dt, i) => {
+              const row = 'flex items-center gap-3 p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] hover:border-white/[0.15] transition group text-left cursor-pointer';
+              const inside = <>
                 <span className="w-6 h-6 rounded-lg bg-white/[0.06] text-zinc-300 text-xs font-black flex items-center justify-center flex-shrink-0 group-hover:bg-rose-500 group-hover:text-white transition">
                   {i + 1}
                 </span>
@@ -371,8 +370,11 @@ export const AICriticPanel: React.FC<AICriticPanelProps> = ({ onOpenExport, onOp
                 <span className="text-xs font-bold text-zinc-500 group-hover:text-rose-400 transition flex-shrink-0">
                   {dt.song.energy}%
                 </span>
-              </button>
-            ))}
+              </>;
+              return SONG_CLIPS
+                ? <button key={dt.song.id} onClick={() => openRealSongPlayer(dt.song)} className={row}>{inside}</button>
+                : <a key={dt.song.id} href={getAppleMusicUrl(dt.song)} target="_blank" rel="noopener noreferrer" aria-label={`Hear ${dt.song.title} on Apple Music`} className={row}>{inside}<span className="text-xs text-zinc-400" aria-hidden="true">↗</span></a>;
+            })}
           </div>
         </div>
       )}

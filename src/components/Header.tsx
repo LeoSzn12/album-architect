@@ -341,7 +341,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
 
                 <Link
-                  href="/artist/"
+                  href="/artist/" prefetch={false}
                   onClick={() => setIsMobileMenuOpen(false)}
                   className="col-span-2 p-3.5 rounded-2xl bg-rose-400/10 border border-rose-400/30 text-left flex flex-col gap-1 active:scale-98 hover:bg-rose-400/15"
                 >

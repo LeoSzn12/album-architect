@@ -59,6 +59,8 @@ export interface PartyMatch {
   reshuffles: number;
   /** Every song dealt to the current player this turn, so a redeal shows new ones first. */
   dealt: string[];
+  /** This turn's mystery song has been heard or let go. */
+  heard?: boolean;
   /** Every pick so far, in order. */
   moves: PartyMove[];
   /** True while the phone should be passed: the next player hasn't opened their hand yet. */
@@ -127,6 +129,7 @@ export function partyView(party: PartyMatch): ArtistMatch {
     hand: party.hand,
     reshuffles: party.reshuffles,
     dealt: party.dealt,
+    heard: party.heard,
     others: party.players.length - 1,
   };
 }
@@ -155,9 +158,9 @@ function dealFor(party: PartyMatch, player: number, redeals: number, avoid: Set<
 }
 
 function withFreshHand(party: PartyMatch): PartyMatch {
-  if (isPartyDone(party)) return { ...party, hand: [], reshuffles: 0, dealt: [], handoff: false };
+  if (isPartyDone(party)) return { ...party, hand: [], reshuffles: 0, dealt: [], heard: false, handoff: false };
   const hand = dealFor(party, currentPlayer(party), 0, new Set()).map((song) => song.id);
-  return { ...party, hand, reshuffles: 0, dealt: hand };
+  return { ...party, hand, reshuffles: 0, dealt: hand, heard: false };
 }
 
 export function startParty(catalog: ArtistCatalog, names: string[], date: Date, matchSeed: string): PartyMatch {
@@ -190,6 +193,9 @@ export function partyRematch(party: PartyMatch, date: Date, matchSeed: string): 
 export function openHand(party: PartyMatch): PartyMatch {
   return party.handoff ? { ...party, handoff: false } : party;
 }
+
+/** The current player's mystery song has gone by: their hand shows. */
+export const closePartyEar = (party: PartyMatch): PartyMatch => (party.heard || party.handoff ? party : { ...party, heard: true });
 
 /** Picks taken by others since this player's last turn, oldest first. */
 export function movesSinceLastTurn(party: PartyMatch, player = currentPlayer(party)): PartyMove[] {
@@ -228,6 +234,7 @@ export function partyPick(party: PartyMatch, songId: string, options: PickOption
     song,
     ...(party.reshuffles ? { reshuffles: party.reshuffles } : {}),
     ...(options.wildcard ? { wildcard: true } : {}),
+    ...(options.byEar ? { byEar: true } : {}),
   };
   const players = party.players.map((player, index) => (index === me ? { ...player, picks: [...player.picks, pick] } : player));
   const { round, turn } = advance(party.round, party.turn, party.players.length);

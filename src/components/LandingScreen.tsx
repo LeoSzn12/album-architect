@@ -4,13 +4,15 @@ import React from 'react';
 import Link from 'next/link';
 import { useShallow } from 'zustand/react/shallow';
 import { useDraftStore } from '@/store/useDraftStore';
-import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc, Headphones, TrendingUp, Play } from 'lucide-react';
+import { Disc3, Zap, Trophy, Swords, ChevronRight, Check, DollarSign, Disc, Headphones, ListMusic, TrendingUp, Play } from 'lucide-react';
 import { playDraftLockSound, playHoverSound } from '@/lib/audioEngine';
 import { DailyDropHero } from './DailyDropHero';
 import { CATEGORIES } from '@/lib/firstWeek/categories';
 import type { ChallengeTheme, GameMode } from '@/types/draft';
 import { ALBUM_SLOTS, BUDGET_SLOTS, DRAFT_SLOTS, EP_SLOTS } from '@/data/slots';
+import { SONG_CLIPS } from '@/lib/realMedia';
 import { SongCover } from './SongCover';
+import { OutsellReturn } from './biddingWar/outsellReturn';
 
 interface LandingScreenProps {
   onStart: (theme: ChallengeTheme, mode: GameMode) => void;
@@ -69,7 +71,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
   };
 
   const steps = [
-    { title: 'Listen', icon: Headphones, color: 'from-violet-500 to-indigo-700' },
+    { title: SONG_CLIPS ? 'Listen' : 'See five songs', icon: SONG_CLIPS ? Headphones : ListMusic, color: 'from-violet-500 to-indigo-700' },
     { title: 'Pick a song', icon: Disc3, color: 'from-rose-500 to-rose-800' },
     { title: 'Drop it', icon: TrendingUp, color: 'from-emerald-500 to-teal-700' },
     { title: 'Beat a friend', icon: Swords, color: 'from-amber-500 to-orange-700' },
@@ -77,6 +79,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
 
   return (
     <div className="w-full flex flex-col items-center gap-8 py-2 sm:py-10">
+      <OutsellReturn className="self-start" />
       {/* Hero */}
       <section aria-labelledby="landing-title" className="flex w-full max-w-3xl flex-col items-center gap-5 text-center">
         <div className="hidden sm:flex h-16 w-16 items-center justify-center rounded-3xl border border-white/20 bg-gradient-to-br from-rose-600 via-rose-700 to-zinc-950 shadow-2xl shadow-rose-950/40">
@@ -129,7 +132,7 @@ export const LandingScreen: React.FC<LandingScreenProps> = ({
         <p className="-mt-2 text-xs font-medium text-zinc-400">Free · No account</p>
 
         <Link
-          href="/artist/"
+          href="/artist/" prefetch={false}
           className="flex w-full max-w-sm min-h-12 items-center justify-between gap-3 rounded-2xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-left transition hover:border-rose-300 active:scale-98"
         >
           <span>
