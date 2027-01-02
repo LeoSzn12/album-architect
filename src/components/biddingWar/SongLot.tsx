@@ -206,7 +206,6 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
       <Songs match={start} at={start.sales.length} />
       <section aria-label="The song playing" className={`flex flex-1 flex-col items-center gap-3 ${gold ? 'bid-gold' : ''}`}>
         <div className="flex w-full flex-1 flex-col items-center justify-center gap-3">
-          {gold && <span className="bid-pop block text-center text-2xl font-black leading-none text-amber-300">Gold record. Sells double</span>}
           <span className={`relative block ${vsCpu ? 'w-[min(46vw,12rem,23vh)]' : 'w-[min(36vw,9rem,17vh)]'} aspect-square`}>
             <Vinyl color={lot.holder === null ? '#ffffff' : SEATS[lot.holder].hex} spinning={visible && sound !== null} gold={gold} />
             {worthOut && (
@@ -218,10 +217,12 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
             )}
           </span>
           <NameTiles title={song.title} steps={steps} />
-          <p key={lot.price} className={`bid-pop text-center text-4xl font-black leading-none ${lot.holder === null ? 'text-white' : SEATS[lot.holder].text}`} role="status">
-            {holding ? `${holding.name} $${lot.price}` : mustBuy ? 'You need this one' : crosses ? 'This one does it' : worthOut && adds > 0 ? 'Want it?' : 'Know it?'}
+          <p key={lot.price} className={`bid-pop text-center font-black leading-none ${lot.holder !== null ? `text-4xl ${SEATS[lot.holder].text}` : gold && !crosses ? 'text-[1.7rem] text-amber-300' : 'text-4xl text-white'}`} role="status">
+            {holding ? `${holding.name} $${lot.price}` : mustBuy && !gold ? 'You need this one' : crosses ? 'This one does it' : gold ? 'Gold record. Sells double' : worthOut && adds > 0 ? 'Want it?' : 'Know it?'}
           </p>
         </div>
+        {/* On a short screen the buttons stay in reach, over the record if they have to be. */}
+        <div className="sticky bottom-0 z-10 -mb-2 flex w-full flex-col gap-3 bg-[#08080c] pb-2 pt-1">
         <span className="block h-3 w-full overflow-hidden rounded-full bg-white/10" aria-hidden="true">
           <span className={`block h-full rounded-full transition-[width] duration-100 ease-linear ${lot.holder === null ? 'bg-white' : SEATS[lot.holder].fill}`} style={{ width: `${Math.min(100, (left / clock.span) * 100)}%` }} />
         </span>
@@ -251,18 +252,19 @@ export function SongLot({ play, deck, soundOn, onSold, onNext }: { play: Play; d
                   disabled={!can}
                   aria-label={can ? `${seat.name}: bid $${lot.price + 1}` : `${seat.name}: ${winning ? 'winning' : 'out'}`}
                   onClick={() => place(index)}
-                  className={`min-h-28 rounded-3xl border-4 px-3 py-2 text-left font-black active:scale-[0.97] ${winning ? `${SEATS[index].ring} ${SEATS[index].text} bg-white/10` : can ? `${SEATS[index].fill} border-transparent text-black` : 'border-white/10 text-zinc-400'}`}
+                  className={`min-h-[5.5rem] rounded-3xl border-4 px-3 py-1.5 text-left font-black active:scale-[0.97] ${winning ? `${SEATS[index].ring} ${SEATS[index].text} bg-white/10` : can ? `${SEATS[index].fill} border-transparent text-black` : 'border-white/10 text-zinc-400'}`}
                 >
                   <span className="flex justify-between gap-1 text-base"><span className="truncate">{seat.name}</span><span className="tabular-nums">${seat.cash}</span></span>
-                  <span className="block text-4xl leading-tight">{maxBid(seat) < 1 ? 'Done' : winning ? `In ${Math.max(1, Math.ceil(left))}` : can ? `$${lot.price + 1}` : 'Out'}</span>
-                  <span className="mt-1 flex gap-1.5" aria-hidden="true">
-                    {Array.from({ length: SPOTS }, (_, spot) => <span key={spot} className={`h-3 w-3 rounded-full border-2 border-current ${spot < seat.album.length ? 'bg-current' : ''}`} />)}
+                  <span className="block text-3xl leading-tight">{maxBid(seat) < 1 ? 'Done' : winning ? `In ${Math.max(1, Math.ceil(left))}` : can ? `$${lot.price + 1}` : 'Out'}</span>
+                  <span className="flex gap-1.5" aria-hidden="true">
+                    {Array.from({ length: SPOTS }, (_, spot) => <span key={spot} className={`h-2.5 w-2.5 rounded-full border-2 border-current ${spot < seat.album.length ? 'bg-current' : ''}`} />)}
                   </span>
                 </button>
               );
             })}
           </div>
         )}
+        </div>
       </section>
     </>
   );

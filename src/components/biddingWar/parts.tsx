@@ -118,19 +118,21 @@ export function Race({ match, song = null, seats }: { match: Match; song?: Artis
   const adds = match.seats.map((_, index) => (song && seats.includes(index) ? wouldAdd(match, index, song) : 0));
   const line = match.record.units;
   const most = Math.max(line * 1.12, ...totals.map((total, index) => total + adds[index]));
+  // Four bars are slimmer than two, so a table of friends still fits a small phone.
+  const slim = match.seats.length > 2;
   const width = (value: number) => `${(value / most) * 100}%`;
   return (
     <div className="flex items-center gap-2" role="img" aria-label={`${match.seats.map((seat, index) => `${seat.name} ${units(totals[index])}`).join(', ')}. ${match.artist.name} ${units(line)}`}>
-      <div className="relative flex flex-1 flex-col gap-1 py-1">
+      <div className="relative flex flex-1 flex-col gap-1 py-0.5">
         {match.seats.map((_, index) => (
-          <span key={index} className="relative block h-3 overflow-hidden rounded-full bg-white/10">
+          <span key={index} className={`relative block overflow-hidden rounded-full bg-white/10 ${slim ? 'h-2' : 'h-3'}`}>
             <span className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-out ${totals[index] >= line ? 'bg-amber-300' : SEATS[index].fill}`} style={{ width: width(totals[index] + adds[index]) }} />
             {adds[index] > 0 && <span className="bid-stripes absolute inset-y-0" style={{ left: width(totals[index]), width: width(adds[index]) }} />}
           </span>
         ))}
         <span className="absolute inset-y-0 w-1 rounded-full bg-amber-300" style={{ left: `calc(${width(line)} - 2px)` }} />
       </div>
-      <div className="flex w-12 flex-col gap-1 text-right text-[11px] font-black leading-3 tabular-nums">
+      <div className={`flex w-12 flex-col gap-1 text-right font-black tabular-nums ${slim ? 'text-[10px] leading-[8px]' : 'text-[11px] leading-3'}`}>
         {match.seats.map((_, index) => <span key={index} className={totals[index] >= line ? 'text-amber-300' : SEATS[index].text}>{units(totals[index])}</span>)}
       </div>
     </div>

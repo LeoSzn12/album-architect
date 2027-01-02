@@ -48,6 +48,7 @@ export default async function bidSteps({ origin, phone, shot, step, check, cover
         const name0 = await page.getByLabel(/^Name so far/).count();
         if (!name0 && songs === 0) { await page.waitForTimeout(700); await once('song-blank'); }
         if (friends) {
+          if (!seen.has('pads')) { seen.add('pads'); const last = await page.getByRole('button', { name: /^Jo: / }).boundingBox().catch(() => null); check(last === null || last.y + last.height <= page.viewportSize().height, `${name}: every pad is on the screen (${Math.round(last ? last.y + last.height : 0)}px)`); }
           const pads = page.getByRole('button', { name: /: bid \$\d+$/ }).and(page.locator(':enabled'));
           const count = await pads.count();
           const text = count ? (await pads.first().getAttribute('aria-label', { timeout: 500 }).catch(() => '')) ?? '' : '';

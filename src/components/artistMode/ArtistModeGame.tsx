@@ -1635,6 +1635,7 @@ interface WeekEntry {
   /** Sales so far at the end of each day. */
   days: number[];
   note?: string;
+  picks: ArtistPick[];
 }
 
 /** The albums' first week as a race, Friday to Thursday. Hits jump out first, and good albums come back. */
@@ -1671,6 +1672,9 @@ function ReleaseWeek({ entries, moment, onSkip }: { entries: WeekEntry[]; moment
             <div className={`h-full rounded-full ${entry.tone}`} style={{ width: `${(sold[index] / top) * 100}%` }} />
           </div>
           {entry.note && <p className="truncate text-[11px] text-zinc-400">{entry.note}</p>}
+          <ul aria-hidden="true" className="mt-1 grid grid-cols-7 gap-1">
+            {entry.picks.map((pick) => <li key={pick.song.id}><SongCover song={pick.song} className="aspect-square w-full rounded-md" /></li>)}
+          </ul>
         </div>
       ))}
       {!landed && (
@@ -1834,8 +1838,8 @@ function Results({
         : `${rivalName} outsold you by ${units(Math.abs(result.margin))}`;
 
   const entries: WeekEntry[] = [
-    { key: 0, name: 'You', tone: 'bg-rose-400', days: salesByDay(result.player.parts, result.player.units) },
-    { key: 1, name: rivalName, tone: 'bg-zinc-400', days: salesByDay(result.rival.parts, result.rival.units) },
+    { key: 0, name: 'You', tone: 'bg-rose-400', days: salesByDay(result.player.parts, result.player.units), picks: match.player },
+    { key: 1, name: rivalName, tone: 'bg-zinc-400', days: salesByDay(result.rival.parts, result.rival.units), picks: match.rival },
   ];
 
   return (
@@ -2209,6 +2213,7 @@ function PartyResults({
       tone: SEAT_TONES[entry.player],
       days: salesByDay(entry.result.parts, entry.result.units, entry.result.units - entry.beforeHype),
       note: `${hypeIcon(entry.hype.id)} ${entry.hype.name} ${hypeShareText(entry.hype)}${lead ? ` · ⭐ ${lead.song.title}` : ''}`,
+      picks: party.players[entry.player]?.picks ?? [],
     };
   });
   const winners = standings.filter((entry) => entry.place === 1);
